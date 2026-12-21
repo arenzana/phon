@@ -30,7 +30,7 @@ export function Inbox() {
       <For each={groups()}>
         {(g) => (
           <>
-            <div style="font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--sub); margin: 24px 8px 10px">{g.label}</div>
+            <div data-orn-pass style="font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--sub); margin: 24px 8px 10px">{g.label}</div>
             <div class="cards">
               <For each={g.items}>
                 {(e) => (

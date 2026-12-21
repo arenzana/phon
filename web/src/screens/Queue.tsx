@@ -190,7 +190,7 @@ export function Queue() {
         }}
       </Show>
 
-      <div style="font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--sub); margin: 26px 12px 10px">Up next</div>
+      <div data-orn-pass style="font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--sub); margin: 26px 12px 10px">Up next</div>
       <div style="display: flex; flex-direction: column; gap: 8px">
         <For each={items()}>
           {(e, i) => {

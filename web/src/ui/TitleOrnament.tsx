@@ -7,11 +7,12 @@ import { motionStill } from '../livelevel';
 // Title ornament B (choice): ring arcs from the top-right corner of the large-title
 // header, pushed outward by the scroll. design canvas PhonTitleOrnaments ("Rings
 // pushed by the scroll") and the prototype PhonTitleLive.dc.html, which these numbers follow.
-// Drawn only inside the header, cut 10 px above the first element below it at every scroll
-// position and text size; hidden from assistive tech. Wide layouts: the rings grow with the
-// content column (outermost radius about 40% of its width), anchored at its top-right,
-// passing behind the title and the filter chips at lower opacity and cut 10 px above the
-// first card. Animates only while the page scrolls, a spring is unsettled
+// The rings fill the header down to 10 px above the first card at every scroll position and
+// text size: they pass behind the title, the filter chips and the first section label
+// (data-orn-pass) at lower opacity. Their centre sits above the header's top-right corner,
+// so the curved part of each ring sweeps through the space beside the title. Wide layouts:
+// the rings grow with the content column (outermost radius about 40% of its width). Hidden
+// from assistive tech. Animates only while the page scrolls, a spring is unsettled
 // or audio plays; still under Reduce Motion and low battery (the rings only fade).
 
 /** How far the rings are pushed at full collapse, as a multiple of the spec (36 + 6i px). */
@@ -53,23 +54,24 @@ export function TitleOrnament(props: { tab: keyof typeof SEEDS }) {
     // buttons); the clip is 10 px above the first visible element after it.
     head = h1;
     while (head.parentElement && head.parentElement !== screen) head = head.parentElement;
-    // Wide: the rings also pass behind the filter chips (data-orn-pass), down to the first card.
+    // The rings also pass behind the filter chips and section labels (data-orn-pass), down to the first card.
     const passes: HTMLElement[] = [];
     let next = head.nextElementSibling as HTMLElement | null;
     const skip = (n: HTMLElement) => n === (svg as unknown) || getComputedStyle(n).position === 'absolute' || n.getBoundingClientRect().height === 0
-      || (wide() && n.hasAttribute('data-orn-pass') && (passes.push(n), true));
+      || (n.hasAttribute('data-orn-pass') && (passes.push(n), true));
     while (next && skip(next)) next = next.nextElementSibling as HTMLElement | null;
     const sr = screen.getBoundingClientRect(), hr = head.getBoundingClientRect();
     const W = Math.round(sr.width);
     const outer = R0 + DR * (N - 1);
     k = wide() ? clamp((0.4 * hr.width) / outer, 0.5, 3) : 1;
     cx = (wide() ? hr.right - sr.left : W) + 2;
-    // Wide: the centre sits above the header, so the band shows the curved bottoms of the
-    // rings (concentric sweeps from the corner) rather than their near-vertical sides.
-    cy = wide() ? hr.top - sr.top + 10 - R0 * k : 30;
     const clipY = Math.max(0, (next ? next.getBoundingClientRect().top : hr.bottom + 20) - sr.top - 10);
+    // The centre sits above the header, so the band shows the curved bottoms of the rings
+    // (concentric sweeps from the corner) rather than their near-vertical sides. Narrow: the
+    // innermost rings bottom out beside the title and the outer ones run down to the clip.
+    cy = wide() ? hr.top - sr.top + 10 - R0 * k : Math.min(30, clipY - 2.2 * R0);
     // Where the rings cross text (title block, chips), they are drawn fainter.
-    const veils = wide() ? [h1.parentElement ?? h1, ...passes].map((n) => n.getBoundingClientRect()) : [];
+    const veils = [h1.parentElement ?? h1, ...passes].map((n) => n.getBoundingClientRect());
     veil.replaceChildren(...veils.map((r) => {
       const el = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
       el.setAttribute('x', String(Math.round(r.left - sr.left - 8))); el.setAttribute('y', String(Math.round(r.top - sr.top - 6)));
