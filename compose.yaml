@@ -1,0 +1,133 @@
+# Phon, self-hosted on one Docker host. See docs/SELF-HOSTING.md.
+#
+#   git clone https://github.com/arenzana/phon && cd phon
+#   docker run --rm ghcr.io/arenzana/phon:latest init > .env   # new secrets
+#   chmod 600 .env && $EDITOR .env                              # set PHON_ORIGIN
+#   docker compose up -d                                        # Phon + Parakeet
+#   docker compose --profile voz up -d                          # also Desert Ant Voz
+#
+# Every setting lives in .env next to this file; .env.example lists them all.
+# No passkey at hand? `docker compose exec phon phon auth recovery-code 1`
+# prints a one-time sign-in link for user 1 (the admin); then add a passkey
+# under Settings › Account.
+name: phon
+services:
+  phon:
+    image: ghcr.io/arenzana/phon:${PHON_TAG:-latest}
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # The address people open, such as https://phon.example.org. It is also
+      # the passkey RP ID (its host name) unless PHON_RP_ID says otherwise, so
+      # pick it with care: changing it later loses everyone's passkeys.
+      PHON_ORIGIN: "${PHON_ORIGIN:?PHON_ORIGIN is required: set it in .env to the https address people use, such as https://phon.example.org}"
+      # Encrypts the keys and feed passwords stored in the database. Back it up
+      # with your data: without it they cannot be read.
+      PHON_MASTER_KEY: "${PHON_MASTER_KEY:?PHON_MASTER_KEY is required: set it in .env (generate with: openssl rand -base64 32)}"
+      # Speech to text. Parakeet (below) is on by default; set PHON_VOZ_URL to
+      # http://voz:8080/v1 in .env when you run the voz profile. Either can be
+      # on another machine (any http URL); an empty value turns it off.
+      PHON_VOZ_URL: ${PHON_VOZ_URL:-}
+      PHON_PARAKEET_URL: ${PHON_PARAKEET_URL-http://parakeet:8080/v1}
+    volumes:
+      - phon-data:/data
+    ports:
+      # Loopback only. Put Phon behind your own reverse proxy (Caddy, nginx,
+      # Traefik) for HTTPS, which passkeys require.
+      - "${PHON_BIND:-127.0.0.1}:${PHON_PORT:-8080}:8080"
+    networks: [default, ai]
+    stop_grace_period: 30s
+
+  # Parakeet speech to text (NVIDIA parakeet-tdt-0.6b-v3 through sherpa-onnx,
+  # on the CPU), built from deploy/parakeet. Reachable only from phon, on the
+  # internal ai network, with no published port. Its model files (about 650 MB)
+  # live in the parakeet-models volume, or in a host directory if you set
+  # PARAKEET_MODELS to a path; parakeet-models below fills it on first start.
+  parakeet:
+    build: deploy/parakeet
+    image: phon-parakeet:local
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      PARAKEET_THREADS: ${PARAKEET_THREADS:-8}
+      PHON_WORKER_TOKEN: ${PHON_WORKER_TOKEN:-}
+    volumes:
+      - ${PARAKEET_MODELS:-parakeet-models}:/models:ro
+    networks: [ai]
+    depends_on:
+      parakeet-models:
+        condition: service_completed_successfully
+    # Optional limits (PARAKEET_THREADS in .env sets its threads, default 8):
+    # cpus: 4
+    # mem_limit: 3g
+
+  # One-shot: downloads Parakeet's model files from the sherpa-onnx releases
+  # (checked against their SHA-256) unless they are already there, then exits.
+  parakeet-models:
+    image: alpine:3.23@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2
+    restart: "no"
+    volumes:
+      - ${PARAKEET_MODELS:-parakeet-models}:/models
+    networks: [egress]
+    command:
+      - sh
+      - -euc
+      - |
+        r=https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models
+        m=sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8
+        cd /models
+        if [ ! -f $$m/tokens.txt ]; then
+          echo "downloading $$m (about 490 MB)"
+          rm -rf .tmp && mkdir .tmp
+          wget -qO .tmp/m.tar.bz2 $$r/$$m.tar.bz2
+          echo "a2bc508667e1016024d4a335627c1f3d866a0b9e70a2279fed299b18e756e3d1  .tmp/m.tar.bz2" | sha256sum -c
+          tar -xjof .tmp/m.tar.bz2 -C .tmp && rm -rf $$m && mv .tmp/$$m $$m && rm -rf .tmp
+        fi
+        if [ ! -f silero_vad.onnx ]; then
+          wget -qO silero_vad.onnx.part $$r/silero_vad.onnx
+          echo "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6  silero_vad.onnx.part" | sha256sum -c
+          mv silero_vad.onnx.part silero_vad.onnx
+        fi
+        echo "parakeet models ready"
+
+  # Optional: Desert Ant Voz (speech to text) and Who (speaker labels), with
+  # `docker compose --profile voz up -d` and PHON_VOZ_URL=http://voz:8080/v1
+  # in .env. Built on your machine from deploy/voz in this repository (so it
+  # needs the git clone), never pulled: Desert Ant's SDK and models are not
+  # redistributed. Enabling it means accepting Desert Ant Labs' licence
+  # (desertant.com). It needs a way out to Desert Ant's licence server and,
+  # once, to download its models (about 450 MB, kept in voz-cache). DAL_API_KEY
+  # and DAL_DEVICE_ID_SECRET come from .env. x86-64 only.
+  voz:
+    profiles: [voz]
+    build: deploy/voz
+    image: phon-voz:local
+    pull_policy: never
+    restart: unless-stopped
+    # Only what Voz needs from .env: the rest (the master key included)
+    # stays with phon.
+    environment:
+      DAL_API_KEY: ${DAL_API_KEY:-}
+      DAL_DEVICE_ID_SECRET: ${DAL_DEVICE_ID_SECRET:-}
+      DAL_APP_ID: ${DAL_APP_ID:-}
+      PHON_WORKER_TOKEN: ${PHON_WORKER_TOKEN:-}
+    volumes:
+      - voz-cache:/cache
+    networks: [ai, egress]
+    stop_grace_period: 30s
+    # Optional limits:
+    # cpus: 4
+    # mem_limit: 3g
+
+networks:
+  # Internal: the speech services have no route out.
+  ai:
+    internal: true
+  egress: {}
+
+volumes:
+  phon-data:
+  parakeet-models:
+  voz-cache:

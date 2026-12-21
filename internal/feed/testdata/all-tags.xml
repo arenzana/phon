@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Hand-written: one of every supported Podcasting 2.0 tag, bound to a
+     non-standard prefix and the github namespace URI on purpose. -->
+<rss version="2.0"
+     xmlns:it="http://www.itunes.com/dtds/podcast-1.0.dtd"
+     xmlns:pc="https://github.com/Podcastindex-org/podcast-namespace/blob/main/docs/1.0.md"
+     xmlns:psc="http://podlove.org/simple-chapters"
+     xmlns:content="http://purl.org/rss/1.0/modules/content/"
+     xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>All Tags &amp;amp; More</title>
+    <link>https://example.org/show</link>
+    <description><![CDATA[<p>A <b>test</b> show</p>]]></description>
+    <language>es-ES</language>
+    <atom:link rel="self" type="application/rss+xml" href="https://example.org/feed.xml"/>
+    <atom:link rel="next" href="https://example.org/feed.xml?page=2"/>
+    <it:author>Ana Example</it:author>
+    <it:owner><it:name>Ana</it:name><it:email>ana@example.org</it:email></it:owner>
+    <it:image href="https://example.org/art.jpg"/>
+    <it:category text="Society &amp; Culture"><it:category text="Documentary"/></it:category>
+    <it:explicit>yes</it:explicit>
+    <it:type>Serial</it:type>
+    <it:new-feed-url>https://example.org/new.xml</it:new-feed-url>
+    <it:complete>Yes</it:complete>
+    <pc:guid>917393E3-1B1E-5CEF-ACE4-EDAA54E1F810</pc:guid>
+    <pc:locked owner="ana@example.org">no</pc:locked>
+    <pc:medium>music</pc:medium>
+    <pc:funding url="https://example.org/donate">Support the show!</pc:funding>
+    <pc:person role="Guest" group="Writing" img="https://example.org/jane.jpg" href="https://example.org/jane">Jane Doe</pc:person>
+    <pc:person>John Smith</pc:person>
+    <pc:location rel="creator" geo="geo:40.4168,-3.7038;u=100" osm="R5326784" country="es">Madrid</pc:location>
+    <pc:trailer pubdate="Thu, 01 Apr 2021 08:00:00 EST" url="https://example.org/trailer.mp3" length="12345678" type="audio/mp3" season="4">Coming April 1st</pc:trailer>
+    <pc:license url="https://example.org/license.pdf">my-license-v1</pc:license>
+    <pc:image href="https://example.org/banner.jpg" aspect-ratio="16/9" width="1920" purpose="banner social"/>
+    <pc:image href="https://example.org/square-3000.jpg" alt="Cover" aspect-ratio="1/1" width="3000" height="3000" type="image/jpeg" purpose="artwork"/>
+    <pc:images srcset="https://example.org/1500.jpg 1500w, https://example.org/600.jpg 600w"/>
+    <pc:socialInteract protocol="disabled"/>
+    <pc:podroll>
+      <pc:remoteItem feedGuid="AE38E5DF-3281-5138-b120-b07cb835cac5" feedUrl="https://example.org/other.xml" title="Other show"/>
+    </pc:podroll>
+    <pc:remoteItem feedGuid="11111111-2222-5333-8444-555555555555" itemGuid="ep-9" medium="music"/>
+    <pc:publisher><pc:remoteItem medium="publisher" feedGuid="003af0a0-6a45-55cf-b765-68e3d349551a"/></pc:publisher>
+    <pc:txt purpose="verify">S6lpp-7ZCn8-dZfGc-OoyaG</pc:txt>
+    <pc:txt>naked text</pc:txt>
+    <pc:updateFrequency complete="true" dtstart="2021-04-14T23:00:00.000Z" rrule="FREQ=WEEKLY;COUNT=7">That's all folks!</pc:updateFrequency>
+    <pc:chat server="irc.example.org" protocol="IRC" accountId="@ana" space="#show"/>
+    <pc:block>yes</pc:block>
+    <pc:block id="Spotify">no</pc:block>
+    <pc:podping usesPodping="true"/>
+    <pc:value type="lightning" method="keysend"><pc:valueRecipient name="x" type="node" address="abc" split="100"/></pc:value>
+    <pc:liveItem status="LIVE" start="2021-09-26T07:30:00.000-0600" end="2021-09-26T09:30:00.000-0600">
+      <title>Live show</title>
+      <guid isPermaLink="false">live-1</guid>
+      <enclosure url="https://example.org/stream.mp3" type="audio/mpeg" length="312"/>
+      <pc:contentLink href="https://youtube.com/example/live">Live on YouTube!</pc:contentLink>
+      <pc:chat server="irc.example.org" protocol="irc" space="#live"/>
+    </pc:liveItem>
+    <item>
+      <title>Episode One</title>
+      <it:title>One</it:title>
+      <guid isPermaLink="false">  ep-1  </guid>
+      <link>https://example.org/1</link>
+      <pubDate>Mon, 05 Feb 2024 10:00:00 +0100</pubDate>
+      <description>Short text</description>
+      <it:summary>A somewhat longer summary</it:summary>
+      <content:encoded><![CDATA[<p>The full show notes, with <a href="https://example.org">links</a>.</p>]]></content:encoded>
+      <enclosure url="https://example.org/1.pdf" type="application/pdf" length="10"/>
+      <enclosure url="https://example.org/1.mp3" type="audio/mpeg" length="1,234,567"/>
+      <it:duration>1:02:03</it:duration>
+      <it:season>2</it:season>
+      <it:episode>7</it:episode>
+      <it:episodeType>Bonus</it:episodeType>
+      <it:explicit>clean</it:explicit>
+      <it:image href="https://example.org/ep1.jpg"/>
+      <pc:transcript url="https://example.org/1.vtt" type="text/vtt" language="es" rel="captions"/>
+      <pc:transcript url="https://example.org/1.html" type="text/html"/>
+      <pc:chapters url="https://example.org/1.chapters.json" type="application/json+chapters"/>
+      <pc:person role="guest">Alice Brown</pc:person>
+      <pc:soundbite startTime="73.0" duration="60.0"/>
+      <pc:soundbite startTime="1234.5" duration="42.25">Why it matters</pc:soundbite>
+      <pc:soundbite startTime="oops" duration="1"/>
+      <pc:season name="The Second Year">2</pc:season>
+      <pc:episode display="Ch.3">204.5</pc:episode>
+      <pc:location geo="geo:33.5159981,-86.8146098" osm="R6930627" country="US">Birmingham Civil Rights Museum</pc:location>
+      <pc:funding url="https://example.org/ep-donate">Fund this one</pc:funding>
+      <pc:license>cc-by-4.0</pc:license>
+      <pc:alternateEnclosure type="audio/opus" length="32400000" bitrate="96000.5" title="High quality" lang="es" rel="default" codecs="opus" default="true">
+        <pc:source uri="https://example.org/1.opus"/>
+        <pc:source uri="https://example.org/1.torrent" contentType="application/x-bittorrent"/>
+        <pc:integrity type="sri" value="sha384-ExVqijgYHm15PqQqdXfW95x+Rs6C+d6E/ICxyQOeFevnxNLR/wtJNrNYTjIysUBo"/>
+      </pc:alternateEnclosure>
+      <pc:alternateEnclosure type="video/mp4" height="1080"/>
+      <pc:image href="https://example.org/ep1-wide.jpg" aspect-ratio="16/9" width="1920"/>
+      <pc:socialInteract priority="2" protocol="twitter" uri="https://twitter.com/x/status/1" accountId="@x" accountUrl="https://twitter.com/x"/>
+      <pc:socialInteract priority="1" protocol="activitypub" uri="https://podcastindex.social/@dave/105079274766075912" accountId="@dave"/>
+      <pc:txt purpose="ai-content">false</pc:txt>
+      <pc:contentLink href="https://example.org/watch/1">Watch</pc:contentLink>
+      <pc:valueTimeSplit startTime="60" duration="237" remotePercentage="95"><pc:remoteItem feedGuid="a94f5cc9-8c58-55fc-91fe-a324087a655b"/></pc:valueTimeSplit>
+      <psc:chapters version="1.2">
+        <psc:chapter start="00:00:00.000" title="Intro"/>
+        <psc:chapter start="00:01:30.500" title="Sponsor" href="https://example.org/sponsor" image="https://example.org/s.jpg"/>
+        <psc:chapter start="12:34" title="Topic"/>
+        <psc:chapter start="garbage" title="Dropped"/>
+      </psc:chapters>
+    </item>
+    <item>
+      <title>No guid, enclosure</title>
+      <enclosure url="https://example.org/2.mp3" type="audio/mpeg" length="x"/>
+      <pubDate>not a date</pubDate>
+      <it:duration>soon</it:duration>
+    </item>
+    <item>
+      <title>No guid, link only</title>
+      <link>https://example.org/3</link>
+    </item>
+    <item>
+      <title>No guid at all</title>
+      <pubDate>2024-02-01</pubDate>
+    </item>
+  </channel>
+</rss>

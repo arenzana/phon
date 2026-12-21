@@ -1,0 +1,14 @@
+# build output and local files are not source
+/bin/
+.DS_Store
+local/
+
+# web app
+web/node_modules/
+web/dist/*
+!web/dist/.gitkeep
+__pycache__/
+
+# self-host settings (secrets) and a host's own compose override
+.env
+/compose.override.yaml

@@ -1,0 +1,168 @@
+{
+  "spec": 1,
+  "suite": {
+    "kem": 32,
+    "kdf": 1,
+    "aead": 3,
+    "name": "DHKEM(X25519, HKDF-SHA256), HKDF-SHA256, ChaCha20Poly1305, base mode",
+    "encoding": "standard base64 with padding"
+  },
+  "info": "wilco-push v1",
+  "aad": "the ASCII bytes of kid",
+  "note": "Opening vectors: open every valid vector to exactly `plaintext`; refuse every vector with valid=false. kid = lowercase hex of SHA-256(pk)[0:8].",
+  "vectors": [
+    {
+      "name": "episode",
+      "valid": true,
+      "sk": "JJwhHKvZo7ipFPUW/H5dO0/3uXza46HJNxfIXkjV1l8=",
+      "pk": "IHcSP5yQLCzny9lyggUbQxdqqPV+nD7hD+1zEclmTxw=",
+      "kid": "ec59198407d29318",
+      "envelope": {
+        "v": 1,
+        "k": "ec59198407d29318",
+        "e": "xO4wwW8+kuwlETXgobzqvhXB3UhPD3/cvsI9qFhzwXE=",
+        "c": "BIFjrLupIXwKk4NVB7oMlRbLZSQRc2pNjqNSK63PHMMqzDaJsShPGVkpT44gihX6tN6rSHJCt8fmQKwLSbpxjQqVLFuR0vgB9pu9CT7M1spJMdeLJnNZeV9ObuX8waNgYwq5sofPQZEFRcpok+KdSPP3PWXnM3s/TQPPhgIy2G/HycU/WERC/IAygOtHZr9lhD5aLJlcVdg10ph1GOntFbbbIRajYjvA9vaUwlqwGsg/dSBaDHJQtTCcJMZmdqS1359v4sOlkHUZsIJEqp/erhF0Uvf9wiYuLjWE1FX9Fa3/Ystk+JLFI+yIU0dD9UkQzw=="
+      },
+      "plaintext": "{\"kind\":\"episode\",\"server\":\"https://wilco.example.org\",\"sent_at\":1766234567,\"title\":\"The Daily\",\"body\":\"Tuesday, Dec. 22, 2026\",\"episode_id\":4821,\"thread\":\"show-17\",\"url\":\"/episode/4821\",\"image\":\"/api/art/episode/4821?s=384\"}"
+    },
+    {
+      "name": "episodes-unicode",
+      "valid": true,
+      "sk": "FINfPEe2cxBRwoKmehMN32LD2viFZ60DKnShDF4WII4=",
+      "pk": "juRVhXcZJM4SQBflhJPaXVUB8FScXlXgjLPvYWL63hk=",
+      "kid": "0d56785842d55d11",
+      "envelope": {
+        "v": 1,
+        "k": "0d56785842d55d11",
+        "e": "NZEd56c+bKgMA43DK4EfFij3QoE4XMTLmtpGbzbqiU8=",
+        "c": "FA/EX9lTzoT/blaozi0j5m6g8SjGZd7upBC8TQ9AZIRQHZsAIaznOkWHuOF3nc2LA4EccBKT/csF13fG2uSPuJVb/lNGapvzeG8/XlTIt7EjnpJP8qFxCvMx65yONvjAVM8vXsi3mhuShL8vkX8MOc66dn0jc9Hd+b+rt/eI+4MogA+xea8uxt51nBOWBKrMOkIBJgO8lLncBFdmB4gdtMJBDe45OqCDSvu5m64kQqtRec10Ls8u6CJ2R2Jym357lONtC0aFMjrPJWdX18mNadqgHhakoEklFyAt/W2kyVRH6kV6QqshIrxx"
+      },
+      "plaintext": "{\"kind\":\"episodes\",\"server\":\"https://phon.example.org\",\"sent_at\":1766234600,\"title\":\"3 new episodes\",\"body\":\"Café con Ñ, 日本語のポッドキャスト and 🎙️ Radio Ambulante\",\"thread\":\"inbox\",\"url\":\"/inbox\"}"
+    },
+    {
+      "name": "sync-background",
+      "valid": true,
+      "sk": "UA8MyrwnH4AxFI9jJgvHfjcFdQyMljSINZw/wKPx3yU=",
+      "pk": "heIFqciotc3fH8xRvBZS83/hKF6vkkp2YVG9vNmF20g=",
+      "kid": "292b664f8e5fae3d",
+      "envelope": {
+        "v": 1,
+        "k": "292b664f8e5fae3d",
+        "e": "E0Vuh+nFNU+5+e6PBBSe53GcLZUY/bc4GhbG8UnpKXE=",
+        "c": "NEtUjmTbzRjWyfbkSK/SnmaK2d14eMHA78qMVfx8N5bUYR+gJtybLXX0pm10qyb6fowtn08MsydwTXLuephiLPUe9t/xIQKlacUTohw8GjKALFiWirQtsbc="
+      },
+      "plaintext": "{\"kind\":\"sync\",\"server\":\"https://wilco.example.org\",\"sent_at\":1766234700}"
+    },
+    {
+      "name": "edge-job",
+      "valid": true,
+      "sk": "OFuokGMqHty+3NbQfHc4nvJiWZgHqceoguh2E7jVZpw=",
+      "pk": "biyxOEFq9+HdFYCZSj7sDqv4V8Oiy7F29fozMrLlkms=",
+      "kid": "9726e00d4b3c2900",
+      "envelope": {
+        "v": 1,
+        "k": "9726e00d4b3c2900",
+        "e": "qclBJg8bP34FbjsfOwQ7wuGoB6wVfI223Aw1/naeQUs=",
+        "c": "sqrnihQgIKudPaqBRsFp4HIOgSG/iXZOC7zvz8SsNRnBbek4r4DUzzI/a1YZ9KBy0+HMs2aPTp5wn/klVlekSqUcTbUiNqiPJEqpQc7f/SV6I1/evafKMwMsBHgAEDHN5//USKasVrTtgFIgy7E="
+      },
+      "plaintext": "{\"kind\":\"edge_job\",\"server\":\"https://wilco.example.org\",\"sent_at\":1766234800,\"job\":\"job_7f3a\"}"
+    },
+    {
+      "name": "empty-plaintext",
+      "valid": true,
+      "sk": "H5xU782IorwqsRfkiX8ssy2us1ihweE6W+wKZh653QI=",
+      "pk": "m31eBXmCfRC+S57CHYsFRgbu54cMpDM6cS/r7dmvFyg=",
+      "kid": "a4f3c17168892431",
+      "envelope": {
+        "v": 1,
+        "k": "a4f3c17168892431",
+        "e": "azsj5RZR6d2pNy6qlaGAhPGijQwdlYMFvM6rN0jY0HE=",
+        "c": "mgaEGw1UodfSJVn6uMjhWQ=="
+      }
+    },
+    {
+      "name": "near-limit",
+      "valid": true,
+      "sk": "GS95l236yVtSowLbLkCd9vKICiCGanV4FIIbLVb2Wrk=",
+      "pk": "AExoYl3TsCHg80+tS6IbqLs+PYhsozIwIWLr3p2TmVI=",
+      "kid": "3194656c3433363e",
+      "envelope": {
+        "v": 1,
+        "k": "3194656c3433363e",
+        "e": "EVmte2veVpsnJ5HH+Ozwv3JuyxQLY5fAbiL/8y4RsyE=",
+        "c": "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"
+      },
+      "plaintext": "{\"kind\":\"episode\",\"server\":\"https://wilco.example.org\",\"sent_at\":1766234567,\"title\":\"A very long show\",\"body\":\"Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñandú 🎧 Ñand…\",\"episode_id\":99,\"thread\":\"show-3\",\"url\":\"/episode/99\"}"
+    },
+    {
+      "name": "tampered-ciphertext",
+      "valid": false,
+      "why": "last byte of the tag flipped",
+      "sk": "xFRJF3azzSFEpR3f+HzCeqIZ0O+Os484zHK8ilxUses=",
+      "pk": "hrCm54sPCepOKeAk3OEbCgLvoIG84gxNMm2oVGcTwB8=",
+      "kid": "25fcaf4b62be72e4",
+      "envelope": {
+        "v": 1,
+        "k": "25fcaf4b62be72e4",
+        "e": "J/LCfFvylQL31h3OJ2/PWVjTXczEaPHUUDq6qoDzbg0=",
+        "c": "QUYSxRlcqjymvlC7iT8156OeaPSg2En/Z/5gDtqOQIHElrWq9Mrik+x91iZsznzMiyKF3E8H/DYoy7i+gCmPpHDSenHalxJTtnLnrg=="
+      }
+    },
+    {
+      "name": "wrong-aad",
+      "valid": false,
+      "why": "sealed with aad 0123456789abcdef instead of the kid; k still names the right key",
+      "sk": "xFRJF3azzSFEpR3f+HzCeqIZ0O+Os484zHK8ilxUses=",
+      "pk": "hrCm54sPCepOKeAk3OEbCgLvoIG84gxNMm2oVGcTwB8=",
+      "kid": "25fcaf4b62be72e4",
+      "envelope": {
+        "v": 1,
+        "k": "25fcaf4b62be72e4",
+        "e": "zPDtOCVZGfTOinmUBpM44CxErNT4OUnVr4xDLFGVySk=",
+        "c": "7wISlQS1OJZgK5nHJzNP1Nm0nAUn77lB8Nf0aWEXIWXvEFiDC+7+9duucwM2qZjDTQkUzFa3ygrreSNdvjosHw=="
+      }
+    },
+    {
+      "name": "wrong-recipient",
+      "valid": false,
+      "why": "sealed to another public key, k rewritten to this key's id",
+      "sk": "xFRJF3azzSFEpR3f+HzCeqIZ0O+Os484zHK8ilxUses=",
+      "pk": "hrCm54sPCepOKeAk3OEbCgLvoIG84gxNMm2oVGcTwB8=",
+      "kid": "25fcaf4b62be72e4",
+      "envelope": {
+        "v": 1,
+        "k": "25fcaf4b62be72e4",
+        "e": "ryi4j63Wy61QNYSONywC+SkdLHicgDsErXiBpFMSdAw=",
+        "c": "OxsSgcdy6g1leP926St74932BS6hm0boA34HrtQ5C28POk7mjLd3I8Z6XwHKyVi0IJiJf0E7sgXkUrEaDSh0oA=="
+      }
+    },
+    {
+      "name": "version-2",
+      "valid": false,
+      "why": "v is 2; v1 receivers refuse it",
+      "sk": "xFRJF3azzSFEpR3f+HzCeqIZ0O+Os484zHK8ilxUses=",
+      "pk": "hrCm54sPCepOKeAk3OEbCgLvoIG84gxNMm2oVGcTwB8=",
+      "kid": "25fcaf4b62be72e4",
+      "envelope": {
+        "v": 2,
+        "k": "25fcaf4b62be72e4",
+        "e": "J/LCfFvylQL31h3OJ2/PWVjTXczEaPHUUDq6qoDzbg0=",
+        "c": "QUYSxRlcqjymvlC7iT8156OeaPSg2En/Z/5gDtqOQIHElrWq9Mrik+x91iZsznzMiyKF3E8H/DYoy7i+gCmPpHDSenHalxJTtnLnrw=="
+      }
+    },
+    {
+      "name": "wrong-info",
+      "valid": false,
+      "why": "sealed with info \"wilco-push v2\"",
+      "sk": "xFRJF3azzSFEpR3f+HzCeqIZ0O+Os484zHK8ilxUses=",
+      "pk": "hrCm54sPCepOKeAk3OEbCgLvoIG84gxNMm2oVGcTwB8=",
+      "kid": "25fcaf4b62be72e4",
+      "envelope": {
+        "v": 1,
+        "k": "25fcaf4b62be72e4",
+        "e": "eMgKPuLxTYUhReghSZyBem8k47m0GfoiXDNmvO7TZGY=",
+        "c": "/Nge5vvgHm+PR1E04uYRNUqB44Qzy4a3aGU16wSY5WoRUE9hnbUN2JgB/ltFuywqS9td+wINznmEbvHWEZfh4w=="
+      }
+    }
+  ]
+}

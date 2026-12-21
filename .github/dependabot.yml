@@ -1,0 +1,29 @@
+# Weekly dependency updates, grouped so each ecosystem sends at most one PR
+# a week (security updates still come on their own, as soon as they exist).
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      go: { patterns: ["*"] }
+  - package-ecosystem: gomod
+    directory: /deploy/voz/server
+    schedule: { interval: weekly }
+  - package-ecosystem: npm
+    directory: /web
+    schedule: { interval: weekly }
+    groups:
+      web-prod: { dependency-type: production }
+      web-dev: { dependency-type: development }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      actions: { patterns: ["*"] }
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: weekly }
+  - package-ecosystem: docker
+    directory: /deploy/parakeet
+    schedule: { interval: weekly }

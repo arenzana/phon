@@ -1,0 +1,237 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<?xml-stylesheet href="https://rss.buzzsprout.com/styles.xsl" type="text/xsl"?>
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:podcast="https://podcastindex.org/namespace/1.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:psc="http://podlove.org/simple-chapters" xmlns:atom="http://www.w3.org/2005/Atom">
+<script xmlns="http://www.w3.org/1999/xhtml" src="https://www.buzzsprout.com/vendor/xslt-polyfill/xslt-polyfill-1.0.33.min.js" charset="utf-8"></script>
+<channel>
+  <atom:link href="https://rss.buzzsprout.com/231452.rss" rel="self" type="application/rss+xml" />
+  <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub" xmlns="http://www.w3.org/2005/Atom" />
+  <title>Buzzcast</title>
+
+  <lastBuildDate>Fri, 18 Dec 2026 08:00:02 -0500</lastBuildDate>
+  <link>https://buzzcast.buzzsprout.com/</link>
+  <language>en-us</language>
+  <copyright>© 2026 Buzzsprout</copyright>
+  <podcast:locked>yes</podcast:locked>
+    <podcast:guid>29cdca4a-32d8-56ba-b48b-09a011c5daa9</podcast:guid>
+<podcast:podroll>
+    <podcast:remoteItem feedGuid="7f070883-c06a-5a63-94bd-a12f168f0576" feedUrl="https://feeds.buzzsprout.com/2208836.rss" />
+    <podcast:remoteItem feedGuid="c562cd80-014a-5f04-a6a0-6c76a00f208d" feedUrl="https://feeds.buzzsprout.com/2366845.rss" />
+    <podcast:remoteItem feedGuid="396d9ae0-da7e-5557-b894-b606231fa3ea" feedUrl="https://feeds.buzzsprout.com/1538779.rss" />
+    <podcast:remoteItem feedGuid="917393e3-1b1e-5cef-ace4-edaa54e1f810" feedUrl="http://mp3s.nashownotes.com/pc20rss.xml" />
+    <podcast:remoteItem feedGuid="b3a4c44f-73cf-5d38-82b8-e4475190fd97" feedUrl="https://feeds.buzzsprout.com/328919.rss" />
+    <podcast:remoteItem feedGuid="7d1a25c1-c5d2-540b-95eb-ba83ec2521de" feedUrl="https://feeds.buzzsprout.com/1.rss" />
+    <podcast:remoteItem feedGuid="e4b357cd-e380-5b7a-bab7-02ca01f3b12c" feedUrl="https://feeds.buzzsprout.com/328913.rss" />
+    <podcast:remoteItem feedGuid="9b024349-ccf0-5f69-a609-6b82873eab3c" feedUrl="https://podnews.net/rss" />
+    <podcast:remoteItem feedGuid="01c8728f-c3dc-57d2-a47a-a57bc9ea4b2b" feedUrl="https://rss.buzzsprout.com/406843.rss" />
+    <podcast:remoteItem feedGuid="9a1acca3-3dca-5dbc-9bcd-a01ba68dd799" feedUrl="https://rss.buzzsprout.com/367916.rss" />
+    <podcast:remoteItem feedGuid="82a28382-782b-5198-91aa-52557919e294" feedUrl="https://feeds.buzzsprout.com/186317.rss" />
+  </podcast:podroll>
+  <itunes:author>Buzzsprout</itunes:author>
+  <itunes:type>episodic</itunes:type>
+  <itunes:explicit>false</itunes:explicit>
+  <description><![CDATA[<p>Buzzcast helps podcasters stay informed, inspired, and excited to keep podcasting.<br><br>Each week, Jordan, Kevin, and Alban break down the podcasting news, trends, tools, and creator debates that actually matter. We share what we’re seeing at Buzzsprout, what we’re testing ourselves, and what podcasters should pay attention to without chasing every new thing.<br><br>The goal is to help you keep podcasting without burning out. Expect honest opinions, practical takeaways, occasional rabbit trails, and a reminder that podcasting should be fun!</p>]]></description>
+  <generator>Buzzsprout (https://www.buzzsprout.com)</generator>
+  <itunes:keywords>podcasting, how to podcast, podcast strategies, podcast tutorial</itunes:keywords>
+  <itunes:owner>
+    <itunes:name>Buzzsprout</itunes:name>
+  </itunes:owner>
+  <image>
+     <url>https://storage.buzzsprout.com/a7454kuyoenv8ca8n86kbvgam73u?.jpg</url>
+     <title>Buzzcast</title>
+     <link>https://buzzcast.buzzsprout.com/</link>
+  </image>
+  <itunes:image href="https://storage.buzzsprout.com/a7454kuyoenv8ca8n86kbvgam73u?.jpg" />
+  <itunes:category text="News">
+    <itunes:category text="Tech News" />
+  </itunes:category>
+  <itunes:category text="Technology" />
+  <itunes:category text="Business">
+    <itunes:category text="Marketing" />
+  </itunes:category>
+  <podcast:person role="host" href="https://twitter.com/albanbrooke" img="https://storage.buzzsprout.com/u74fhxi1dftpajwx0t4kfebsgw5e">Alban Brooke</podcast:person>
+  <podcast:person role="host" href="https://twitter.com/JordanPods" img="https://storage.buzzsprout.com/nogzlp48m9zqmg2szsh5e8g7khfy">Jordan Blair</podcast:person>
+  <podcast:person role="host" href="https://twitter.com/kfinn" img="https://storage.buzzsprout.com/78wda3dz42dmegt8m8g31hcpm671">Kevin Finn</podcast:person>
+  <item>
+    <itunes:title>5 Ways To Celebrate Your Year In Podcasting</itunes:title>
+    <title>5 Ways To Celebrate Your Year In Podcasting</title>
+    <itunes:summary><![CDATA[ You can turn your podcast's year in review into an opportunity to engage listeners, celebrate milestones, and build a stronger community, regardless of your audience size. Inspired by Buzzsprout's 2026 Podcast Playback, we're sharing creative ways to bring your listeners into the celebration: Turn your most popular episodes into a countdown.Create trivia using your podcast stats.Connect with listeners in unexpected locations.Celebrate your superfans with listener awards.Share behind-the-scen...]]></itunes:summary>
+    <description><![CDATA[<p><a target="_blank" href="https://www.buzzsprout.com/231452/fan_mail/new"></a></p><p>You can turn your podcast&apos;s year in review into an opportunity to engage listeners, celebrate milestones, and build a stronger community, regardless of your audience size.</p><p>Inspired by <b>Buzzsprout&apos;s 2026 Podcast Playback</b>, we&apos;re sharing creative ways to bring your listeners into the celebration:</p><ul><li>Turn your most popular episodes into a countdown.</li><li>Create trivia using your podcast stats.</li><li>Connect with listeners in unexpected locations.</li><li>Celebrate your superfans with listener awards.</li><li>Share behind-the-scenes stories and bonus content.</li></ul><p>We even hand out a few <b>Buzzcast Fan Mail awards </b>of our own!</p><p>Plus, we talk about how to enter the <a href='https://www.buzzsprout.com/help/182-backtrack'><b>Podcast Playback giveaway</b></a>:</p><p>From December 17 through December 27, we’re picking one podcaster each day to receive a $50 Buzzsprout credit. Share a favorite Playback moment on social. Post a screenshot, make a video, or tell the story behind a stat you’re proud of. Tag <b>@buzzsprout</b> and use <b>#BuzzsproutPlayback</b> so we can find your post!</p><p>Find your Playback in <a href='https://www.buzzsprout.com/mobile'>Buzzsprout for Mobile</a> on <a href='https://apps.apple.com/us/app/buzzsprout/id6459145367'>iPhone</a> or <a href='https://play.google.com/store/apps/details?id=com.higherpixels.buzzsprout'>Android</a>. Entries close at 9 a.m. EST on Sunday, December 27.</p><p><b>Contact Buzzcast</b></p><ul><li><a href='https://www.buzzsprout.com/twilio/text_messages/231452/open_sms'>Send us Fan Mail</a></li><li>Tweet us at <a href='https://twitter.com/BuzzcastPodcast'>@buzzcastpodcast</a>, <a href='https://twitter.com/albanbrooke'>@albanbrooke</a>, <a href='https://twitter.com/kfinn'>@kfinn</a>, and <a href='https://twitter.com/JordanPods'>@JordanPods</a></li></ul><p><b><em>Thanks for listening and Keep Podcasting!</em></b></p>]]></description>
+    <content:encoded><![CDATA[<p><a target="_blank" href="https://www.buzzsprout.com/231452/fan_mail/new"></a></p><p>You can turn your podcast&apos;s year in review into an opportunity to engage listeners, celebrate milestones, and build a stronger community, regardless of your audience size.</p><p>Inspired by <b>Buzzsprout&apos;s 2026 Podcast Playback</b>, we&apos;re sharing creative ways to bring your listeners into the celebration:</p><ul><li>Turn your most popular episodes into a countdown.</li><li>Create trivia using your podcast stats.</li><li>Connect with listeners in unexpected locations.</li><li>Celebrate your superfans with listener awards.</li><li>Share behind-the-scenes stories and bonus content.</li></ul><p>We even hand out a few <b>Buzzcast Fan Mail awards </b>of our own!</p><p>Plus, we talk about how to enter the <a href='https://www.buzzsprout.com/help/182-backtrack'><b>Podcast Playback giveaway</b></a>:</p><p>From December 17 through December 27, we’re picking one podcaster each day to receive a $50 Buzzsprout credit. Share a favorite Playback moment on social. Post a screenshot, make a video, or tell the story behind a stat you’re proud of. Tag <b>@buzzsprout</b> and use <b>#BuzzsproutPlayback</b> so we can find your post!</p><p>Find your Playback in <a href='https://www.buzzsprout.com/mobile'>Buzzsprout for Mobile</a> on <a href='https://apps.apple.com/us/app/buzzsprout/id6459145367'>iPhone</a> or <a href='https://play.google.com/store/apps/details?id=com.higherpixels.buzzsprout'>Android</a>. Entries close at 9 a.m. EST on Sunday, December 27.</p><p><b>Contact Buzzcast</b></p><ul><li><a href='https://www.buzzsprout.com/twilio/text_messages/231452/open_sms'>Send us Fan Mail</a></li><li>Tweet us at <a href='https://twitter.com/BuzzcastPodcast'>@buzzcastpodcast</a>, <a href='https://twitter.com/albanbrooke'>@albanbrooke</a>, <a href='https://twitter.com/kfinn'>@kfinn</a>, and <a href='https://twitter.com/JordanPods'>@JordanPods</a></li></ul><p><b><em>Thanks for listening and Keep Podcasting!</em></b></p>]]></content:encoded>
+    <enclosure url="https://op3.dev/e/https://dts.podtrac.com/redirect.mp3/www.buzzsprout.com/231452/episodes/20284750-5-ways-to-celebrate-your-year-in-podcasting.mp3" length="32292790" type="audio/mpeg" />
+    <podcast:image href="https://storage.buzzsprout.com/kodn6jvow05b0ugm7pdjtpuz6nlg" purpose="poster" aspect-ratio="16/9" width="1920" height="1080" />
+    <podcast:alternateEnclosure type="application/vnd.apple.mpegurl" length="0">
+      <podcast:source uri="https://www.buzzsprout.com/231452/episodes/20284750.m3u8" />
+    </podcast:alternateEnclosure>
+    <itunes:author>Buzzsprout</itunes:author>
+    <guid isPermaLink="false">Buzzsprout-20284750</guid>
+    <pubDate>Fri, 18 Dec 2026 08:00:00 -0500</pubDate>
+    <podcast:transcript url="https://www.buzzsprout.com/231452/20284750/transcript" type="text/html" />
+    <podcast:transcript url="https://www.buzzsprout.com/231452/20284750/transcript.json" type="application/json" />
+    <podcast:transcript url="https://www.buzzsprout.com/231452/20284750/transcript.srt" type="application/x-subrip" />
+    <podcast:transcript url="https://www.buzzsprout.com/231452/20284750/transcript.vtt" type="text/vtt" />
+    <podcast:chapters url="https://www.buzzsprout.com/231452/20284750/chapters.json" type="application/json" />
+    <psc:chapters>
+  <psc:chapter start="0:00" title="A Little Year-In-Review Trivia" />
+  <psc:chapter start="4:34" title="What’s new in Buzzsprout’s 2026 Podcast Playback?" />
+  <psc:chapter start="7:57" title="Why we love sharing a year in review" />
+  <psc:chapter start="11:27" title="How we designed this year’s Playback cards" />
+  <psc:chapter start="14:35" title="What your back catalog tells you about your show" />
+  <psc:chapter start="16:09" title="Giveaway — use #BuzzsproutPlayback by Dec. 27 at 9 a.m. EST" />
+  <psc:chapter start="16:52" title="Connecting with listeners all over the world" />
+  <psc:chapter start="21:06" title="Give new listeners a place to start" />
+  <psc:chapter start="23:45" title="Turn your top five episodes into trivia" />
+  <psc:chapter start="24:53" title="The Buzzcast Fan Mail Awards" />
+  <psc:chapter start="29:29" title="Behind-the-scenes stories your biggest fans will love" />
+  <psc:chapter start="34:45" title="Fan Mail" />
+  <psc:chapter start="36:06" title="Can you swap ads in a video podcast?" />
+  <psc:chapter start="37:30" title="Why do podcast ads sound so loud?" />
+  <psc:chapter start="39:02" title="Post Show: Hyp-NO-sis" />
+</psc:chapters>
+    <itunes:duration>2686</itunes:duration>
+    <itunes:keywords></itunes:keywords>
+    <itunes:episode>259</itunes:episode>
+    <itunes:episodeType>full</itunes:episodeType>
+    <itunes:explicit>false</itunes:explicit>
+  </item>
+  <item>
+    <itunes:title>Make A Video Podcast Without Being On Camera</itunes:title>
+    <title>Make A Video Podcast Without Being On Camera</title>
+    <itunes:summary><![CDATA[ You can make a video podcast without being on camera by pairing your audio with animated artwork, stock footage, photos, maps, or captions. We're discussing how audio-first shows create something worth watching without filming every conversation. We look at examples from Darknet Diaries, Hello from the Magic Tavern, HBO’s Succession Podcast, and Fall of Civilizations, plus what watching podcasts on TVs could mean for indie creators. Our takeaways: Match the visuals to your show. Looping illu...]]></itunes:summary>
+    <description><![CDATA[<p><a target="_blank" href="https://www.buzzsprout.com/231452/fan_mail/new"></a></p><p>You can make a video podcast without being on camera by pairing your audio with animated artwork, stock footage, photos, maps, or captions.</p><p>We&apos;re discussing how audio-first shows create something worth watching without filming every conversation. We look at examples from Darknet Diaries, Hello from the Magic Tavern, HBO’s Succession Podcast, and Fall of Civilizations, plus what watching podcasts on TVs could mean for indie creators.</p><p><b>Our takeaways:</b></p><ul><li><b>Match the visuals to your show.</b> Looping illustrations can suit a storytelling podcast, archival images can bring history to life, and peaceful scenery can complement meditation audio.</li><li><b>Let strong audio carry the episode.</b> The story should still work for someone who’s only listening. Video should only add context and atmosphere to what you’ve already created.</li><li><b>You can start with simple visuals.</b> Try light animation in Canva, pair stock footage with your artwork, or invite a talented listener to help. Make sure you have permission to use the images and footage you choose.</li></ul><p>How are you making video without staring into a camera? <a href='https://www.buzzsprout.com/twilio/text_messages/231452/open_sms'>Send us Fan Mail</a> and share what’s working!</p><p><b>Links mentioned</b></p><p><b>Audio-first video examples</b></p><ul><li><a href='https://www.youtube.com/@JackRhysider'>Darknet Diaries</a></li><li><a href='https://www.youtube.com/watch?v=TMH6VMIf06I'>Alban’s interview: How Jack Rhysider Creates Darknet Diaries</a></li><li><a href='https://www.dwarkesh.com/p/gwern-branwen'>Dwarkesh Podcast’s interview with Gwern</a> </li><li><a href='https://www.youtube.com/watch?v=BMgFNkhCyH8'>Hello from the Magic Tavern: Episode 1, fan-animated by Spudlit</a></li><li><a href='https://www.youtube.com/watch?v=rYkNvoC50Qk'>HBO’s Succession Podcast</a></li><li><a href='https://www.youtube.com/channel/UCT6Y5JJPKe_JDMivpKgVXew'>Fall of Civilizations </a></li><li><a href='https://www.youtube.com/@CasefileTrueCrimePodcast'>Casefile</a></li></ul><p><b>Tools and visual resources</b></p><ul><li><a href='https://www.canva.com/features/animation-maker/'>Canva animation maker</a></li><li><a href='https://www.pexels.com/videos/'>Pexels stock videos</a></li><li><a href='https://unsplash.com/'>Unsplash photos</a></li><li><a href='https://pixabay.com/videos/'>Pixabay stock videos</a></li></ul><p><b>Also mentioned:</b> <a href='https://www.nationalgeographic.com/history/article/tom-hiddleston-pompeii-interview'>Pompeii: Out of Time with Tom Hiddleston — National Geographic interview</a>.</p><p><b>Contact Buzzcast</b></p><ul><li><a href='https://www.buzzsprout.com/twilio/text_messages/231452/open_sms'>Send us Fan Mail</a></li><li>Tweet us at <a href='https://twitter.com/BuzzcastPodcast'>@buzzcastpodcast</a>, <a href='https://twitter.com/albanbrooke'>@albanbrooke</a>, <a href='https://twitter.com/kfinn'>@kfinn</a>, and <a href='https://twitter.com/JordanPods'>@JordanPods</a></li></ul><p><b><em>Thanks for listening and Keep Podcasting!</em></b></p>]]></description>
+    <content:encoded><![CDATA[<p><a target="_blank" href="https://www.buzzsprout.com/231452/fan_mail/new"></a></p><p>You can make a video podcast without being on camera by pairing your audio with animated artwork, stock footage, photos, maps, or captions.</p><p>We&apos;re discussing how audio-first shows create something worth watching without filming every conversation. We look at examples from Darknet Diaries, Hello from the Magic Tavern, HBO’s Succession Podcast, and Fall of Civilizations, plus what watching podcasts on TVs could mean for indie creators.</p><p><b>Our takeaways:</b></p><ul><li><b>Match the visuals to your show.</b> Looping illustrations can suit a storytelling podcast, archival images can bring history to life, and peaceful scenery can complement meditation audio.</li><li><b>Let strong audio carry the episode.</b> The story should still work for someone who’s only listening. Video should only add context and atmosphere to what you’ve already created.</li><li><b>You can start with simple visuals.</b> Try light animation in Canva, pair stock footage with your artwork, or invite a talented listener to help. Make sure you have permission to use the images and footage you choose.</li></ul><p>How are you making video without staring into a camera? <a href='https://www.buzzsprout.com/twilio/text_messages/231452/open_sms'>Send us Fan Mail</a> and share what’s working!</p><p><b>Links mentioned</b></p><p><b>Audio-first video examples</b></p><ul><li><a href='https://www.youtube.com/@JackRhysider'>Darknet Diaries</a></li><li><a href='https://www.youtube.com/watch?v=TMH6VMIf06I'>Alban’s interview: How Jack Rhysider Creates Darknet Diaries</a></li><li><a href='https://www.dwarkesh.com/p/gwern-branwen'>Dwarkesh Podcast’s interview with Gwern</a> </li><li><a href='https://www.youtube.com/watch?v=BMgFNkhCyH8'>Hello from the Magic Tavern: Episode 1, fan-animated by Spudlit</a></li><li><a href='https://www.youtube.com/watch?v=rYkNvoC50Qk'>HBO’s Succession Podcast</a></li><li><a href='https://www.youtube.com/channel/UCT6Y5JJPKe_JDMivpKgVXew'>Fall of Civilizations </a></li><li><a href='https://www.youtube.com/@CasefileTrueCrimePodcast'>Casefile</a></li></ul><p><b>Tools and visual resources</b></p><ul><li><a href='https://www.canva.com/features/animation-maker/'>Canva animation maker</a></li><li><a href='https://www.pexels.com/videos/'>Pexels stock videos</a></li><li><a href='https://unsplash.com/'>Unsplash photos</a></li><li><a href='https://pixabay.com/videos/'>Pixabay stock videos</a></li></ul><p><b>Also mentioned:</b> <a href='https://www.nationalgeographic.com/history/article/tom-hiddleston-pompeii-interview'>Pompeii: Out of Time with Tom Hiddleston — National Geographic interview</a>.</p><p><b>Contact Buzzcast</b></p><ul><li><a href='https://www.buzzsprout.com/twilio/text_messages/231452/open_sms'>Send us Fan Mail</a></li><li>Tweet us at <a href='https://twitter.com/BuzzcastPodcast'>@buzzcastpodcast</a>, <a href='https://twitter.com/albanbrooke'>@albanbrooke</a>, <a href='https://twitter.com/kfinn'>@kfinn</a>, and <a href='https://twitter.com/JordanPods'>@JordanPods</a></li></ul><p><b><em>Thanks for listening and Keep Podcasting!</em></b></p>]]></content:encoded>
+    <enclosure url="https://op3.dev/e/https://dts.podtrac.com/redirect.mp3/www.buzzsprout.com/231452/episodes/20255644-make-a-video-podcast-without-being-on-camera.mp3" length="11604918" type="audio/mpeg" />
+    <podcast:image href="https://storage.buzzsprout.com/33adrmq60tpe6fm8360zdzzj1xrm" purpose="poster" aspect-ratio="16/9" width="1920" height="1080" />
+    <podcast:alternateEnclosure type="application/vnd.apple.mpegurl" length="0">
+      <podcast:source uri="https://www.buzzsprout.com/231452/episodes/20255644.m3u8" />
+    </podcast:alternateEnclosure>
+    <itunes:author>Buzzsprout</itunes:author>
+    <guid isPermaLink="false">Buzzsprout-20255644</guid>
+    <pubDate>Fri, 11 Dec 2026 08:00:00 -0500</pubDate>
+    <podcast:transcript url="https://www.buzzsprout.com/231452/20255644/transcript" type="text/html" />
+    <podcast:transcript url="https://www.buzzsprout.com/231452/20255644/transcript.json" type="application/json" />
+    <podcast:transcript url="https://www.buzzsprout.com/231452/20255644/transcript.srt" type="application/x-subrip" />
+    <podcast:transcript url="https://www.buzzsprout.com/231452/20255644/transcript.vtt" type="text/vtt" />
+    <podcast:chapters url="https://www.buzzsprout.com/231452/20255644/chapters.json" type="application/json" />
+    <psc:chapters>
+  <psc:chapter start="0:00" title="Video Podcasting Without Showing Your Face" />
+  <psc:chapter start="2:12" title="Why Video Podcasts Are Moving to TVs" />
+  <psc:chapter start="4:47" title="Darknet Diaries: Animated Art and Anonymity" />
+  <psc:chapter start="8:38" title="Simple Animations and Fan-Created Artwork" />
+  <psc:chapter start="10:01" title="Using B-Roll and Stock Footage" />
+  <psc:chapter start="10:55" title="Fall of Civilizations: Storytelling Comes First" />
+  <psc:chapter start="13:25" title="True Crime Podcasts With Captions and Photos" />
+  <psc:chapter start="14:13" title="More Ways to Turn Podcast Audio Into Video" />
+</psc:chapters>
+    <itunes:duration>963</itunes:duration>
+    <itunes:keywords></itunes:keywords>
+    <itunes:episode>258</itunes:episode>
+    <itunes:episodeType>full</itunes:episodeType>
+    <itunes:explicit>false</itunes:explicit>
+  </item>
+  <item>
+    <itunes:title>What Should You Stop Doing To Reach Your Podcast Goals?</itunes:title>
+    <title>What Should You Stop Doing To Reach Your Podcast Goals?</title>
+    <itunes:summary><![CDATA[ To find what’s holding your podcast back, compare the episodes people choose with the ones you love making, check for tools you’re paying for twice, and name one task you’d drop if you started over today. Jordan, Alban, and Kevin try that year-end audit on Buzzcast before setting their 2027 goals. Which episodes should you make more of? Compare the shows people downloaded with the ones you loved making. Jordan looked at 47 Buzzcast episodes from 2026. Our interview with Courtney Elmer came o...]]></itunes:summary>
+    <description><![CDATA[<p><a target="_blank" href="https://www.buzzsprout.com/231452/fan_mail/new"></a></p><p>To find what’s holding your podcast back, compare the episodes people choose with the ones you love making, check for tools you’re paying for twice, and name one task you’d drop if you started over today. Jordan, Alban, and Kevin try that year-end audit on Buzzcast before setting their 2027 goals.</p><p><b>Which episodes should you make more of?</b> Compare the shows people downloaded with the ones you loved making. Jordan looked at 47 Buzzcast episodes from 2026. Our <a href='https://buzzcast.buzzsprout.com/231452/episodes/19506076-are-these-5-podcast-choices-costing-you-listeners-with-courtney-elmer'>interview with Courtney Elmer</a> came out on top. Alban would still make the story about <a href='https://www.buzzsprout.com/231452/episodes/19896240-how-teens-turn-podcast-episodes-into-secret-chat-rooms'>teens turning Spotify comments into chat rooms</a>, even though fewer people listened.<br/><br/><b>Earlier Buzzcast episodes to revisit</b></p><ul><li>Run your own audit with <a href='https://www.buzzsprout.com/231452/episodes/18838495-turn-ai-into-your-personal-podcast-analyst'>Turn AI Into Your Personal Podcast Analyst!</a> and <a href='https://www.buzzsprout.com/231452/episodes/20145833-your-podcast-just-got-an-ai-production-assistant'>Your Podcast Just Got An AI Production Assistant</a>. For help interpreting the numbers, revisit <a href='https://www.buzzsprout.com/231452/episodes/20004945-why-your-podcast-stats-don-t-add-up-and-what-metrics-actually-matter'>which podcast metrics actually matter</a>.</li></ul><p><b>Where can you cut podcast costs?</b> If your podcast hosting already includes tools to make content creation easier, you may be paying for one (or a few) twice. If editing is the job you dread every week, that might be where a few dollars would help most.</p><p><b>Where is your time best spent?</b> Imagine rebuilding the show from scratch. What part of its creation process would you get rid of or keep? Then, pick <a href='https://www.buzzsprout.com/231452/episodes/18517443-setting-goals-for-long-term-podcasting-success'>one podcast goal you can act on</a>.</p><p>We also discuss <a href='https://www.acast.com/en/press-room/acast-to-acquire-podcast-pioneer-libsyn-creating-the-largest-pure-play-podcasting-company-in-the-us'>Acast’s agreement to acquire Libsyn</a> and why replacing a host-read ad gets trickier on video. In Fan Mail, a listener turns past interviews into a book with QR codes back to the episodes.</p><p><b>Send us Fan Mail.</b> What’s one thing you could stop doing in 2027 to make your podcast easier to produce?</p><p><b>Contact Buzzcast</b></p><ul><li><a href='https://www.buzzsprout.com/twilio/text_messages/231452/open_sms'>Send us Fan Mail</a></li><li>Tweet us at <a href='https://twitter.com/BuzzcastPodcast'>@buzzcastpodcast</a>, <a href='https://twitter.com/albanbrooke'>@albanbrooke</a>, <a href='https://twitter.com/kfinn'>@kfinn</a>, and <a href='https://twitter.com/JordanPods'>@JordanPods</a></li></ul><p><b><em>Thanks for listening and Keep Podcasting!</em></b></p>]]></description>
+    <content:encoded><![CDATA[<p><a target="_blank" href="https://www.buzzsprout.com/231452/fan_mail/new"></a></p><p>To find what’s holding your podcast back, compare the episodes people choose with the ones you love making, check for tools you’re paying for twice, and name one task you’d drop if you started over today. Jordan, Alban, and Kevin try that year-end audit on Buzzcast before setting their 2027 goals.</p><p><b>Which episodes should you make more of?</b> Compare the shows people downloaded with the ones you loved making. Jordan looked at 47 Buzzcast episodes from 2026. Our <a href='https://buzzcast.buzzsprout.com/231452/episodes/19506076-are-these-5-podcast-choices-costing-you-listeners-with-courtney-elmer'>interview with Courtney Elmer</a> came out on top. Alban would still make the story about <a href='https://www.buzzsprout.com/231452/episodes/19896240-how-teens-turn-podcast-episodes-into-secret-chat-rooms'>teens turning Spotify comments into chat rooms</a>, even though fewer people listened.<br/><br/><b>Earlier Buzzcast episodes to revisit</b></p><ul><li>Run your own audit with <a href='https://www.buzzsprout.com/231452/episodes/18838495-turn-ai-into-your-personal-podcast-analyst'>Turn AI Into Your Personal Podcast Analyst!</a> and <a href='https://www.buzzsprout.com/231452/episodes/20145833-your-podcast-just-got-an-ai-production-assistant'>Your Podcast Just Got An AI Production Assistant</a>. For help interpreting the numbers, revisit <a href='https://www.buzzsprout.com/231452/episodes/20004945-why-your-podcast-stats-don-t-add-up-and-what-metrics-actually-matter'>which podcast metrics actually matter</a>.</li></ul><p><b>Where can you cut podcast costs?</b> If your podcast hosting already includes tools to make content creation easier, you may be paying for one (or a few) twice. If editing is the job you dread every week, that might be where a few dollars would help most.</p><p><b>Where is your time best spent?</b> Imagine rebuilding the show from scratch. What part of its creation process would you get rid of or keep? Then, pick <a href='https://www.buzzsprout.com/231452/episodes/18517443-setting-goals-for-long-term-podcasting-success'>one podcast goal you can act on</a>.</p><p>We also discuss <a href='https://www.acast.com/en/press-room/acast-to-acquire-podcast-pioneer-libsyn-creating-the-largest-pure-play-podcasting-company-in-the-us'>Acast’s agreement to acquire Libsyn</a> and why replacing a host-read ad gets trickier on video. In Fan Mail, a listener turns past interviews into a book with QR codes back to the episodes.</p><p><b>Send us Fan Mail.</b> What’s one thing you could stop doing in 2027 to make your podcast easier to produce?</p><p><b>Contact Buzzcast</b></p><ul><li><a href='https://www.buzzsprout.com/twilio/text_messages/231452/open_sms'>Send us Fan Mail</a></li><li>Tweet us at <a href='https://twitter.com/BuzzcastPodcast'>@buzzcastpodcast</a>, <a href='https://twitter.com/albanbrooke'>@albanbrooke</a>, <a href='https://twitter.com/kfinn'>@kfinn</a>, and <a href='https://twitter.com/JordanPods'>@JordanPods</a></li></ul><p><b><em>Thanks for listening and Keep Podcasting!</em></b></p>]]></content:encoded>
+    <enclosure url="https://op3.dev/e/https://dts.podtrac.com/redirect.mp3/www.buzzsprout.com/231452/episodes/20221370-what-should-you-stop-doing-to-reach-your-podcast-goals.mp3" length="48192027" type="audio/mpeg" />
+    <podcast:image href="https://storage.buzzsprout.com/dib7knjxuhsxvrz426pqkq6n2gob" purpose="poster" aspect-ratio="16/9" width="1920" height="1080" />
+    <podcast:alternateEnclosure type="application/vnd.apple.mpegurl" length="0">
+      <podcast:source uri="https://www.buzzsprout.com/231452/episodes/20221370.m3u8" />
+    </podcast:alternateEnclosure>
+    <itunes:author>Buzzsprout</itunes:author>
+    <guid isPermaLink="false">Buzzsprout-20221370</guid>
+    <pubDate>Fri, 04 Dec 2026 08:00:00 -0500</pubDate>
+    <podcast:transcript url="https://www.buzzsprout.com/231452/20221370/transcript" type="text/html" />
+    <podcast:transcript url="https://www.buzzsprout.com/231452/20221370/transcript.json" type="application/json" />
+    <podcast:transcript url="https://www.buzzsprout.com/231452/20221370/transcript.srt" type="application/x-subrip" />
+    <podcast:transcript url="https://www.buzzsprout.com/231452/20221370/transcript.vtt" type="text/vtt" />
+    <podcast:chapters url="https://www.buzzsprout.com/231452/20221370/chapters.json" type="application/json" />
+    <psc:chapters>
+  <psc:chapter start="0:00" title="Cold Open: Kevin tries pilates" />
+  <psc:chapter start="1:45" title="What could Acast’s Libsyn deal mean for podcasters?" />
+  <psc:chapter start="4:40" title="How video changes dynamic ads and host-read sponsorships" />
+  <psc:chapter start="12:35" title="What should you stop doing on your podcast in 2027?" />
+  <psc:chapter start="19:24" title="Which episodes are worth making again?" />
+  <psc:chapter start="22:51" title="What 47 Buzzcast episodes reveal about guests and Quickcasts" />
+  <psc:chapter start="28:01" title="Which podcast expenses are worth keeping?" />
+  <psc:chapter start="34:08" title="How would you rebuild your podcast workflow from scratch?" />
+  <psc:chapter start="42:21" title="Set podcast goals you can control in 2027" />
+  <psc:chapter start="45:32" title="Is it time to add video to your audio podcast?" />
+  <psc:chapter start="51:00" title="Fan Mail on AI publishing and repurposing your back catalog" />
+  <psc:chapter start="55:16" title="Post Show: Kevin sees the future" />
+</psc:chapters>
+    <itunes:duration>4011</itunes:duration>
+    <itunes:keywords></itunes:keywords>
+    <itunes:episode>257</itunes:episode>
+    <itunes:episodeType>full</itunes:episodeType>
+    <itunes:explicit>false</itunes:explicit>
+  </item>
+  <item>
+    <itunes:title>Make Dynamic Content Feel Like Part Of Your Podcast</itunes:title>
+    <title>Make Dynamic Content Feel Like Part Of Your Podcast</title>
+    <itunes:summary><![CDATA[ Dynamic content lets you add, replace, and remove podcast announcements without re-editing your episodes. But how do you make those messages feel like they belong in your show? Jordan and Kevin explore how to keep timely updates useful and natural as podcast apps introduce more ways to skip ahead. We share ways to use dynamic content for sponsor reads, listener surveys, meetups, and holiday breaks without leaving outdated announcements in your back catalog. Plus, we discuss matching transiti...]]></itunes:summary>
+    <description><![CDATA[<p><a target="_blank" href="https://www.buzzsprout.com/231452/fan_mail/new"></a></p><p><a href='https://www.buzzsprout.com/help/154-dynamic-content'>Dynamic content</a> lets you add, replace, and remove podcast announcements without re-editing your episodes. But how do you make those messages feel like they belong in your show?</p><p>Jordan and Kevin explore how to keep timely updates useful and natural as podcast apps introduce more ways to skip ahead. We share ways to use dynamic content for sponsor reads, listener surveys, meetups, and holiday breaks without leaving outdated announcements in your back catalog. Plus, we discuss matching transitions to your podcast’s tone, adding your own music, and why removing a bumper shouldn’t mean launching into a wallet ad halfway through a thought.</p><p>We also walk through Buzzsprout’s <a href='https://www.buzzsprout.com/new/146-more-control-over-dynamic-content'>Dynamic Content updates</a>, including drag-and-drop mid-roll ordering, optional transitions, faster episode selection with Quick Picks, and managing messages from your phone.</p><p><b>Contact Buzzcast</b></p><ul><li><a href='https://www.buzzsprout.com/twilio/text_messages/231452/open_sms'>Send us Fan Mail</a></li><li>Tweet us at <a href='https://twitter.com/BuzzcastPodcast'>@buzzcastpodcast</a>, <a href='https://twitter.com/albanbrooke'>@albanbrooke</a>, <a href='https://twitter.com/kfinn'>@kfinn</a>, and <a href='https://twitter.com/JordanPods'>@JordanPods</a></li></ul><p><b><em>Thanks for listening and Keep Podcasting!</em></b></p>]]></description>
+    <content:encoded><![CDATA[<p><a target="_blank" href="https://www.buzzsprout.com/231452/fan_mail/new"></a></p><p><a href='https://www.buzzsprout.com/help/154-dynamic-content'>Dynamic content</a> lets you add, replace, and remove podcast announcements without re-editing your episodes. But how do you make those messages feel like they belong in your show?</p><p>Jordan and Kevin explore how to keep timely updates useful and natural as podcast apps introduce more ways to skip ahead. We share ways to use dynamic content for sponsor reads, listener surveys, meetups, and holiday breaks without leaving outdated announcements in your back catalog. Plus, we discuss matching transitions to your podcast’s tone, adding your own music, and why removing a bumper shouldn’t mean launching into a wallet ad halfway through a thought.</p><p>We also walk through Buzzsprout’s <a href='https://www.buzzsprout.com/new/146-more-control-over-dynamic-content'>Dynamic Content updates</a>, including drag-and-drop mid-roll ordering, optional transitions, faster episode selection with Quick Picks, and managing messages from your phone.</p><p><b>Contact Buzzcast</b></p><ul><li><a href='https://www.buzzsprout.com/twilio/text_messages/231452/open_sms'>Send us Fan Mail</a></li><li>Tweet us at <a href='https://twitter.com/BuzzcastPodcast'>@buzzcastpodcast</a>, <a href='https://twitter.com/albanbrooke'>@albanbrooke</a>, <a href='https://twitter.com/kfinn'>@kfinn</a>, and <a href='https://twitter.com/JordanPods'>@JordanPods</a></li></ul><p><b><em>Thanks for listening and Keep Podcasting!</em></b></p>]]></content:encoded>
+    <enclosure url="https://op3.dev/e/https://dts.podtrac.com/redirect.mp3/www.buzzsprout.com/231452/episodes/20182536-make-dynamic-content-feel-like-part-of-your-podcast.mp3" length="17069613" type="audio/mpeg" />
+    <podcast:image href="https://storage.buzzsprout.com/kuj8196zlp5odic9rtzlf2u374ay" purpose="poster" aspect-ratio="16/9" width="1920" height="1080" />
+    <podcast:alternateEnclosure type="application/vnd.apple.mpegurl" length="0">
+      <podcast:source uri="https://www.buzzsprout.com/231452/episodes/20182536.m3u8" />
+    </podcast:alternateEnclosure>
+    <itunes:author>Buzzsprout</itunes:author>
+    <guid isPermaLink="false">Buzzsprout-20182536</guid>
+    <pubDate>Fri, 27 Nov 2026 08:00:00 -0500</pubDate>
+    <podcast:transcript url="https://www.buzzsprout.com/231452/20182536/transcript" type="text/html" />
+    <podcast:transcript url="https://www.buzzsprout.com/231452/20182536/transcript.json" type="application/json" />
+    <podcast:transcript url="https://www.buzzsprout.com/231452/20182536/transcript.srt" type="application/x-subrip" />
+    <podcast:transcript url="https://www.buzzsprout.com/231452/20182536/transcript.vtt" type="text/vtt" />
+    <podcast:chapters url="https://www.buzzsprout.com/231452/20182536/chapters.json" type="application/json" />
+    <psc:chapters>
+  <psc:chapter start="0:00" title="Black Friday Marketing Mania" />
+  <psc:chapter start="2:26" title="Adapting Your Content To Ad Skipping" />
+  <psc:chapter start="5:02" title="Dynamic Content Basics And Use Cases" />
+  <psc:chapter start="8:14" title="New Workflow And Mobile Control" />
+  <psc:chapter start="11:09" title="Mid Rolls Drag Drop And Transitions" />
+  <psc:chapter start="18:05" title="Post Show: No Ghosts In Charleston" />
+</psc:chapters>
+    <itunes:duration>1418</itunes:duration>
+    <itunes:keywords></itunes:keywords>
+    <itunes:episode>256</itunes:episode>
+    <itunes:episodeType>full</itunes:episodeType>
+    <itunes:explicit>false</itunes:explicit>
+  </item>
+  <item>
+    <itunes:title>Your Podcast Just Got An AI Production Assistant</itunes:title>
+    <title>Your Podcast Just Got An AI Production Assistant</title>
+    <itunes:summary><![CDATA[ Your podcast’s back catalog probably has a few things you’ve been meaning to fix. Connecting ChatGPT or Claude to Buzzsprout can help with future content ideas, transcript corrections, chapter markers, episode titles, and more. Alban shares what happened when he turned AI loose on his old transcripts and how he used it to refresh older episodes and develop new ones. They also explain the differences between MCP, CLI, and API, discuss getting useful insights from podcast stats, and share why ...]]></itunes:summary>
+    <description><![CDATA[<p><a target="_blank" href="https://www.buzzsprout.com/231452/fan_mail/new"></a></p><p>Your podcast’s back catalog probably has a few things you’ve been meaning to fix. Connecting ChatGPT or Claude to <a href='https://www.buzzsprout.com/ai'>Buzzsprout </a>can help with future content ideas, transcript corrections, chapter markers, episode titles, and more.</p><p>Alban shares what happened when he turned AI loose on his old transcripts and how he used it to refresh older episodes and develop new ones. They also explain the differences between MCP, CLI, and API, discuss getting useful insights from podcast stats, and share why reviewing changes and starting small matters.</p><p><a href='https://www.buzzsprout.com/ai'>Connect your AI tools to Buzzsprout</a>, then tell us what you discover!</p><p><b>Contact Buzzcast</b></p><ul><li><a href='https://www.buzzsprout.com/twilio/text_messages/231452/open_sms'>Send us Fan Mail</a></li><li>Tweet us at <a href='https://twitter.com/BuzzcastPodcast'>@buzzcastpodcast</a>, <a href='https://twitter.com/albanbrooke'>@albanbrooke</a>, <a href='https://twitter.com/kfinn'>@kfinn</a>, and <a href='https://twitter.com/JordanPods'>@JordanPods</a></li></ul><p><b><em>Thanks for listening and Keep Podcasting!</em></b></p>]]></description>
+    <content:encoded><![CDATA[<p><a target="_blank" href="https://www.buzzsprout.com/231452/fan_mail/new"></a></p><p>Your podcast’s back catalog probably has a few things you’ve been meaning to fix. Connecting ChatGPT or Claude to <a href='https://www.buzzsprout.com/ai'>Buzzsprout </a>can help with future content ideas, transcript corrections, chapter markers, episode titles, and more.</p><p>Alban shares what happened when he turned AI loose on his old transcripts and how he used it to refresh older episodes and develop new ones. They also explain the differences between MCP, CLI, and API, discuss getting useful insights from podcast stats, and share why reviewing changes and starting small matters.</p><p><a href='https://www.buzzsprout.com/ai'>Connect your AI tools to Buzzsprout</a>, then tell us what you discover!</p><p><b>Contact Buzzcast</b></p><ul><li><a href='https://www.buzzsprout.com/twilio/text_messages/231452/open_sms'>Send us Fan Mail</a></li><li>Tweet us at <a href='https://twitter.com/BuzzcastPodcast'>@buzzcastpodcast</a>, <a href='https://twitter.com/albanbrooke'>@albanbrooke</a>, <a href='https://twitter.com/kfinn'>@kfinn</a>, and <a href='https://twitter.com/JordanPods'>@JordanPods</a></li></ul><p><b><em>Thanks for listening and Keep Podcasting!</em></b></p>]]></content:encoded>
+    <enclosure url="https://op3.dev/e/https://dts.podtrac.com/redirect.mp3/www.buzzsprout.com/231452/episodes/20145833-your-podcast-just-got-an-ai-production-assistant.mp3" length="13739371" type="audio/mpeg" />
+    <podcast:image href="https://storage.buzzsprout.com/io1so7wpi1za6qtzziogs70cg0o5" purpose="poster" aspect-ratio="16/9" width="1920" height="1080" />
+    <podcast:alternateEnclosure type="application/vnd.apple.mpegurl" length="0">
+      <podcast:source uri="https://www.buzzsprout.com/231452/episodes/20145833.m3u8" />
+    </podcast:alternateEnclosure>
+    <itunes:author>Buzzsprout</itunes:author>
+    <guid isPermaLink="false">Buzzsprout-20145833</guid>
+    <pubDate>Fri, 20 Nov 2026 08:00:00 -0500</pubDate>
+    <podcast:transcript url="https://www.buzzsprout.com/231452/20145833/transcript" type="text/html" />
+    <podcast:transcript url="https://www.buzzsprout.com/231452/20145833/transcript.json" type="application/json" />
+    <podcast:transcript url="https://www.buzzsprout.com/231452/20145833/transcript.srt" type="application/x-subrip" />
+    <podcast:transcript url="https://www.buzzsprout.com/231452/20145833/transcript.vtt" type="text/vtt" />
+    <podcast:chapters url="https://www.buzzsprout.com/231452/20145833/chapters.json" type="application/json" />
+    <psc:chapters>
+  <psc:chapter start="0:00" title="Cold Open: Stranded in Charleston" />
+  <psc:chapter start="1:40" title="How Buzzsprout AI Can Become A Production Assistant" />
+  <psc:chapter start="2:49" title="API Versus CLI Versus MCP" />
+  <psc:chapter start="7:30" title="Transcript Cleanup And Back Catalog SEO" />
+  <psc:chapter start="13:23" title="Stats Prompts That Drive Better Episodes" />
+  <psc:chapter start="16:45" title="Try The MCP And Send Feedback" />
+</psc:chapters>
+    <itunes:duration>1140</itunes:duration>
+    <itunes:keywords></itunes:keywords>
+    <itunes:episode>255</itunes:episode>
+    <itunes:episodeType>full</itunes:episodeType>
+    <itunes:explicit>false</itunes:explicit>
+  </item>
+  </channel>
+</rss>

@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Self-hosting guide
+    url: https://github.com/arenzana/phon/blob/main/docs/SELF-HOSTING.md
+    about: Installation, reverse proxy, backups and upgrades.

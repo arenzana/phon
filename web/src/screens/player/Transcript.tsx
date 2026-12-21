@@ -1,0 +1,175 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { For, Show, createEffect, createMemo, createResource, createSignal, on } from 'solid-js';
+import { current, pending, position, seekTo, transcriptRev } from '../../player';
+import { arrivals, keepScroll, stabilize } from '../../ui/fx';
+import { get, put, type Transcript as T, type TranscriptSegment } from '../../api';
+import { showToast } from '../../state';
+import { clock } from '../../format';
+import { episodePeople } from '../../people';
+import { personNamed } from '../episode/details';
+import { roleName } from '../episode/people';
+import { QuoteBar } from '../../ui/QuoteBar';
+
+// Speaker dots: the artboard's two, then more in the same light tones (text on them is #1B2540).
+const DOTS = ['#AEB9FF', '#F2B37A', '#9FE0C8', '#F5A8C0', '#D7C38A', '#B9D98A'];
+const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+
+// Transcript: follows playback, tap a line to go there. design canvas Transcript
+export function Transcript() {
+  // Refetched when the server says the transcript, its speakers or its name
+  // fixes changed (live preparation). Unchanged lines keep their objects, so
+  // only new or changed lines render again, and in place.
+  let last: TranscriptSegment[] | undefined;
+  let lastId = 0;
+  const [data, { refetch }] = createResource(() => ({ id: current()?.id, rev: transcriptRev() }), async ({ id }) => {
+    if (!id) return null;
+    const t = await get<T>(`/api/episodes/${id}/transcript`).catch(() => null);
+    if (t && Array.isArray(t.segments)) {
+      t.segments = stabilize(lastId === id ? last : undefined, t.segments, (_s, i) => i);
+      last = t.segments; lastId = id;
+    }
+    return t;
+  });
+  // Which line had which speaker before the latest refetch: a line whose
+  // speaker just arrived fades its colour bar in.
+  const prevKeys = new Map<number, string>();
+  let arrive = arrivals();
+  createEffect(on(() => current()?.id, () => { prevKeys.clear(); arrive = arrivals(); }, { defer: true }));
+  const [find, setFind] = createSignal('');
+  const segs = createMemo<TranscriptSegment[]>(() => {
+    const t = data.latest;
+    return Array.isArray(t?.segments) ? t!.segments.filter((s) => s.text?.trim()) : [];
+  });
+  const timed = () => !!data.latest?.timed;
+  // Colour per speaker: by speaker_id (our transcripts) or the publisher's label.
+  const key = (s: TranscriptSegment) => s.speaker_id || s.speaker || '';
+  const speakers = createMemo(() => {
+    const m = new Map<string, string>();
+    for (const s of segs()) { const k = key(s); if (k && !m.has(k)) m.set(k, DOTS[m.size % DOTS.length]); }
+    return m;
+  });
+  // Renaming and merging (our transcripts only: they have speaker ids). Names are per person, set per show.
+  const [editing, setEditing] = createSignal<{ i: number; id: string; name: string } | null>(null);
+  const others = () => (data.latest?.speakers ?? []).filter((x) => x.id !== editing()?.id);
+  const saveSpeaker = async (body: Record<string, string>) => {
+    const ep = current(), ed = editing();
+    if (!ep || !ed) return;
+    try {
+      await put(`/api/shows/${ep.show_id}/speakers`, { episode_id: String(ep.id), speaker_id: ed.id, ...body });
+      setEditing(null);
+      refetch();
+    } catch { showToast({ text: 'That did not work' }); }
+  };
+  // the line being spoken: the last one that has started
+  const cur = createMemo(() => {
+    if (!timed()) return -1;
+    const list = segs(), t = position();
+    let lo = 0, hi = list.length - 1, at = -1;
+    while (lo <= hi) { const mid = (lo + hi) >> 1; if (list[mid].start <= t) { at = mid; lo = mid + 1; } else hi = mid - 1; }
+    return at;
+  });
+  const q = () => find().trim().toLowerCase();
+  const shown = createMemo(() => segs().map((s, i) => ({ s, i })).filter(({ s }) => !q() || s.text.toLowerCase().includes(q()) || (s.speaker ?? '').toLowerCase().includes(q())));
+
+  // Follow playback, except for a few seconds after the listener scrolls or while searching.
+  let box!: HTMLDivElement;
+  let heldUntil = 0;
+  const hold = () => { heldUntil = Date.now() + 5000; };
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let first = true;
+  createEffect(on(cur, (i) => {
+    if (i < 0 || q() || Date.now() < heldUntil) return;
+    const el = box?.querySelector<HTMLElement>(`[data-i="${i}"]`);
+    if (!el) return;
+    el.scrollIntoView({ block: 'center', behavior: first || reduce.matches ? 'auto' : 'smooth' });
+    first = false;
+  }));
+
+  return (
+    <div ref={(el) => { box = el; keepScroll(el, () => el); }} class="hs" onWheel={hold} onTouchStart={hold} onKeyDown={hold}
+      style="position: absolute; top: calc(62px + var(--safe-top)); left: 0; right: 0; bottom: calc(158px + var(--safe-bottom)); overflow-y: auto; padding: 10px 16px 24px">
+      <QuoteBar box={() => box} segs={segs} ep={current} timed={timed} />
+      <Show when={data.state === 'ready' || data.state === 'errored' || data.state === 'refreshing'}>
+        <Show when={segs().length} fallback={<div class="fx-fade" style="font-size: 15px; color: var(--p-faint); text-align: center; padding: 48px 24px 0">{pending().includes('transcript') ? 'Transcript in a minute' : 'No transcript'}</div>}>
+          <label style="height: 44px; margin-bottom: 18px; border-radius: 22px; background: color-mix(in srgb, var(--p-ink) 12%, transparent); display: flex; align-items: center; gap: 8px; padding: 0 14px; color: var(--p-sub); font-size: 15px">
+            <svg style="width: 18px; height: 18px; flex-shrink: 0" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M17 10.5a6.5 6.5 0 1 1-13 0a6.5 6.5 0 1 1 13 0zM15.5 15.5l5 5"></path></svg>
+            <input class="p-find" type="search" placeholder="Find in transcript" aria-label="Find in transcript" value={find()} onInput={(e) => setFind(e.currentTarget.value)}
+              style="flex: 1; min-width: 0; height: 100%; border: 0; background: none; outline: none; padding: 0; font: inherit; font-size: 15px; color: var(--p-ink)" />
+          </label>
+          <For each={shown()}>
+            {({ s, i }) => {
+              const state = () => (!timed() ? 'next' : i === cur() ? 'now' : i < cur() ? 'past' : 'next');
+              // The feed's podcast:person by that name: picture and role (a guest is never shown as a host).
+              const who = () => personNamed(episodePeople(), s.speaker);
+              const body = (
+                <>
+                  <Show when={s.speaker || timed()}>
+                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px; -webkit-user-select: none; user-select: none">
+                      <Show when={s.speaker}>
+                        <Show when={who()?.image} fallback={
+                          <span aria-hidden="true" style={`width: 22px; height: 22px; border-radius: 11px; font-size: 10px; font-weight: 800; display: flex; align-items: center; justify-content: center; background: ${speakers().get(key(s))}; color: #1B2540`}>{s.speaker!.startsWith('Speaker ') ? s.speaker!.slice(8) : initials(s.speaker!)}</span>
+                        }>
+                          <img src={who()!.image} alt="" loading="lazy" style={`width: 22px; height: 22px; border-radius: 11px; object-fit: cover; flex-shrink: 0; box-shadow: 0 0 0 2px ${speakers().get(key(s))}`} />
+                        </Show>
+                        <Show when={s.speaker_id} fallback={<span style="font-size: 13px; font-weight: 600; color: var(--p-sub)">{s.speaker}</span>}>
+                          <span role="button" tabindex="0" aria-label={`Rename ${s.speaker}`}
+                            onClick={(e) => { e.stopPropagation(); setEditing({ i, id: s.speaker_id!, name: s.speaker!.startsWith('Speaker ') ? '' : s.speaker! }); }}
+                            onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); e.preventDefault(); setEditing({ i, id: s.speaker_id!, name: s.speaker!.startsWith('Speaker ') ? '' : s.speaker! }); } }}
+                            style="font-size: 13px; font-weight: 600; color: var(--p-sub); cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px">{s.speaker}</span>
+                        </Show>
+                      </Show>
+                      <Show when={who()}><span style="font-size: 12px; color: var(--p-faint)">{roleName(who()!.role)}</span></Show>
+                      <Show when={timed()}><span style="font-size: 12px; color: var(--p-faint); font-variant-numeric: tabular-nums">{clock(s.start)}</span></Show>
+                    </div>
+                  </Show>
+                  <div data-qt style={`font-size: ${state() === 'now' ? '20px' : '17px'}; line-height: 1.45; font-weight: ${state() === 'now' ? 600 : 400}; color: ${state() === 'now' ? 'var(--p-ink)' : state() === 'past' ? 'var(--p-faint)' : 'var(--p-sub)'}`}>{s.text}</div>
+                </>
+              );
+              // Who is talking: a light bar in the speaker's colour.
+              const shade = () => (key(s) ? `border-left: 3px solid ${speakers().get(key(s))}; padding-left: 10px;` : '');
+              // New line: fade and slide in; a speaker just named: fade its bar in.
+              const had = prevKeys.get(i);
+              const fx = arrive(i) ?? (had !== undefined && !had && key(s) ? 'fx-shade' : undefined);
+              prevKeys.set(i, key(s));
+              const editor = (
+                <Show when={editing()?.i === i}>
+                  <div onClick={(e) => e.stopPropagation()} style="margin: 0 8px 20px; padding: 12px; border-radius: 16px; background: color-mix(in srgb, var(--p-ink) 10%, transparent)">
+                    <input class="p-find" aria-label="Speaker name" placeholder={`Name for ${s.speaker}`} value={editing()!.name} autofocus
+                      onInput={(e) => setEditing({ ...editing()!, name: e.currentTarget.value })}
+                      onKeyDown={(e) => { if (e.key === 'Enter') saveSpeaker({ name: editing()!.name }); if (e.key === 'Escape') setEditing(null); }}
+                      style="width: 100%; height: 40px; border-radius: 12px; border: 0; padding: 0 12px; font: inherit; font-size: 15px; background: color-mix(in srgb, var(--p-ink) 12%, transparent); color: var(--p-ink); outline: none" />
+                    <Show when={others().length}>
+                      <div style="font-size: 12px; color: var(--p-faint); margin: 10px 2px 6px">Same person as</div>
+                      <div style="display: flex; flex-wrap: wrap; gap: 6px">
+                        <For each={others()}>{(o) => (
+                          <button onClick={() => saveSpeaker({ merge_into: o.id })}
+                            style={`height: 30px; padding: 0 12px; border-radius: 15px; border: 0; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; background: ${speakers().get(o.id) ?? '#AEB9FF'}; color: #1B2540`}>{o.name}</button>
+                        )}</For>
+                      </div>
+                    </Show>
+                    <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px">
+                      <button onClick={() => setEditing(null)} style="height: 34px; padding: 0 14px; border-radius: 17px; border: 0; background: none; color: var(--p-sub); font: inherit; font-size: 14px; cursor: pointer">Cancel</button>
+                      <button onClick={() => saveSpeaker({ name: editing()!.name })} style="height: 34px; padding: 0 16px; border-radius: 17px; border: 0; background: var(--p-ink); color: var(--p-bg, #111); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Save</button>
+                    </div>
+                  </div>
+                </Show>
+              );
+              return (
+                <>
+                  {timed()
+                    // Not a <button>: its text must be selectable, to share a quote (QuoteBar). A tap that ends a selection does not seek.
+                    ? <div role="button" tabindex="0" data-i={i} data-anchor class={fx} aria-current={state() === 'now' ? 'true' : undefined}
+                        onClick={() => { const sel = window.getSelection(); if (sel && !sel.isCollapsed) return; heldUntil = 0; seekTo(s.start); }}
+                        onKeyDown={(e) => { if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return; e.preventDefault(); heldUntil = 0; seekTo(s.start); }}
+                        style={`display: block; width: calc(100% - 16px); margin: 0 8px 20px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; ${shade()}`}>{body}</div>
+                    : <div data-i={i} data-anchor class={fx} style={`margin: 0 8px 20px; ${shade()}`}>{body}</div>}
+                  {editor}
+                </>
+              );
+            }}
+          </For>
+        </Show>
+      </Show>
+    </div>
+  );
+}

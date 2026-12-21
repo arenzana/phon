@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// @vitest-environment happy-dom
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+// Every <audio> the player makes records what play() saw, synchronously.
+const plays: { src: string; muted: boolean }[] = [];
+class FakeAudio {
+  src = ''; muted = false; volume = 1; playbackRate = 1; currentTime = 0; readyState = 0; paused = true; preload = '';
+  private ls: Record<string, ((e?: unknown) => void)[]> = {};
+  addEventListener(t: string, f: () => void) { (this.ls[t] ??= []).push(f); }
+  removeEventListener() {}
+  load() {}
+  removeAttribute(a: string) { if (a === 'src') this.src = ''; }
+  pause() { this.paused = true; }
+  play() { plays.push({ src: this.src, muted: this.muted }); this.paused = false; return Promise.resolve(); }
+}
+vi.stubGlobal('Audio', FakeAudio);
+const mem = new Map<string, string>();
+vi.stubGlobal('localStorage', { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, String(v)), removeItem: (k: string) => void mem.delete(k), key: (i: number) => [...mem.keys()][i] ?? null, get length() { return mem.size; }, clear: () => mem.clear() });
+// The network never answers: whatever plays must have started before any await.
+vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+
+const ep = (id: number, position = 0) => ({ id, show_id: 1, title: 't', show_title: 's', duration: 3600, position, state: 'queued', has_audio: true } as any);
+
+describe('tap to play', () => {
+  beforeEach(() => { plays.length = 0; });
+
+  it('calls audio.play() with the episode audio inside the tap, before any await', async () => {
+    const { load } = await import('./player');
+    void load(ep(42));
+    const real = plays.filter((p) => !p.src.startsWith('data:'));
+    expect(real.map((p) => p.src)).toEqual(['/api/episodes/42/audio']);
+    expect(real[0].muted).toBe(false);
+  });
+
+  it('a resumed episode starts muted until the status gives its timeline and position', async () => {
+    const { load } = await import('./player');
+    void load(ep(43, 600));
+    const real = plays.filter((p) => !p.src.startsWith('data:'));
+    expect(real.map((p) => p.src)).toEqual(['/api/episodes/43/audio']);
+    expect(real[0].muted).toBe(true);
+  });
+
+  it('playNow plays and opens the player on a phone', async () => {
+    const { playNow, current } = await import('./player');
+    const { route } = await import('./router');
+    playNow(ep(44));
+    expect(plays.some((p) => p.src === '/api/episodes/44/audio')).toBe(true);
+    expect(current()?.id).toBe(44);
+    expect(route()).toBe('/player');
+  });
+});
+
+describe('rendition switch points', () => {
+  it('are the trimmed silences and chapter boundaries, in source time', async () => {
+    const { switchPoints } = await import('./player');
+    const tl = [{ start: 0, end: 12.4 }, { start: 13.1, end: 40 }, { start: 40.05, end: 90 }];
+    // 12.4: a 0.7 s silence the rendition removed; the 0.05 s gap is too short to be a pause.
+    expect(switchPoints(tl, [{ start: 0, end: 30 }, { start: 30, end: 0 }])).toEqual([12.4, 30, 30]);
+    expect(switchPoints(undefined, [])).toEqual([]);
+  });
+});
+
+describe('position reports', () => {
+  const positionPuts = () => (fetch as any).mock.calls.filter((c: any[]) => String(c[0]).endsWith('/position'));
+
+  it('an idle tab does not report a position nothing played to (pause, hide, leave)', async () => {
+    const { load, setCurrent, setAudioState, closePlayer } = await import('./player');
+    closePlayer();
+    // A restored episode in the mini player, no audio attached.
+    setCurrent(ep(50, 300)); setAudioState('idle');
+    (fetch as any).mockClear();
+    window.dispatchEvent(new Event('pagehide'));
+    expect(positionPuts()).toHaveLength(0);
+    // Loaded but nothing played yet.
+    void load(ep(51, 300), { autoplay: false });
+    setAudioState('original');
+    (fetch as any).mockClear();
+    window.dispatchEvent(new Event('pagehide'));
+    expect(positionPuts()).toHaveLength(0);
+  });
+});
+
+describe('skip settings', () => {
+  it('skip back and forward follow Settings, 15 s and 30 s by default', async () => {
+    const { skipBackSeconds, skipForwardSeconds } = await import('./player');
+    const { setMe } = await import('./state');
+    setMe(null);
+    expect([skipBackSeconds(), skipForwardSeconds()]).toEqual([15, 30]);
+    setMe({ settings: { skip_back: 10, skip_forward: 45 } } as any);
+    expect([skipBackSeconds(), skipForwardSeconds()]).toEqual([10, 45]);
+    setMe(null);
+  });
+});

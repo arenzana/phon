@@ -1,0 +1,15 @@
+/* Settings: the artboard's row vocabulary (design canvas Settings), scoped to the screen. */
+.settings .grp { font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--sub); margin: 24px 16px 8px; }
+.settings .row { position: relative; min-height: 52px; display: flex; align-items: center; gap: 12px; padding: 0 16px; border-top: 1px solid var(--line); font-size: 16px; }
+.settings .row:first-child { border-top: 0; }
+.settings .val { margin-left: auto; color: var(--sub); font-size: 15px; text-align: right; }
+.settings .box { background: var(--card); border-radius: 22px; overflow: hidden; }
+/* A whole row that is one control (a link, a button or a native picker laid over it). */
+.settings button.row, .settings a.row { width: 100%; border-left: 0; border-right: 0; border-bottom: 0; background: none; font: inherit; font-size: 16px; color: var(--ink); text-align: left; cursor: pointer; text-decoration: none; }
+.settings .box > .row:first-child { border-top: 0; }
+.settings .row select.cover { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+.settings .row select.cover:focus-visible + .val { outline: 2px solid var(--accent-line); outline-offset: 2px; border-radius: 6px; }
+.settings .row input.inline { flex: 1; min-width: 0; height: 40px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 16px; text-align: right; padding: 0; }
+.settings .row input.inline:focus { outline: none; }
+.settings button:disabled { cursor: default; }
+.settings .row.act, .settings .act { color: var(--accent-text); font-weight: 600; }

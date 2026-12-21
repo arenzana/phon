@@ -1,0 +1,20 @@
+# gitleaks: the default rules, minus known false positives in test data and
+# examples. Keep this list short and specific.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Recorded public data: Hive block signing keys (podping) and a public feed's PayPal donate link"
+paths = [
+  '''^internal/podping/testdata/.*\.json$''',
+  '''^internal/feed/testdata/pc20\.xml$''',
+]
+
+[[allowlists]]
+description = "Example values and code that look like keys"
+regexTarget = "line"
+regexes = [
+  '''3f1c0b9e2a7d5c4b1a0f9e8d-77aa01c2b3d4e5f60718293a''',
+  '''strings\.Trim\(key, "0123456789abcdef"\)''',
+  '''key, "0123456789abcdef"''',
+]

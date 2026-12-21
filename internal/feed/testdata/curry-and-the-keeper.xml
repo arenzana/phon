@@ -1,0 +1,253 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:podcast="https://podcastindex.org/namespace/1.0">
+  <channel>
+    <atom:link href="https://feeds.fountain.fm/DjVscbSJe0mY5GP2xcKJ" rel="self" type="application/rss+xml"/>
+    <description>&lt;p&gt;Tina and Adam Curry Discuss Life, Love and Wine&lt;/p&gt;</description>
+    <generator>Fountain</generator>
+    <lastBuildDate>Tue, 15 Dec 2026 23:39:55 GMT</lastBuildDate>
+    <language>en</language>
+    <link>http://curryandthekeeper.com</link>
+    <title>Curry and The Keeper</title>
+    <itunes:author>Tina &amp; Adam Curry</itunes:author>
+    <itunes:explicit>false</itunes:explicit>
+    <itunes:image href="https://feeds.fountain.fm/DjVscbSJe0mY5GP2xcKJ/files/COVER_ART---DEFAULT---c1ec3dd8-4c8c-4a14-ab5c-28d38aec85ed.jpg"/>
+    <itunes:category text="News">
+      <itunes:category text="Politics"/>
+    </itunes:category>
+    <itunes:category text="Comedy"/>
+    <itunes:type>episodic</itunes:type>
+    <podcast:guid>991c5078-9383-5e2f-9845-05cbce8ac4dd</podcast:guid>
+    <podcast:medium>podcast</podcast:medium>
+    <podcast:funding url="https://fountain.fm/show/efEhZDSEz1ZLbH6OrzeH/support" params="uuid,npub,name,message">Support Curry and The Keeper</podcast:funding>
+    <podcast:value type="lightning" method="keysend">
+      <podcast:valueRecipient name="Curry &amp; The Keeper" split="83" type="node" address="021f548a8ab5eb8e7cf91e4c9777c388463e213485ece9a1808e3c6850084ee630"/>
+      <podcast:valueRecipient name="Craig Weinberg - Graphics 7 Art" split="5" type="lnaddress" address="craig@fountain.fm"/>
+      <podcast:valueRecipient name="Geoff Smith - Title Song" split="5" type="lnaddress" address="thegeoffsmith@fountain.fm"/>
+      <podcast:valueRecipient name="reflex@getalby.com" split="5" type="lnaddress" address="reflex@getalby.com"/>
+      <podcast:valueRecipient name="Fountain" split="2" type="lnaddress" address="boostbot@fountain.fm"/>
+    </podcast:value>
+    <item>
+      <itunes:episodeType>full</itunes:episodeType>
+      <enclosure url="https://feeds.fountain.fm/DjVscbSJe0mY5GP2xcKJ/items/56eIT3guxkHTrse25o5M/files/AUDIO---DEFAULT---378c96a4-c6a2-4bea-8343-28075449ff62.mp3" length="49396961" type="audio/mpeg"/>
+      <itunes:duration>4085</itunes:duration>
+      <podcast:chapters url="https://feeds.fountain.fm/DjVscbSJe0mY5GP2xcKJ/items/56eIT3guxkHTrse25o5M/files/AUDIO---CHAPTERS---DEFAULT---PODCAST.json" type="application/json+chapters"/>
+      <podcast:transcript url="https://feeds.fountain.fm/DjVscbSJe0mY5GP2xcKJ/items/56eIT3guxkHTrse25o5M/files/AUDIO---TRANSCRIPT---DEFAULT---SRT.srt" type="application/x-subrip" rel="captions"/>
+      <guid isPermaLink="false">6908b14e-4d06-4a9e-b48c-b8c345370489</guid>
+      <pubDate>Tue, 15 Dec 2026 23:39:53 GMT</pubDate>
+      <title>154: Christmas Soirée</title>
+      <description>&lt;p&gt;&lt;strong&gt;Pop the cork!&lt;/strong&gt; Tina comes to the mic a few Prosecco cranberry ice cubes in, straight from her first Christmas girlfriends' soiree, where Adam wore an apron and served all afternoon. "Everyone said my husband wouldn't do that." Then the charges pile up: cobwebs in Adam's studio, a Christmas card fished out of the trash, a pulled-down T-shirt (body shaming?), a car wash that went wrong, and the worst crime of all: Tina asked Annette what happens next on When Calls the Heart. That is heart-dultery. Plus a public apology to Eliza, a date night with too many Texas Twinkies, Muse and the shopping agents, and our first meetup, coming in April. You made it a very merry week. Thank you!&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;⭐ Executive Producers&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Tammie Ostlund and family, and our OG Sommelier Michael Anastasio. Thank you!&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;🥂 Thank you, Corksoakers&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Michael Emert, Daniel Williams, bugeyedstormtrooper, Comicstripblogger, Sir Brian with an I, and Dreb Scott, David Larson and galteran for streaming sats. Dreb, your 10,000-sat boost got lost in the ether, but you get the credit anyway. Thank you to Tammie for the beautiful Christmas card (rescued, clean and safe, and on display) and to Dame Astrid for her note. When you stream sats, we know you're listening!&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;🍷 On this episode&lt;/strong&gt;&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;"Ten days till Christmas, the tree's all aglow, but you're the best present I'll ever know." Adam has the Robert Mondavi bourbon barrel Cabernet. Tina is "fully loaded with Prosecco," a CATK first&lt;/li&gt;
+&lt;li&gt;Tina's Christmas girlfriends' soiree: eleven friends, a dress-up rule (furs, heels, and Leslie in gloves like Audrey Hepburn), appetizers, Karen's pomegranate-and-cranberry ice cubes under the Prosecco, and a &lt;a href="https://en.wikipedia.org/wiki/White_elephant_gift_exchange"&gt;white elephant gift exchange&lt;/a&gt;. Adam put on an apron and was the hired help. Phoebe stayed on her place for two hours, then lay down in the middle of everybody. Did you try the meatballs? It is an annual tradition now&lt;/li&gt;
+&lt;li&gt;A public apology: Michael Anastasio's dog is Eliza, not Erica. Eliza usually smiles, and she was not smiling. Apology accepted&lt;/li&gt;
+&lt;li&gt;Tina is aghast at the cobwebs in the corner of Adam's studio ("there's a whole family living up there"). How she found them: Adam asked where the Ostlund Christmas card was, and Tina had thrown it out after taking the pictures. Gloves on, a prayer at the curb on trash day, and the Holy Spirit put the right bag right on top&lt;/li&gt;
+&lt;li&gt;The T-shirt incident: did Tina body shame Adam on the couch during When Calls the Heart? She says no. Phoebe barks in his defense, Tina walks off the set, and Adam reports on the licorice from Rob Kirkpatrick (2.2 pounds, not five, almost gone)&lt;/li&gt;
+&lt;li&gt;Adam washes Tina's car and tips the guy extra to do the back. Tina finds a film on the back and worries about the resale value. It wipes right off. "I cannot get a gold star for anything around here"&lt;/li&gt;
+&lt;li&gt;Date night at &lt;a href="https://www.cabernetgrill.com"&gt;Cabernet Grill&lt;/a&gt;: the biscuits a San Antonio food critic insulted, Texas Twinkies (jalapeños, cheese, bacon), an eggnog crème brûlée, and stomach pains for Adam, whose eyes are bigger than his stomach. The dessert is on the house. "I still got the MTV juice"&lt;/li&gt;
+&lt;li&gt;Fredericksburg is Peyton Place, Gunsmoke, &lt;a href="https://en.wikipedia.org/wiki/Gilmore_Girls"&gt;Stars Hollow&lt;/a&gt; and Hope Valley in one. The good part is the friends. The bad part is that small-town trust gets you scammed in New York&lt;/li&gt;
+&lt;li&gt;The Hearties report on &lt;a href="https://en.wikipedia.org/wiki/When_Calls_the_Heart"&gt;When Calls the Heart&lt;/a&gt;: Lucas is dreamy, Adam warns that the courting stops after the wedding, and Tina confesses that she asked Annette what happens next. "You went outside our marriage to find out what happens on the show." That is hearty cheating, or heart-dultery. Vineyard Nation, write in. And if you want another good show, try &lt;a href="https://en.wikipedia.org/wiki/The_Gilded_Age_(TV_series)"&gt;The Gilded Age&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;"Yaho, Yaho!" Sir Leron, his wife and their friends from Alabama flew to the Hill Country and came to the &lt;a href="https://bridgefbg.com"&gt;Bridge&lt;/a&gt;. More and more of GetToNation comes to the services, and many more watch online&lt;/li&gt;
+&lt;li&gt;A 75th birthday party with our spiritual family (and the talk was about AI). Five years ago, in Austin, our only friend was Gene. Gene named Curry and the Keeper, and he takes credit for the knight rings and challenge coins too. Someone calls that "trinkification." Why do people think pastors should live in a Pampers box? Our mayor gets $1,000 a month, and running a church every Sunday is a two-show production&lt;/li&gt;
+&lt;li&gt;Is Tina mean when she works on the newsletter? "You bark." The lesson from &lt;a href="https://www.wgtdt.com"&gt;We Get To Do This&lt;/a&gt;: compliment first, then the correction. Adam bought Christmas presents without a list this year, so they are a surprise&lt;/li&gt;
+&lt;li&gt;Muse: Annette used it to pick her soiree outfit, and Tina put a new sofa into the living room (the sofa is not soon). Adam's prediction: shopping agents will compare prices between stores and negotiate with them, small shops will welcome the agents, and that will bring back real people, like Claire, Tina's contact at the challenge-coin company. Want an invite? Email Tina&lt;/li&gt;
+&lt;li&gt;Our first meetup! &lt;a href="http://ConnectionIsProtection.com"&gt;ConnectionIsProtection.com&lt;/a&gt; is a new site for podcast meetups, with Curry and the Keeper and We Get To Do This on it. Matt and Gail Long are working on a combo meetup in Fredericksburg in April. The date depends on Pastor Jimmy and Annette&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;&lt;strong&gt;🙏 God Shot&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Tina is almost through the whole Bible for the second time, with &lt;a href="https://www.thebiblerecap.com"&gt;The Bible Recap&lt;/a&gt;, and she starts again on January 1st. After a hard few weeks, she keeps coming back to trust. As Annette told her, God lets her go through it because it heals and refines her. Adam adds: we make our plans, but God orders our steps.&lt;/p&gt;
+&lt;p&gt;&lt;em&gt;Trust in the Lord with all your heart; do not depend on your own understanding. Seek his will in all you do, and he will show you which path to take.&lt;/em&gt;— &lt;a href="https://www.biblegateway.com/passage/?search=Proverbs%203%3A5-6&amp;version=NLT"&gt;Proverbs 3:5-6 (NLT)&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;❓ Question of the Week&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;What Christmas tradition from your family do you want to keep forever? (Tina: the special family Christmas dinner, this year with Pastor Jimmy and Annette and a &lt;a href="https://www.honeybaked.com"&gt;Honey Baked Ham&lt;/a&gt;. Adam: reading &lt;a href="https://en.wikipedia.org/wiki/A_Visit_from_St._Nicholas"&gt;'Twas the Night Before Christmas&lt;/a&gt;, which he will start again with our granddaughter, even if it has to be on FaceTime. And a new tradition for the two of them: Tina's girlfriends' soiree every year, with Adam as the server.)&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;💝 Value for Value&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;If you get value from the show, please send some back with your time, talent, treasure and testimony. Support us at &lt;a href="http://CurryAndTheKeeper.com"&gt;CurryAndTheKeeper.com&lt;/a&gt;, where you can also sign up for the newsletter or become a paid subscriber. You can also send a boost or stream sats from a &lt;a href="https://newpodcastapps.com"&gt;modern podcast app&lt;/a&gt; like &lt;a href="https://fountain.fm"&gt;Fountain&lt;/a&gt;, or mail us at the P.O. Box. We love going to the P.O. Box!&lt;/p&gt;</description>
+      <link>https://fountain.fm/episode/SPTn5drR21mAxGtDrVVb</link>
+      <podcast:contentLink href="https://fountain.fm/episode/SPTn5drR21mAxGtDrVVb">Listen on Fountain!</podcast:contentLink>
+      <itunes:explicit>false</itunes:explicit>
+      <itunes:image href="https://feeds.fountain.fm/DjVscbSJe0mY5GP2xcKJ/items/56eIT3guxkHTrse25o5M/files/COVER_ART---DEFAULT---7ea9544e-8fc9-4a93-bdc8-c6f7b09189e7.jpg"/>
+    </item>
+    <item>
+      <itunes:episodeType>full</itunes:episodeType>
+      <enclosure url="https://feeds.fountain.fm/DjVscbSJe0mY5GP2xcKJ/items/iLzabigpqjL19eLogfbh/files/AUDIO---DEFAULT---f2542a28-2fa6-4b65-867e-0121baf8f6b2.mp3" length="54440437" type="audio/mpeg"/>
+      <itunes:duration>4537</itunes:duration>
+      <podcast:chapters url="https://feeds.fountain.fm/DjVscbSJe0mY5GP2xcKJ/items/iLzabigpqjL19eLogfbh/files/AUDIO---CHAPTERS---DEFAULT---PODCAST.json" type="application/json+chapters"/>
+      <podcast:transcript url="https://feeds.fountain.fm/DjVscbSJe0mY5GP2xcKJ/items/iLzabigpqjL19eLogfbh/files/AUDIO---TRANSCRIPT---DEFAULT---SRT.srt" type="application/x-subrip" rel="captions"/>
+      <guid isPermaLink="false">b0306745-aec8-4411-adaa-b8c309abb4e0</guid>
+      <pubDate>Tue, 08 Dec 2026 23:38:19 GMT</pubDate>
+      <title>153: Abi-Jail</title>
+      <description>&lt;p&gt;&lt;strong&gt;Pop the cork!&lt;/strong&gt; Adam pours a small glass of the house wine to get over the trauma of the Rodecaster spill (four dead buttons now). The Hearties report says goodbye to Abi-Jail, and Tina falls asleep during a Christmas movie. Then the big Fredericksburg weekend: Adam fluffs trees and goes for coffee, we watch the parade from a balcony, 18 young people are baptized in a horse trough, Tina learns how to make tamales and invents a new one, and Adam falls asleep at the concert. Tina tells about a hard morning and what the Holy Spirit showed her. Adam needle-drops a God Shot that is exactly us, and the robot misses a $100 gift. You sent us coal and licorice, and you made it a very sweet week. Thank you!&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;⭐ Executive Producers&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Steve and Stephanie Weiss, and Margo Novak (Mugsy's Jewels &amp; Gems). Thank you!&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;⭐ Associate Executive Producers&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Baroness Isobel Pearson and Mike Bateman. Thank you!&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;🥂 Thank you, Corksoakers&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Annemieke Holder, Michael Anastasio, Rachel Rudowich, Randall Black (Johns Creek Studios), Sir Brian with an I, Michael Hall, Comicstripblogger, Salty Crayon, user11694472, our paid subscriber Christine Edmonds Harrison, and David Larson and Franco for streaming sats. And a special thank you to Michael Anastasio for the box of coal, and to Rob Kirkpatrick and everyone at &lt;a href="https://www.focusonthefamily.com"&gt;Focus on the Family&lt;/a&gt; for the giant bag of Dutch schoolkrijt licorice! When you stream sats, we know you're listening!&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;🍷 On this episode&lt;/strong&gt;&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;"The brightest light on Main Street was the twinkle in your eye." A small glass of Robert Mondavi to get over the wine spill. The Rodecaster is down to four dead buttons&lt;/li&gt;
+&lt;li&gt;Coal from Michael Anastasio, delivered to Tina ("they never come for me"), and a 2.2-pound bag of schoolkrijt licorice from Oosterhout from the gang at Focus on the Family. The bag is already open. Tina wants to ration it, ten a day. "That won't get me through breakfast." Adam is at 198.2, and Brandy's kilo cake did not help&lt;/li&gt;
+&lt;li&gt;Tina's breakfast meetings with Stuart pay off: a beautiful, fully donated dinner for the &lt;a href="https://multiplicationnetwork.org"&gt;Multiplication Network&lt;/a&gt;, which trains people to plant churches. The communications director says "&lt;a href="https://en.wikipedia.org/wiki/Headbangers_Ball"&gt;Headbangers Ball&lt;/a&gt;" and loves Rush (&lt;a href="https://en.wikipedia.org/wiki/The_Spirit_of_Radio"&gt;The Spirit of Radio&lt;/a&gt;), a small-world moment with St. John, Indiana, and Jonah from the Young and Faithful podcast serves the dinner&lt;/li&gt;
+&lt;li&gt;"Are you guys pastors?" A pastor couple from Holland, Michigan (Dutch street names!) says the talk lit a fire for them. Plus the great tenderloin debate: beef or pork? Pork. Tina was right. And why Adam hears "&lt;a href="https://en.wikipedia.org/wiki/Kara_Swisher"&gt;Kara&lt;/a&gt;" every time someone says "go ahead"&lt;/li&gt;
+&lt;li&gt;A hard morning: Tina hears a segment on We Get To Do This, Adam says "repurposing content," and the Holy Spirit shows her it is not about him at all, but about fear in a season of big changes. "I'm not 100% okay." Adam's side: "you make me sad," and where that comes from. The lesson: keep talking&lt;/li&gt;
+&lt;li&gt;The ornament that fell at 5:30 AM (plastic, thank God), Adam's bathrobe in the Christmas tree, and Noah's Ark out of popsicle sticks: a creative person needs to hear "good job" before "where's the door?" Plus the laundry report: Adam is a dream now, and Wendy from church noticed&lt;/li&gt;
+&lt;li&gt;Tina and Annette finish their Rooted Bible study and start a new one, on the body and spirit, after the first of the year&lt;/li&gt;
+&lt;li&gt;The Hearties report on &lt;a href="https://en.wikipedia.org/wiki/When_Calls_the_Heart"&gt;When Calls the Heart&lt;/a&gt;: Abigail (&lt;a href="https://en.wikipedia.org/wiki/Lori_Loughlin"&gt;Lori Loughlin&lt;/a&gt;, now known as Abi-Jail) is written out, Mountie Nate and Lucas compete for Elizabeth, Carson smiles too much, and Adam cries at the wedding episode because he cries for achievement. Pastor Jimmy and Annette are three episodes ahead&lt;/li&gt;
+&lt;li&gt;Sunday movie: a Christmas movie with the Mountie Jack actor. Ten minutes in: "Are you sleeping?" "I'm resting my eyes." Hallmark is banned, and send us your good Christmas movie picks&lt;/li&gt;
+&lt;li&gt;Friday: setting up the Weihnachten Christmas market for Harvest Project Texas. Adam carries tables and snow-sprayed trees, gets sent for coffee, and bravely fluffs the "cat pee" tree. The ladies re-fluffed his trees&lt;/li&gt;
+&lt;li&gt;The Christmas parade from a friend's balcony on Main Street ("they're literally looking down on us"), Dawn's sliders and shrimp and grits, and Tina's famous fig dip (Boursin, fig jam, toasted pistachios, hot honey, sea salt; dairy-free for Brandy). No church float for the third year, so next year: a float, and Adam spinning Curry and the Keeper jingles&lt;/li&gt;
+&lt;li&gt;A Jesus revival in the Marktplatz: young people sitting on cold concrete with not a phone in sight, a 15-minute sermon, and 18 baptisms in a horse trough&lt;/li&gt;
+&lt;li&gt;Tamale day at Rocio's with Annette: homemade tomatillo chicken and red chili pork, masa whipped with real lard (it is ready when it floats), and Tina's brand-new cheese-and-pepper tamale. Tina also brought her millionaire bars&lt;/li&gt;
+&lt;li&gt;The Rev 1211 Orchestra concert with clips from &lt;a href="https://en.wikipedia.org/wiki/The_Chosen_(TV_series)"&gt;The Chosen&lt;/a&gt;, Barnaby sings and plays the sitar, and Adam falls asleep in his chair. Life in the "holy huddle" (or holy hubble), and Gene, our only friend in Austin, needs to come visit (not this month)&lt;/li&gt;
+&lt;li&gt;Coming up: Tina's girlfriends' soiree, vaudeville with Jill and Mike (happy birthday, Jill!), hot cocoa cookies with Brandy, a honey baked ham for Christmas with Pastor Jimmy and Annette, and a real date night on Wednesday&lt;/li&gt;
+&lt;li&gt;Reading the newsletter out loud: "I learned how to make tamales and Adam ate them." Adam is very sensitive about his weight. And &lt;a href="https://en.wikipedia.org/wiki/Dee_Snider"&gt;Dee Snider&lt;/a&gt; calls Adam a poser&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;&lt;strong&gt;🙏 God Shot&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Tina had no God Shot this week, so Adam took out his Dagger Bible and did a needle drop. It landed on Ecclesiastes, and it is us. We always pick each other up.&lt;/p&gt;
+&lt;p&gt;&lt;em&gt;Two people are better off than one, for they can help each other succeed. If one person falls, the other can reach out and help. But someone who falls alone is in real trouble.&lt;/em&gt;— &lt;a href="https://www.biblegateway.com/passage/?search=Ecclesiastes%204%3A9-10&amp;version=NLT"&gt;Ecclesiastes 4:9-10 (NLT)&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;❓ Question of the Week&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;When you were young, what did you want to be when you grew up? (Adam: an inventor, with a chemistry set that made things catch fire, and then the guy on the radio, starting with CB radio. Tina: a psychiatrist. "Tell me about your childhood.")&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;💝 Value for Value&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;If you get value from the show, please send some back. Support us at &lt;a href="http://CurryAndTheKeeper.com"&gt;CurryAndTheKeeper.com&lt;/a&gt;, where you can also sign up for the newsletter or become a paid subscriber, or send a boost or stream sats from a &lt;a href="https://newpodcastapps.com"&gt;modern podcast app&lt;/a&gt; like &lt;a href="https://fountain.fm"&gt;Fountain&lt;/a&gt;. We also accept coal and licorice!&lt;/p&gt;</description>
+      <link>https://fountain.fm/episode/pYxWflO4xOyTIVIVFCSy</link>
+      <podcast:contentLink href="https://fountain.fm/episode/pYxWflO4xOyTIVIVFCSy">Listen on Fountain!</podcast:contentLink>
+      <itunes:explicit>false</itunes:explicit>
+      <itunes:image href="https://feeds.fountain.fm/DjVscbSJe0mY5GP2xcKJ/items/iLzabigpqjL19eLogfbh/files/COVER_ART---DEFAULT---e2af97b2-f6f4-452e-9be4-869738b0048f.jpg"/>
+    </item>
+    <item>
+      <itunes:episodeType>full</itunes:episodeType>
+      <enclosure url="https://feeds.fountain.fm/DjVscbSJe0mY5GP2xcKJ/items/bMEl2krVnNZt22z8tlqF/files/AUDIO---DEFAULT---da2e846d-e3ad-4bb2-975d-4f8035d275dd.mp3" length="41275036" type="audio/mpeg"/>
+      <itunes:duration>3440</itunes:duration>
+      <podcast:chapters url="https://feeds.fountain.fm/DjVscbSJe0mY5GP2xcKJ/items/bMEl2krVnNZt22z8tlqF/files/AUDIO---CHAPTERS---DEFAULT---PODCAST.json" type="application/json+chapters"/>
+      <podcast:transcript url="https://feeds.fountain.fm/DjVscbSJe0mY5GP2xcKJ/items/bMEl2krVnNZt22z8tlqF/files/AUDIO---TRANSCRIPT---DEFAULT---SRT.srt" type="application/x-subrip" rel="captions"/>
+      <guid isPermaLink="false">241e1e9b-1ec4-4e1c-9805-9bdf1ccbde23</guid>
+      <pubDate>Tue, 01 Dec 2026 22:37:54 GMT</pubDate>
+      <title>152: Thanks for the coal</title>
+      <description>&lt;p&gt;&lt;strong&gt;Pop the cork!&lt;/strong&gt; Back from Thanksgiving in New York, Adam and Tina tell how a friendly man at JFK talked them out of the taxi line and into his own car, then called Tina a racist on the way to Brooklyn. Phoebe goes to dog jail, Adam fluffs a nine-foot tree for an hour, the young people teach us new words (we are Chuds), and Adam gets Dagger-Mogged. Tina's God Shot came during Sunday worship. Vineyard Nation gave us coal for Christmas, but a few of you made it a smaller piece of coal. Thank you!&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;⭐ Associate Executive Producers&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Astrid (Daymaster, Japan) and Christine Edmonds. Thank you!&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;🥂 Thank you, Corksoakers&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Dreb Scott, Comicstripblogger, Audra MacElley, Sir Brian with an I, Galteran, and David Larson. And a special thank you to Donna Crawford for the professional French fry cutter! When you stream sats, we know you're listening!&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;🍷 On this episode&lt;/strong&gt;&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;"Home from New York to the Hill Country view, no skyline on earth looks as good as you." No wine today (we record at 3:30 and have an event tonight), so Adam gets Tina's famous gluten-free banana bread, with chocolate chips this time, still warm from the oven&lt;/li&gt;
+&lt;li&gt;Coal in our stockings: Vineyard Nation, what's up with the donations? But Donna Crawford heard about Adam's "a knife?" French fries and sent a professional French fry cutter. "Those are blades." Next: air-fried apples&lt;/li&gt;
+&lt;li&gt;After the wine spill, Rosalind from the Blonde Squad wrote that we were both so calm: "Walking with the Lord has been so transformative for you both." Three mixer buttons are not coming back, and Adam set his muse to time the spill video by Darren O'Neill&lt;/li&gt;
+&lt;li&gt;Christmas presents without a list, the &lt;a href="https://en.wikipedia.org/wiki/The_Gift_of_the_Magi"&gt;Gift of the Magi&lt;/a&gt; explained by a listener, and no wallet in Tiffany Blue this year&lt;/li&gt;
+&lt;li&gt;The Norfolk pine goes up, and Adam fluffs all nine feet of it for an hour. Plus: why does Adam turn off the lights when Tina is still in the room, and why is the house lit like a movie set? The thermostat war (61 or 67?), the air fryer's days on the counter, and a ten-year-old couch with a rope to find it in the dark&lt;/li&gt;
+&lt;li&gt;Phoebe at the vet: she backs out of her collar twice, then puts her paws through the bars of her cell. Dog jail. "We can't have the dog controlling our life"&lt;/li&gt;
+&lt;li&gt;THE JFK SCAM: "These cabs don't go to Brooklyn." A man who "worked there for 15 years" walks them to his own car, says the books of the Old Testament, shows a meter on his phone, and calls Tina a racist for asking if he will harm them. Tina prays, texts her daughter "I'm done" (she meant "I'm fine"), and in the morning Adam opens to &lt;a href="https://www.biblegateway.com/passage/?search=Psalm%2037&amp;version=NLT"&gt;Psalm 37&lt;/a&gt;. Lesson: &lt;a href="https://www.biblegateway.com/passage/?search=Proverbs%2014%3A15&amp;version=NLT"&gt;Proverbs 14:15&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;A walk into Grand Theft Auto 6 and a quick retreat to the hotel bar, where Vincent (28 years at the hotel) poured the wine in the newsletter photo&lt;/li&gt;
+&lt;li&gt;Thanksgiving with Elise: she cooked the whole meal, Megan made a s'mores chocolate tart with homemade marshmallow, and Tina cut very polite slivers&lt;/li&gt;
+&lt;li&gt;New words from the young people: Mog, Fried, Normies, and Chuds and Chuddettes (that's us). Adam finds Psalm 37 in his Dagger Bible and Bible-Mogs Tina. Dagger-Mogged!&lt;/li&gt;
+&lt;li&gt;Bed-Stuy, where the sun never shines, the Empower ride-share for people kicked off Uber, and a dinner of Beef Wellington at &lt;a href="https://en.wikipedia.org/wiki/Gage_%26_Tollner"&gt;Gage &amp; Tollner&lt;/a&gt;, a 100-year-old Brooklyn classic. "Put your phone away. Rob me, please"&lt;/li&gt;
+&lt;li&gt;A layer of grime: Marriott points, that lobby smell, and the blueberry in the Schiphol hotel hallway that nobody picked up. It migrated. New rule: we only leave home in a private jet&lt;/li&gt;
+&lt;li&gt;Shopping in Brooklyn with the girls, and the husbands' chairs full of scowling men&lt;/li&gt;
+&lt;li&gt;The Hearties report: Tina misses Mountie Jack on &lt;a href="https://en.wikipedia.org/wiki/When_Calls_the_Heart"&gt;When Calls the Heart&lt;/a&gt;, but Carson and Nurse Faith are together&lt;/li&gt;
+&lt;li&gt;Adam's big Godcaster University demo on Zoom, an hour with no laughs, and the prayer Tina sent him to: &lt;a href="https://www.biblegateway.com/passage/?search=Philippians%204%3A4-7&amp;version=NLT"&gt;Philippians 4:6-7&lt;/a&gt;. "Boy, did it help"&lt;/li&gt;
+&lt;li&gt;"Johnny at the rat hole": Tina says it is real, Adam says it is not. The robot settles it (it is real, old American slang from 1916), and it remembers Tina saying it on episodes 122 and 128&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;&lt;strong&gt;🙏 Tina's God Shot&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Tina walked into church on Sunday still upset about New York and about someone who did not react the way she wanted. Annette saw it right away. By the fourth worship song, the Holy Spirit reminded her to stop looking at what isn't there and look at the blessings. He is her counselor, her intercessor and her guide, and He helps her think as God thinks.&lt;/p&gt;
+&lt;p&gt;&lt;em&gt;But it was to us that God revealed these things by his Spirit. For his Spirit searches out everything and shows us God’s deep secrets. No one can know a person’s thoughts except that person’s own spirit, and no one can know God’s thoughts except God’s own Spirit. And we have received God’s Spirit (not the world’s spirit), so we can know the wonderful things God has freely given us.&lt;/em&gt;— &lt;a href="https://www.biblegateway.com/passage/?search=1%20Corinthians%202%3A10-12&amp;version=NLT"&gt;1 Corinthians 2:10-12 (NLT)&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;❓ Question of the Week&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;What is something you have done that you will never, ever do again? (Adam, right away: marry an actress. Tina: dye her hair bright orange, like it was in 1988. "Like flaming Cheetos.")&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;💝 Value for Value&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;If you get value from the show, please send some back. Support us at &lt;a href="http://CurryAndTheKeeper.com"&gt;CurryAndTheKeeper.com&lt;/a&gt;, where you can also sign up for the newsletter or become a paid subscriber, or send a boost or stream sats from a &lt;a href="https://newpodcastapps.com"&gt;modern podcast app&lt;/a&gt; like &lt;a href="https://fountain.fm"&gt;Fountain&lt;/a&gt;. We also accept French fry cutters!&lt;/p&gt;</description>
+      <link>https://fountain.fm/episode/D8nsjyXjJ8gh9ZvPsyaD</link>
+      <podcast:contentLink href="https://fountain.fm/episode/D8nsjyXjJ8gh9ZvPsyaD">Listen on Fountain!</podcast:contentLink>
+      <itunes:explicit>false</itunes:explicit>
+      <itunes:image href="https://feeds.fountain.fm/DjVscbSJe0mY5GP2xcKJ/items/bMEl2krVnNZt22z8tlqF/files/COVER_ART---DEFAULT---8a430ebd-afac-48a3-916f-0e05ac65f713.jpg"/>
+    </item>
+    <item>
+      <itunes:episodeType>full</itunes:episodeType>
+      <enclosure url="https://feeds.fountain.fm/DjVscbSJe0mY5GP2xcKJ/items/gl4gNgoH6ZjvCin4OB34/files/AUDIO---DEFAULT---1855a8ad-6d04-471f-bbc0-ca8fd420c09d.mp3" length="38613054" type="audio/mpeg"/>
+      <itunes:duration>3218</itunes:duration>
+      <podcast:chapters url="https://feeds.fountain.fm/DjVscbSJe0mY5GP2xcKJ/items/gl4gNgoH6ZjvCin4OB34/files/AUDIO---CHAPTERS---DEFAULT---PODCAST.json" type="application/json+chapters"/>
+      <podcast:transcript url="https://feeds.fountain.fm/DjVscbSJe0mY5GP2xcKJ/items/gl4gNgoH6ZjvCin4OB34/files/AUDIO---TRANSCRIPT---DEFAULT---SRT.srt" type="application/x-subrip" rel="captions"/>
+      <guid isPermaLink="false">fb3075ff-141d-46bf-99e2-789f7fce9d0a</guid>
+      <pubDate>Tue, 24 Nov 2026 23:03:22 GMT</pubDate>
+      <title>151: GTAdam</title>
+      <description>&lt;p&gt;&lt;strong&gt;Pop the cork!&lt;/strong&gt; Adam confesses to years of hoodie-related laundry trauma, the first Godcaster Summit ends with steaks, pumpkin pie and a dog nobody was allowed to look at, and Adam knocks a full glass of wine into the mixer live on the air (Baby Jesus was saved). Tina shares a God Shot about the prison ministry she could not talk herself out of, and in the Question of the Week we meet Grand Tango Adam, a.k.a. GTAdam. Plus the Corksoakers!&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;🥂 Thank you, Corksoakers&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Comicstripblogger, Sir Brian with an I, Galteran, Dreb Scott, David Larson, and Sinalco. Thank you for the boosts and the streaming sats. When you stream sats, we know you're listening!&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;🍷 On this episode&lt;/strong&gt;&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;"One, five, one, and the wine is poured. I'm thankful for you and thankful to the Lord." Adam pours an Augusta Vin Reserve Merlot 2022, Tina has mineral water, and it is a frozen 47 degrees after walking Phoebe&lt;/li&gt;
+&lt;li&gt;The hoodie confession: Adam wears a hoodie, folds it, puts it back, and wears it again, until Tina packs one for a trip and finds stains all down the front. "I apologize for creating trauma for you"&lt;/li&gt;
+&lt;li&gt;The first Godcaster Company Summit: four guys in an Airbnb, Yeti cups, Gordon's laminated schedule and swag bags, and Paul's 700-degree pizza oven with homemade dough&lt;/li&gt;
+&lt;li&gt;Saturday night at home: T-bone steaks, a Gilded Age table with the crystal glasses, pumpkin pie by a real wood fire, and Tina watching Adam light up. "It was like a family gathering"&lt;/li&gt;
+&lt;li&gt;"Don't make eye contact with the dog." The guys were truly afraid to walk in, and then Phoebe fell in love with Dave. Gordon brought chocolates from Hill Country Chocolate. They are gone&lt;/li&gt;
+&lt;li&gt;We are an air fryer family now: the Ninja Pro on the counter, hand-cut French fries ("You mean a knife?"), and Brussels sprouts with apples and bacon&lt;/li&gt;
+&lt;li&gt;The Hearties report: season 5 of &lt;a href="https://en.wikipedia.org/wiki/When_Calls_the_Heart"&gt;When Calls the Heart&lt;/a&gt;, Elizabeth's wig, Tina second-screening every actor, Bill riding his horse too hard, Mountie holsters, and where did Rip and Dasher go? Next up: &lt;a href="https://en.wikipedia.org/wiki/The_Chosen_(TV_series)"&gt;The Chosen&lt;/a&gt;. Why release it at Christmas and not at Easter?&lt;/li&gt;
+&lt;li&gt;A nine-foot droopy Norfolk pine, 50% off, and the old tree goes to a family that had no Christmas decorations&lt;/li&gt;
+&lt;li&gt;THE SPILL: Adam reaches for his wine, catches the glass with his superpowers, knocks over the screen, sends water into the mixer and fires off No Agenda jingles. "Are we still on the air?" Baby Jesus is fine&lt;/li&gt;
+&lt;li&gt;A late housekeeper, a red face, and then the story: a sheet of plywood flew off a truck at her windshield, she prayed "Jesus, please help me," and it only snapped her mirror. Tina was convicted&lt;/li&gt;
+&lt;li&gt;Phoebe boarding: the dog sitter cancelled before the New York trip, the vet made room on Thanksgiving weekend, and Adam's AI agent read the texts and found a kennel by itself. Phoebe doesn't know yet&lt;/li&gt;
+&lt;li&gt;Tina's girlfriends' Christmas soiree: everybody gets fancy, everybody brings an appetizer, and Adam serves in a Christmas apron and a Santa hat (pants required). Plus a mangled &lt;a href="https://en.wikipedia.org/wiki/The_Gift_of_the_Magi"&gt;Gift of the Magi&lt;/a&gt; and why Adam can't write by hand&lt;/li&gt;
+&lt;li&gt;Tina's homework: listen to &lt;a href="https://www.wgtdt.com/p/butter-matoast-episode-62"&gt;Butter MaToast, We Get To Do This Episode 62&lt;/a&gt;. When you get closer to God, you see His hand in everything&lt;/li&gt;
+&lt;li&gt;Thanksgiving week, and we are grateful for you&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;&lt;strong&gt;🙏 Tina's God Shot&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;After the prison ministry evening in Austin, Tina kept finding reasons why she could not help. Then, on her prayer walk, the next video in her feed went through Proverbs 3 and stopped her at verse 27. She emailed the ministry the same day, the president wrote back, and she will tour after the holidays to help with communications and fundraising. The boat, the ladder and the helicopter: God keeps putting it in her path.&lt;/p&gt;
+&lt;p&gt;&lt;em&gt;Do not withhold good from those who deserve it when it’s in your power to help them.&lt;/em&gt;— &lt;a href="https://www.biblegateway.com/passage/?search=Proverbs%203%3A27&amp;version=NLT"&gt;Proverbs 3:27 (NLT)&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;❓ Question of the Week&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;What is one skill you don't have yet that you would like to master? (Adam, with no hesitation for once: dancing, and the return of Grand Tango Adam. Tina: a pull-up. Adam says even he can do one. A trip to the monkey bars is coming.)&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;💝 Value for Value&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;If you get value from the show, please send some back. Support us at &lt;a href="http://CurryAndTheKeeper.com"&gt;CurryAndTheKeeper.com&lt;/a&gt;, where you can also sign up for the newsletter, or send a boost or stream sats from a &lt;a href="https://newpodcastapps.com"&gt;modern podcast app&lt;/a&gt; like &lt;a href="https://fountain.fm"&gt;Fountain&lt;/a&gt;. And check out CSB's &lt;a href="https://podcastindex.org/podcast/7053501"&gt;Field Recording podcast&lt;/a&gt;, in stereo!&lt;/p&gt;
+&lt;p&gt;Show notes for CATK-151 · Paste into Fountain with “Copy formatted” (rich-text box) or “Copy HTML” (HTML box). Fountain keeps the text and links but not the colours on this page.&lt;/p&gt;</description>
+      <link>https://fountain.fm/episode/cHiiIsRiYXCybquVYKVF</link>
+      <podcast:contentLink href="https://fountain.fm/episode/cHiiIsRiYXCybquVYKVF">Listen on Fountain!</podcast:contentLink>
+      <itunes:explicit>false</itunes:explicit>
+      <itunes:image href="https://feeds.fountain.fm/DjVscbSJe0mY5GP2xcKJ/items/gl4gNgoH6ZjvCin4OB34/files/COVER_ART---DEFAULT---e231db6d-a830-44ee-9023-2cf79e1eb899.jpg"/>
+    </item>
+    <item>
+      <itunes:episodeType>full</itunes:episodeType>
+      <enclosure url="https://feeds.fountain.fm/DjVscbSJe0mY5GP2xcKJ/items/PIHOd0y70CVMniQ0VD7F/files/AUDIO---DEFAULT---ef62acbe-2bfd-46ea-bf58-c5ec8decd166.mp3" length="41375660" type="audio/mpeg"/>
+      <itunes:duration>3448</itunes:duration>
+      <podcast:chapters url="https://feeds.fountain.fm/DjVscbSJe0mY5GP2xcKJ/items/PIHOd0y70CVMniQ0VD7F/files/AUDIO---CHAPTERS---DEFAULT---PODCAST.json" type="application/json+chapters"/>
+      <podcast:transcript url="https://feeds.fountain.fm/DjVscbSJe0mY5GP2xcKJ/items/PIHOd0y70CVMniQ0VD7F/files/AUDIO---TRANSCRIPT---DEFAULT---SRT.srt" type="application/x-subrip" rel="captions"/>
+      <guid isPermaLink="false">857e3e0e-33a2-4b49-aa40-136f9c1a75b7</guid>
+      <pubDate>Wed, 18 Nov 2026 01:17:36 GMT</pubDate>
+      <title>150: Mountie Mike</title>
+      <description>&lt;p&gt;&lt;strong&gt;Pop the cork!&lt;/strong&gt; Adam is sick (thank you, Pastor Jimmy) and does the show anyway, with hot tea and the Robert Mondavi house wine. Tina GPS tells him where he is NOT turning left, Tina tells the story of a prison ministry evening in Austin that set her heart on fire, and the two of them argue about em dashes and Tina's peculiar G. Plus the God Shot, the Corksoakers and the Question of the Week!&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;⭐ Associate Executive Producers&lt;/strong&gt;&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Mike Holbrook&lt;/li&gt;
+&lt;li&gt;Paul Webb&lt;/li&gt;
+&lt;li&gt;Mark Hall&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;&lt;strong&gt;🥂 Thank you, Corksoakers&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Daniel Williams, Nikki Moe, Sir Brian with an I, Comicstripblogger, Dreb Scott, Galteran, Julie Herbort, David Larson, and Sinalco. Thank you, Mike Holbrook, for the annual subscription, and Sir Paul from Twickenham for your note!&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;🍷 On this episode&lt;/strong&gt;&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Episode 150! Adam has the cooties, the robe and a bottle of Tussin. Is it COVID? Does it matter? This is show business&lt;/li&gt;
+&lt;li&gt;6:25 a.m.: "Did you call the refrigeration guy?" It is 67 outside, the heat goes to 69, and the answer is "Get a blanket"&lt;/li&gt;
+&lt;li&gt;Tina GPS: "You're not turning left here" and "You are doing 20 over the speed limit" through Dripping Springs. Adam will vibe code an app with a little ball peen hammer that taps the window&lt;/li&gt;
+&lt;li&gt;When Calls the Heart: Adam calls every plot twist before it happens, Tina says zip it, and Doug is dead&lt;/li&gt;
+&lt;li&gt;The &lt;a href="https://www.wgtdt.com"&gt;We Get To Do This&lt;/a&gt; challenge coins, the display stand, the new bank stamp, and the crosses from Ara Derderian. Tina runs shipping and fulfillment, and she takes the newsletter opt-outs personally&lt;/li&gt;
+&lt;li&gt;Em dashes, AI detectors, and "but here's the thing." Then Tina finds Adam's peculiar G: long, young, for the longest time&lt;/li&gt;
+&lt;li&gt;The open house at Embrace Grace: an ultrasound, a mother still deciding, and a prayer chain for the babies&lt;/li&gt;
+&lt;li&gt;Too loud on a Friday night, two and a half glasses of wine, and a lazy Saturday of Christmas movies&lt;/li&gt;
+&lt;li&gt;The ground stop: 70% propane, 12 days on the generator (but no flat iron), and $160 in cash. "Today's trouble is enough for today" (&lt;a href="https://www.biblegateway.com/passage/?search=Matthew%206%3A34&amp;version=NLT"&gt;Matthew 6:34&lt;/a&gt;)&lt;/li&gt;
+&lt;li&gt;Curry and the Keeper is back, and people around town notice. Reach $500 in total and become a Salmon Yay!&lt;/li&gt;
+&lt;li&gt;A prison discipleship ministry in Austin: a year-long program, 5% recidivism against 70% in the US, two testimonies, a baptism and Amazing Grace. Tina wants to help them write grants&lt;/li&gt;
+&lt;li&gt;Adam is recognised: "Are you Adam? I've seen your testimony!"&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;&lt;strong&gt;🙏 Tina's God Shot&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;The Rooted Bible study with Annette: tell your story. Tina's testimony was never about her, but about how God changed her. Now she wants to step out of her "holy huddle" and pray with people outside it, gently and without pushing.&lt;/p&gt;
+&lt;p&gt;&lt;em&gt;Instead, you must worship Christ as Lord of your life. And if someone asks about your Christian hope, always be ready to explain it. But do this in a gentle and respectful way.&lt;/em&gt;— &lt;a href="https://www.biblegateway.com/passage/?search=1%20Peter%203%3A15-16&amp;version=NLT"&gt;1 Peter 3:15-16 (NLT)&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;❓ Question of the Week&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;What's a small thing that means a lot to you in our marriage? (Adam: Tina's sticky notes when she goes out, "Love you. Phoebe's outside." Tina: Adam always checks in when he gets where he's going.)&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;💝 Value for Value&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;If you get value from the show, please send some back. Support us at &lt;a href="http://CurryAndTheKeeper.com"&gt;CurryAndTheKeeper.com&lt;/a&gt;, where you can also sign up for the newsletter, or send a boost or stream sats from a &lt;a href="https://newpodcastapps.com"&gt;modern podcast app&lt;/a&gt; like &lt;a href="https://fountain.fm/show/DjVscbSJe0mY5GP2xcKJ"&gt;Fountain&lt;/a&gt;.&lt;/p&gt;
+&lt;p&gt;Show notes for CATK-150 · Paste into Fountain with “Copy formatted” (rich-text box) or “Copy HTML” (HTML box). Fountain keeps the text and links but not the colours on this page.&lt;/p&gt;</description>
+      <link>https://fountain.fm/episode/O1o2CiMzRoGjNn8nw2Cx</link>
+      <podcast:contentLink href="https://fountain.fm/episode/O1o2CiMzRoGjNn8nw2Cx">Listen on Fountain!</podcast:contentLink>
+      <itunes:explicit>false</itunes:explicit>
+      <itunes:image href="https://feeds.fountain.fm/DjVscbSJe0mY5GP2xcKJ/items/PIHOd0y70CVMniQ0VD7F/files/COVER_ART---DEFAULT---46f640fb-53bf-4450-9348-6522ec9f2ce7.jpg"/>
+    </item>
+    </channel>
+</rss>

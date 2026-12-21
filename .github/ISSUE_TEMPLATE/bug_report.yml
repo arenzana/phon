@@ -1,0 +1,65 @@
+name: Bug report
+description: Something in the Phon server or web app does not work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Problems with the native Apple app belong in the app's own channels.
+  - type: input
+    id: version
+    attributes:
+      label: Phon version
+      description: From Settings (Server), or the text `/healthz` returns, such as `ok v0.1.0`.
+      placeholder: v0.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: How do you run Phon?
+      options:
+        - Docker Compose (this repository's compose.yaml)
+        - Docker, my own setup
+        - Binary built from source
+        - Other
+    validations:
+      required: true
+  - type: checkboxes
+    id: services
+    attributes:
+      label: Optional services in use
+      options:
+        - label: Desert Ant Voz
+        - label: Parakeet on another machine
+        - label: Anthropic key set
+        - label: Podcast Index key set
+  - type: input
+    id: client
+    attributes:
+      label: Client
+      description: Browser and OS, or "installed web app on iOS 26", etc.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Subscribe to …
+        2. Queue the latest episode
+        3. …
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: |
+        `docker compose logs phon --since 1h` around the problem.
+        **Remove secrets and private data first**: keys, tokens, passwords,
+        private feed URLs (they often carry a token), and anything personal.
+      render: text

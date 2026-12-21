@@ -1,0 +1,16 @@
+Phon
+Copyright (C) 2026 Phon contributors
+
+This program is free software: you can redistribute it and/or modify it
+under the terms of the GNU Affero General Public License as published by
+the Free Software Foundation, either version 3 of the License, or (at your
+option) any later version. See LICENSE.
+
+Phon includes third-party software under their own licences, listed in
+THIRD_PARTY_LICENSES.md. The container image also contains Alpine Linux
+packages (including ffmpeg) under their respective licences.
+
+deploy/voz is licensed under the MIT licence (see deploy/voz/LICENSE);
+deploy/parakeet is AGPL-3.0-or-later like the rest of Phon. Desert Ant
+Labs' SDK, used by the optional deploy/voz worker, is not part of this
+repository and is not distributed with it.

@@ -1,0 +1,79 @@
+# Changelog
+
+All notable changes to Phon are listed here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and Phon uses
+[Semantic Versioning](https://semver.org/). Before 1.0, a minor release
+(0.x) may contain breaking changes; they are called out, and API breaks
+raise `api_level` in `GET /api/server`.
+
+## [Unreleased]
+
+The first public release, 0.1.0, will contain the following.
+
+### Added
+
+- **Server**: one Go binary with the web app built in, SQLite storage and
+  ffmpeg audio processing. Docker image `ghcr.io/arenzana/phon` for
+  x86-64 and arm64, and a `compose.yaml` for self-hosting with a `.env`
+  file.
+- **Listening**: Inbox and Queue, snooze, positions synced across devices,
+  bookmarks, per-show skip rules, learned prefetch of shows you nearly
+  always play.
+- **Feeds**: adaptive polling and Podping, private feeds, OPML import and
+  export, Podcasting 2.0 (transcripts, chapters, people, soundbites,
+  alternate enclosures, funding, podroll, comments, locations, trailers),
+  video-only feeds played as audio.
+- **Search**: Podcast Index, with the Apple Podcasts directory as a
+  fallback; trending and recommendations.
+- **Audio processing** on the server: hum and rumble removal, noise
+  reduction, voice clarity, de-essing, loudness levelling, optional silence
+  trimming, compression and mono; AAC or Opus renditions. An analysis
+  endpoint lets native clients apply the same effects themselves.
+- **Ads**: dynamically inserted ad detection (two downloads compared, plus
+  a per-show ad library); sponsor read detection with Anthropic.
+- **Transcripts and chapters**: the publisher's own when available;
+  otherwise Parakeet (open, default) or Desert Ant Voz (optional) for
+  transcripts, Desert Ant Who for speaker labels, and Anthropic for
+  chapters, speaker names and name fixes. Transcription on users' devices,
+  with spot checks. Bleeping of swearing.
+- **AI budget**: a monthly spending limit; the server's key pays only for
+  shows that covered users follow; others can use their own key in the
+  native app.
+- **AI models**: each Anthropic task follows its family's newest model
+  ("Claude Sonnet (latest)"), checked daily and switched only after a test
+  run passes, or a model the admin pins; retired models fall back to the
+  family's latest.
+- **Accounts**: passkey sign-in, invites, admin and normal users, access
+  codes and device keys, recovery codes, per-user storage limits.
+- **Notifications**: web push; native app notifications through the
+  end-to-end encrypted push relay at push.phon.fm (on by default,
+  `PHON_PUSH_RELAY=off` to disable), or directly with your own APNs key.
+- **Sharing**: share links with preview images, quote cards, audio clips.
+- **Web app**: installable PWA, offline library and queue, background
+  downloads, four themes, accent colours, two app icons, interface size.
+- **Operations**: `phon init` (a starting `.env` with fresh secrets),
+  `phon backup FILE` (online database snapshot), `phon vapid-keys`,
+  `phon auth recovery-code`; `GET /api/server` reports `version`, `commit`,
+  `built`, `api_level` and `features`; `/healthz`; hourly housekeeping that
+  removes audio nobody needs a week after it was let go;
+  `PHON_TRUSTED_PROXIES` for reverse proxies; `PHON_WORKER_TOKEN` to
+  protect speech workers on other machines.
+
+### Changed
+
+- **Renamed from Wilco to Phon.** Settings are now `PHON_*`. HTTP headers,
+  the session cookie and device keys use Phon names (`X-Phon`,
+  `X-Phon-Client`, `Phon-Device`, `Phon-Effects`, `Phon-Lease`,
+  `phon_session`, `phon_dk_…`). The database file is `phon.db`.
+
+### Compatibility
+
+- For now, the old names keep working: `WILCO_*` settings are read
+  when the `PHON_*` one is not set; old request headers, the
+  `wilco_session` cookie and `wilco_dk_…` device keys are accepted;
+  responses carry both header names; edge job pushes carry both keys.
+  They may be removed in a later release.
+- An existing `wilco.db` is renamed to `phon.db` once at start-up.
+- Database migrations are forward-only. A Phon binary refuses to start on a
+  database migrated by a newer version: restore a backup from before the
+  upgrade to go back.

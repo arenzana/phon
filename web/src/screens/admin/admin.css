@@ -1,0 +1,43 @@
+/* /admin: design canvas Admin (1440 px, web first), scoped to .admin. */
+.admin { display: flex; min-height: 100%; background: var(--bg); color: var(--ink); }
+.admin aside { width: 232px; flex-shrink: 0; box-sizing: border-box; padding: calc(28px + var(--safe-top)) 14px 20px; display: flex; flex-direction: column; gap: 2px; border-right: 1px solid var(--line);
+  position: sticky; top: 0; height: 100vh; }
+.admin main { flex: 1; min-width: 0; padding: 32px 40px; box-sizing: border-box; display: grid; grid-template-columns: 1.15fr 1fr; grid-template-rows: auto auto 1fr; gap: 20px; align-items: start; }
+.admin .card { background: var(--card); border-radius: 24px; box-shadow: 0 1px 2px rgba(23,21,26,0.04); padding: 20px 22px; min-width: 0; scroll-margin-top: 24px; }
+.admin .h2 { font-family: var(--serif); font-size: 20px; font-weight: 600; margin: 0; }
+.admin .th { font-size: 12px; font-weight: 700; letter-spacing: .8px; text-transform: uppercase; color: var(--faint); text-align: left; padding: 0 0 10px; }
+.admin .td { padding: 12px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.admin .btn { height: 36px; padding: 0 14px; border-radius: 18px; border: 0; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; background: var(--soft); color: var(--ink); white-space: nowrap; }
+.admin .btn:disabled { opacity: 0.5; cursor: default; }
+.admin .field { height: 36px; border-radius: 10px; border: 0; background: var(--soft); color: var(--ink); font: inherit; font-size: 14px; padding: 0 10px; min-width: 0; }
+.admin .sub { font-size: 12px; font-weight: 700; letter-spacing: .8px; text-transform: uppercase; color: var(--faint); margin: 18px 0 8px; }
+.admin .users-wide { display: table; }
+.admin .users-narrow { display: none; }
+.admin a.nav { color: var(--ink); }
+.admin .dot { width: 7px; height: 7px; border-radius: 4px; display: inline-block; }
+.admin .tag { height: 22px; padding: 0 8px; border-radius: 11px; background: var(--soft); color: var(--sub); font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; white-space: nowrap; }
+.admin .in { height: 44px; width: 100%; box-sizing: border-box; border-radius: 12px; border: 0; background: var(--soft); color: var(--ink); font: inherit; font-size: 15px; padding: 0 12px; }
+/* /admin/ai and /admin/ai/keys: AdminAI.dc.html, AdminKeys.dc.html */
+.admin main.ai { grid-template-columns: 1.15fr 1fr; grid-template-rows: auto 1fr; align-items: start; }
+.admin main.keys { grid-template-columns: 1fr 1fr; grid-template-rows: none; }
+
+/* iPad and phone: one column; the sidebar becomes a top bar. */
+@media (max-width: 1100px) {
+  .admin main { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; padding: 24px; }
+  .admin main > .card { grid-column: auto !important; grid-row: auto !important; }
+  .admin main.ai, .admin main.keys { grid-template-columns: minmax(0, 1fr); }
+  .admin .ai-month { flex-direction: column; align-items: stretch !important; gap: 16px !important; }
+  .admin .ai-divider { display: none; }
+  .admin .ai-cap { width: auto !important; }
+}
+@media (max-width: 767px) {
+  .admin { flex-direction: column; }
+  .admin aside { width: auto; height: auto; position: static; flex-direction: row; flex-wrap: wrap; align-items: center; border-right: 0; border-bottom: 1px solid var(--line); padding: calc(16px + var(--safe-top)) 12px 12px; }
+  .admin aside .brand { width: 100%; padding-bottom: 10px !important; }
+  .admin aside .backlink { margin-top: 0 !important; margin-left: auto; }
+  .admin main { padding: 16px 12px calc(170px + var(--safe-bottom)); gap: 12px; }
+  .admin .card { padding: 18px 16px; border-radius: 22px; }
+  .admin .users-wide { display: none; }
+  .admin .users-narrow { display: block; }
+  .admin .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

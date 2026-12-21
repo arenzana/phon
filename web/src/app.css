@@ -1,0 +1,139 @@
+@import '@fontsource-variable/fraunces/index.css';
+
+:root {
+  --serif: 'Fraunces Variable', Fraunces, Georgia, serif;
+  --sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: var(--sans);
+  -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+#app { height: 100%; }
+* { box-sizing: border-box; }
+a { color: var(--accent-text); }
+button { font: inherit; color: inherit; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+/* A primary control in the accent. With Burgundy on a dark theme it carries a
+   paper hairline (2 px gap, 1.5 px paper at 85%): Burgundy on Night is 1.7:1
+   (design canvas PhonDarkRules). Otherwise --accent-ring is none. */
+.acc { outline: var(--accent-ring); outline-offset: 2px; }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }
+img { -webkit-user-drag: none; -webkit-touch-callout: none; }
+h1, h2, h3, p { margin: 0; }
+/* Hidden scrollbars everywhere (design decision). */
+.hs { scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.hs::-webkit-scrollbar { display: none; }
+/* Round 34 px action button used on cards. */
+.rb { width: 34px; height: 34px; border-radius: 17px; border: 0; display: flex; align-items: center; justify-content: center;
+  cursor: pointer; padding: 0; background: var(--soft); color: var(--icon); flex-shrink: 0; }
+.rb:hover { background: var(--soft2); }
+.serif { font-family: var(--serif); font-weight: 600; }
+.clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (prefers-reduced-motion: reduce) { * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
+
+/* Page shell (phone): one scrolling column under the status bar, above the dock. */
+.page { position: fixed; inset: 0; overflow-y: auto; background: var(--bg); }
+.screen { padding: calc(22px + var(--safe-top)) 16px calc(170px + var(--safe-bottom)); max-width: 560px; margin: 0 auto; }
+.cards { display: flex; flex-direction: column; gap: 10px; }
+
+/* iPad and web: sidebar on the left, wider content, two-column cards. */
+.nav { height: 44px; border-radius: 14px; display: flex; align-items: center; gap: 12px; padding: 0 12px; text-decoration: none; font-size: 15px; font-weight: 600; }
+.nav:hover { background: var(--soft); }
+
+/* Player (screens/Player.tsx): tinted from the artwork, not the theme. */
+.p-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 24px;
+  transition: opacity 700ms cubic-bezier(.4,0,.2,1), filter 700ms cubic-bezier(.4,0,.2,1), transform 900ms cubic-bezier(.2,.8,.2,1); }
+@media (prefers-reduced-motion: reduce) { .p-art { transition: opacity 200ms linear !important; filter: none !important; transform: none !important; } }
+.p-find::placeholder { color: var(--p-sub); opacity: 1; }
+.p-wait { animation: p-wait 1.6s ease-in-out infinite; }
+@keyframes p-wait { 50% { opacity: 0.55; } }
+
+/* Search field (screens/Search.tsx). */
+.q::placeholder { color: var(--faint); opacity: 1; }
+.q::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+
+/* View Transitions: a short cross-fade between screens. */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 180ms; animation-timing-function: cubic-bezier(.4,0,.2,1); }
+/* Native feel: no callouts or selection on chrome, no double-tap zoom delay. */
+nav, .sidebar, [role='toolbar'] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+a, button, [role='button'], input[type='range'] { touch-action: manipulation; }
+
+/* iPad and web players: chapter art dissolves to the show's. */
+.fp-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity 700ms cubic-bezier(.4,0,.2,1), filter 700ms cubic-bezier(.4,0,.2,1), transform 900ms cubic-bezier(.2,.8,.2,1); }
+@media (prefers-reduced-motion: reduce) { .fp-art { transition: opacity 200ms linear; } }
+
+/* Closing the mini player: a close button on hover or focus (web, iPad with a
+   pointer); touch screens swipe down instead. */
+.fp-close { opacity: 0; transition: opacity 0.15s ease; }
+.fp-host:hover .fp-close, .fp-host:focus-within .fp-close, .fp-close:focus-visible { opacity: 1; }
+@media (hover: none) { .fp-host .fp-close:not(:focus-visible) { opacity: 0; pointer-events: none; } }
+.kb-close { position: absolute; top: 4px; left: 4px; z-index: 1; width: 24px; height: 24px; border-radius: 12px; border: 0; padding: 0;
+  display: flex; align-items: center; justify-content: center; background: var(--card); color: var(--ink); opacity: 0; pointer-events: none; }
+.kb-close:focus-visible { opacity: 1; pointer-events: auto; }
+
+/* Download glyphs (ui/DownloadGlyph.tsx) */
+@keyframes dl-spin { to { transform: rotate(360deg); } }
+.dl-spin { animation: dl-spin 2.4s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .dl-spin { animation: none; } }
+.dl-menu { border: 0; background: var(--soft2); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; height: 34px; padding: 0 12px; border-radius: 10px; cursor: pointer; }
+/* Episode card download bar (ui/CardBar.tsx) */
+.card-bar-dash { background: repeating-linear-gradient(90deg, var(--accent-line) 0 10px, transparent 10px 16px); background-size: 16px 100%; animation: card-bar-dash 1.6s linear infinite; }
+@keyframes card-bar-dash { from { background-position: 0 0; } to { background-position: 16px 0; } }
+.card-bar-out { animation: card-bar-out 0.9s ease forwards; }
+@keyframes card-bar-out { 0%, 35% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .card-bar-dash { animation: none; } }
+/* Gentle arrivals (ui/fx.ts). Reduce Motion: the global rule above cuts them. */
+.fx-in { animation: fx-in 230ms ease-out backwards; }
+@keyframes fx-in { from { opacity: 0; transform: translateY(6px); } }
+.fx-fade { animation: fx-fade 230ms ease-out backwards; }
+@keyframes fx-fade { from { opacity: 0; } }
+.fx-shade { animation: fx-shade 240ms ease-out backwards; }
+@keyframes fx-shade { from { border-left-color: transparent; } }
+/* Small spinner beside the player's preparing note (native ProgressView .mini). */
+.p-spin { width: 11px; height: 11px; flex-shrink: 0; border-radius: 50%; border: 1.6px solid currentColor; border-right-color: transparent; animation: dl-spin 0.9s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .p-spin { animation: none; border-right-color: currentColor; opacity: 0.6; } }
+
+/* The Phon mark inside the UI: the rings alone on a transparent ground, never the app-icon
+   tile. Ink rings and a Burgundy accent on light themes, paper on dark. */
+.phon-mark { display: inline-block; flex-shrink: 0; background: url(/icons/mark-light.svg) center / contain no-repeat; }
+[data-theme='night'] .phon-mark, [data-theme='slate'] .phon-mark { background-image: url(/icons/mark-dark.svg); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) .phon-mark { background-image: url(/icons/mark-dark.svg); } }
+
+/* Wide windows, 1000 px and up (option C): tabs float at the top, the player is a card. */
+html[data-layout='wide']:not([data-full]) .page { left: var(--cl, 0px); right: var(--cr, 0px); transition: left .3s cubic-bezier(.2,.8,.2,1), right .3s cubic-bezier(.2,.8,.2,1); }
+html[data-layout='wide'] .screen { max-width: none; padding: calc(96px + var(--safe-top)) 40px calc(110px + var(--safe-bottom)); }
+html[data-layout='wide'] .screen h1.serif { font-size: 34px; letter-spacing: -0.4px; }
+html[data-layout='wide'] .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(316px, 1fr)); gap: 14px; }
+
+.top-tabs { position: fixed; top: calc(20px + var(--safe-top)); left: var(--cl, 0px); right: var(--cr, 0px); z-index: 12; display: flex; justify-content: center; pointer-events: none; transition: left .3s cubic-bezier(.2,.8,.2,1), right .3s cubic-bezier(.2,.8,.2,1); }
+.top-tabs-pill { pointer-events: auto; height: 48px; padding: 4px; box-sizing: border-box; border-radius: 999px; display: flex; gap: 2px; background: var(--glass); -webkit-backdrop-filter: blur(24px) saturate(1.4); backdrop-filter: blur(24px) saturate(1.4); box-shadow: 0 6px 24px -8px rgba(23,21,26,0.22), inset 0 0 0 1px rgba(23,21,26,0.05); }
+.top-tabs-pill a { height: 100%; padding: 0 16px; border-radius: 999px; display: flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 600; color: var(--icon); text-decoration: none; }
+.top-tabs-pill a svg { color: var(--sub); }
+.top-tabs-pill a:hover:not([aria-current]) { background: var(--soft); }
+.top-tabs-pill a[aria-current] { background: var(--accent); color: var(--on-accent); outline-offset: -3.5px; }
+.top-tabs-pill a[aria-current] svg { color: var(--on-accent); }
+
+/* The floating player card (PhonNavOptions spec): paper at 94% on light, #2B2824 at 94% on dark. */
+.fp-card, .fp-mini { --fp-bg: rgba(251,249,246,0.94); --fp-shadow: 0 24px 60px -18px rgba(23,21,26,0.30), 0 2px 6px rgba(23,21,26,0.06), inset 0 0 0 1px rgba(23,21,26,0.06);
+  position: fixed; z-index: 14; box-sizing: border-box; color: var(--ink); background: var(--fp-bg); box-shadow: var(--fp-shadow);
+  -webkit-backdrop-filter: blur(24px) saturate(1.2); backdrop-filter: blur(24px) saturate(1.2); touch-action: none;
+  transition: transform .35s cubic-bezier(.2,1.2,.3,1), width .25s cubic-bezier(.2,.8,.2,1); }
+[data-theme='night'] .fp-card, [data-theme='night'] .fp-mini, [data-theme='slate'] .fp-card, [data-theme='slate'] .fp-mini {
+  --fp-bg: color-mix(in srgb, var(--card) 94%, transparent); --fp-shadow: 0 24px 60px -18px rgba(0,0,0,0.5), inset 0 0 0 1px rgba(251,249,246,0.10); }
+.fp-card { top: calc(var(--fp-m) + var(--safe-top)); bottom: calc(var(--fp-m) + var(--safe-bottom)); border-radius: 28px; padding: 24px; display: flex; flex-direction: column; gap: 14px; cursor: grab; }
+.fp-card.fp-right { right: var(--fp-m); } .fp-card.fp-left { left: var(--fp-m); }
+.fp-grab { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); width: 36px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 16%, transparent); }
+.fp-seg { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--soft); flex-shrink: 0; }
+.fp-seg button { flex: 1; height: 30px; border: 0; border-radius: 9px; background: transparent; color: var(--sub); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; padding: 0 4px; white-space: nowrap; }
+.fp-seg button[aria-selected='true'] { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgba(23,21,26,0.08); }
+.fp-pane { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -24px -24px; padding: 0 24px 24px; cursor: auto; position: relative; }
+.fp-mini { width: 360px; height: 64px; border-radius: 22px; display: flex; align-items: center; gap: 10px; padding: 0 10px; cursor: grab; }
+.fp-mini.fp-br { right: var(--fp-m); bottom: calc(var(--fp-m) + var(--safe-bottom)); } .fp-mini.fp-bl { left: var(--fp-m); bottom: calc(var(--fp-m) + var(--safe-bottom)); }
+.fp-mini.fp-tr { right: var(--fp-m); top: calc(84px + var(--safe-top)); } .fp-mini.fp-tl { left: var(--fp-m); top: calc(84px + var(--safe-top)); }
+.fp-expand { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; border: 0; background: none; padding: 0; font: inherit; cursor: pointer; }
+html[data-still] .fp-card, html[data-still] .fp-mini, html[data-still] .page, html[data-still] .top-tabs { transition: opacity .2s; }
+html[data-layout='wide'] .screen.settings > div { margin: 0 auto; max-width: 640px !important; }
+
+/* Title ornament B (ui/TitleOrnament.tsx): behind the header, never over content. */
+.screen, .screen.settings > div { position: relative; }
+.title-orn { position: absolute; left: 0; top: 0; pointer-events: none; z-index: -1; overflow: hidden; }

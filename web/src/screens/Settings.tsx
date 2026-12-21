@@ -1,0 +1,23 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { BleepWords } from './settings/Words';
+import { Match, Show, Switch } from 'solid-js';
+import { me } from '../state';
+import { match, route } from '../router';
+import { Main } from './settings/Main';
+import { Account } from './settings/Account';
+import { AudioSettings } from './settings/Audio';
+
+// Settings and its sub-pages: /settings, /settings/account, /settings/audio,
+// /settings/ai/:role, /settings/ai/key[/:provider]. design canvas Settings
+export function Settings() {
+  const is = (p: string) => match(p, route());
+  return (
+    <Show when={me()}>
+      <Switch fallback={<Main />}>
+        <Match when={is('/settings/account')}><Account /></Match>
+        <Match when={is('/settings/audio')}><AudioSettings /></Match>
+        <Match when={is('/settings/words')}><BleepWords /></Match>
+      </Switch>
+    </Show>
+  );
+}

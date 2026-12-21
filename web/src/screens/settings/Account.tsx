@@ -1,0 +1,196 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { For, Show, createResource, createSignal, onCleanup } from 'solid-js';
+import { ApiError, del, get, patch, post } from '../../api';
+import { me, showToast, updateMe } from '../../state';
+import { addPasskey, deviceLabel, passkeysSupported } from '../../passkey';
+import { ago } from '../../ui/units';
+import { wipeLocal, stopPush } from '../../signout';
+import { Group, Page, SubHeader, failed } from './parts';
+
+// Settings › account: the name, the passkeys and the devices that sign this
+// account in ("Link a device" makes a one-time code for another device), and
+// deleting the account (two steps, no system dialog).
+interface Passkey { id: number; name: string; created_at: string; last_used_at: string | null; backed_up: boolean }
+interface Device { id: number; kind: 'device' | 'browser'; name: string; via: string; user_agent: string; created_at: string; last_used_at: string | null; current: boolean }
+const VIA: Record<string, string> = { passkey: 'passkey', invite: 'invite', link: 'linked', recovery: 'recovery code', access_code: 'access code' };
+
+const small = 'height: 36px; padding: 0 12px; border-radius: 18px; border: 0; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; background: transparent; color: var(--sub)';
+
+export function Account() {
+  const [name, setName] = createSignal(me()?.name ?? '');
+  const [keys, { refetch, mutate }] = createResource(() => get<{ passkeys: Passkey[] }>('/api/auth/passkeys').then((r) => r.passkeys));
+  const [editing, setEditing] = createSignal<number | null>(null);
+  const [label, setLabel] = createSignal('');
+  const [adding, setAdding] = createSignal(false);
+  const [deleting, setDeleting] = createSignal(false);
+  const [busy, setBusy] = createSignal(false);
+  const [devices, { refetch: refetchDevices }] = createResource(() => get<{ devices: Device[] }>('/api/auth/devices').then((r) => r.devices));
+  const [link, setLink] = createSignal<{ code: string; expires: number } | null>(null);
+  const [now, setNow] = createSignal(Date.now());
+  const tick = setInterval(() => setNow(Date.now()), 1000);
+  onCleanup(() => clearInterval(tick));
+  const linkLeft = () => {
+    const l = link();
+    if (!l) return '';
+    const s = Math.max(0, Math.round((l.expires - now()) / 1000));
+    return s ? `Valid for ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : 'Expired';
+  };
+  const newLink = async () => {
+    try {
+      const r = await post<{ code: string; expires_at: string }>('/api/auth/devices/link', {});
+      setLink({ code: r.code, expires: Date.parse(r.expires_at) });
+    } catch (e) { failed(e); }
+  };
+  const signOutDevice = async (d: Device) => {
+    const label = d.name || (d.user_agent ? deviceLabel(d.user_agent) : d.kind === 'browser' ? 'Browser' : 'Device');
+    if (!confirm(d.current ? 'Sign out this device?' : `Sign out “${label}”? It will need a new code or passkey to sign in again.`)) return;
+    try {
+      if (d.current) await stopPush(); // while the session can still drop the server's copy
+      await del(`/api/auth/devices/${d.id}`);
+      if (d.current) { await wipeLocal(); location.assign('/signin'); return; }
+      refetchDevices();
+    } catch (e) { failed(e); }
+  };
+  const deviceLine = (d: Device) => {
+    const when = (t: string) => ago(Date.parse(t)).replace(/^[A-Z]/, (c) => c.toLowerCase());
+    const parts = [d.current ? 'This device' : d.last_used_at ? 'Used ' + when(d.last_used_at) : 'Added ' + when(d.created_at)];
+    if (VIA[d.via]) parts.push(VIA[d.via]);
+    if (d.kind === 'browser') parts.push('signed in for 90 days');
+    return parts.join(' · ');
+  };
+
+  const deleteAccount = async () => {
+    setBusy(true);
+    try {
+      await del('/api/me');
+    } catch (e) {
+      setBusy(false);
+      if (e instanceof ApiError && e.status === 409) showToast({ text: 'You are the only admin. Make someone else an admin first' });
+      else failed(e);
+      return;
+    }
+    // Nothing of the account stays on this device either.
+    await wipeLocal();
+    location.assign('/signin');
+  };
+
+  const saveName = () => {
+    const n = name().trim();
+    if (!n || n === me()?.name) { setName(me()?.name ?? ''); return; }
+    updateMe({ name: n }).catch((e) => { setName(me()?.name ?? ''); failed(e); });
+  };
+
+  const rename = async (k: Passkey) => {
+    const n = label().trim();
+    setEditing(null);
+    if (!n || n === k.name) return;
+    mutate((list) => list?.map((x) => (x.id === k.id ? { ...x, name: n } : x)));
+    try { await patch(`/api/auth/passkeys/${k.id}`, { name: n }); } catch (e) { failed(e); refetch(); }
+  };
+
+  const remove = async (k: Passkey) => {
+    if (!confirm(`Remove the passkey “${k.name}”? It will no longer sign you in.`)) return;
+    try {
+      await del(`/api/auth/passkeys/${k.id}`);
+      refetch();
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409) showToast({ text: 'You need at least one passkey' });
+      else failed(e);
+    }
+  };
+
+  const add = async () => {
+    setAdding(true);
+    try { await addPasskey(); refetch(); showToast({ text: 'Passkey added' }); } catch (e) {
+      if (e instanceof ApiError) failed(e);
+      /* cancelled in the system sheet: nothing to say */
+    } finally { setAdding(false); }
+  };
+
+  const line = (k: Passkey) => {
+    const when = (t: string) => ago(Date.parse(t)).replace(/^[A-Z]/, (c) => c.toLowerCase());
+    const parts = ['Added ' + when(k.created_at)];
+    if (k.last_used_at) parts.push('used ' + when(k.last_used_at));
+    if (k.backed_up) parts.push('synced');
+    return parts.join(' · ');
+  };
+
+  return (
+    <Page>
+      <SubHeader title="Account" />
+
+      <div class="box" style="margin-top: 20px">
+        <label class="row">Name
+          <input class="inline" aria-label="Name" maxlength="80" autocomplete="name" value={name()} onInput={(e) => setName(e.currentTarget.value)}
+            onBlur={saveName} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { setName(me()?.name ?? ''); e.currentTarget.blur(); } }} />
+        </label>
+        <div class="row">Role<span class="val">{me()?.is_admin ? 'Admin' : 'Member'}</span></div>
+      </div>
+
+      <Group>Passkeys</Group>
+      <div class="box">
+        <For each={keys() ?? []}>
+          {(k) => (
+            <div class="row" style="min-height: 64px">
+              <Show when={editing() === k.id} fallback={
+                <div style="flex: 1; min-width: 0">
+                  <div class="ellipsis">{k.name}</div>
+                  <div class="ellipsis" style="font-size: 13px; color: var(--sub); margin-top: 2px">{line(k)}</div>
+                </div>}>
+                <input aria-label="Passkey name" maxlength="64" value={label()} ref={(el) => queueMicrotask(() => el.focus())}
+                  onInput={(e) => setLabel(e.currentTarget.value)} onBlur={() => rename(k)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { setLabel(k.name); e.currentTarget.blur(); } }}
+                  style="flex: 1; min-width: 0; height: 40px; border: 0; border-radius: 12px; background: var(--soft); color: var(--ink); font: inherit; font-size: 16px; padding: 0 12px" />
+              </Show>
+              <Show when={editing() !== k.id}>
+                <button style={small} onClick={() => { setLabel(k.name); setEditing(k.id); }} aria-label={`Rename ${k.name}`}>Rename</button>
+                <button style={small} onClick={() => remove(k)} aria-label={`Remove ${k.name}`}>Remove</button>
+              </Show>
+            </div>
+          )}
+        </For>
+        <button class="row act" disabled={adding() || !passkeysSupported()} onClick={add} style={adding() || !passkeysSupported() ? 'opacity: 0.5' : ''}>Add a passkey</button>
+      </div>
+
+      <Group>Devices</Group>
+      <div class="box">
+        <For each={devices() ?? []}>
+          {(d) => (
+            <div class="row" style="min-height: 64px">
+              <div style="flex: 1; min-width: 0">
+                <div class="ellipsis">{d.name || (d.user_agent ? deviceLabel(d.user_agent) : d.kind === 'browser' ? 'Browser' : 'Device')}</div>
+                <div class="ellipsis" style="font-size: 13px; color: var(--sub); margin-top: 2px">{deviceLine(d)}</div>
+              </div>
+              <button style={small} onClick={() => signOutDevice(d)} aria-label={`Sign out ${d.name || (d.user_agent ? deviceLabel(d.user_agent) : d.kind === 'browser' ? 'Browser' : 'Device')}`}>Sign out</button>
+            </div>
+          )}
+        </For>
+        <Show when={link()} fallback={<button class="row act" onClick={newLink}>Link a device</button>}>
+          {(l) => (
+            <div style="padding: 16px">
+              <div style="font-family: ui-monospace, Menlo, monospace; font-size: 28px; font-weight: 600; letter-spacing: 3px; text-align: center; user-select: all">{l().code}</div>
+              <div style="font-size: 14px; color: var(--sub); text-align: center; margin-top: 8px">On the other device, choose “Use a code” and enter it. {linkLeft()}</div>
+              <div style="display: flex; justify-content: center; margin-top: 10px">
+                <button style={small} onClick={() => { setLink(null); refetchDevices(); }}>Done</button>
+              </div>
+            </div>
+          )}
+        </Show>
+      </div>
+
+      <div class="box" style="margin-top: 24px">
+        <Show when={deleting()} fallback={
+          <button class="row" style="color: #C23A22; font-weight: 600" onClick={() => setDeleting(true)}>Delete account</button>}>
+          <div style="padding: 16px">
+            <div style="font-size: 15px; color: var(--sub)">Your account, passkeys, shows, history, positions and settings are deleted from the server. This cannot be undone.</div>
+            <div style="display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px">
+              <button style={small + '; color: var(--ink); height: 44px; padding: 0 16px'} disabled={busy()} onClick={() => setDeleting(false)}>Cancel</button>
+              <button style={small + '; background: #C23A22; color: #FFFFFF; height: 44px; padding: 0 16px; border-radius: 22px' + (busy() ? '; opacity: 0.5' : '')}
+                disabled={busy()} onClick={deleteAccount} ref={(el) => queueMicrotask(() => el.focus())}>Delete account</button>
+            </div>
+          </div>
+        </Show>
+      </div>
+    </Page>
+  );
+}

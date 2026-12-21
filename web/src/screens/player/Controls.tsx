@@ -1,0 +1,155 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { ChapterPill } from '../../ui/ChapterPill';
+import { For, Show, createMemo, createSignal } from 'solid-js';
+import {
+  current, playing, buffering, position, length, chapters, audioState, remaining, seekTo, back15, forward30, skipBackSeconds, skipForwardSeconds,
+  toggleCurrent, load, nextChapter, previousChapter, chapterAt,
+  protection, rate, sleepAt,
+} from '../../player';
+import { route, navigate } from '../../router';
+import { clipPress } from '../../clipshare';
+import { clock } from '../../format';
+import { segments, type Segment } from './segments';
+import { PlayPause, SkipButton } from '../../ui/controls';
+import { Waveform } from '../../ui/Waveform';
+import { peaks } from '../../waveform';
+
+/** Which player page is showing. */
+export const view = () => {
+  const p = route().split('?')[0];
+  return p === '/player/chapters' ? 'chapters' : p === '/player/transcript' ? 'transcript' : p === '/player/audio' ? 'audio' : 'art';
+};
+
+/** onClick for links between the player's pages: no history stacking, so close always leaves the player. */
+export function swap(e: MouseEvent) {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+  e.preventDefault();
+  navigate((e.currentTarget as HTMLAnchorElement).getAttribute('href')!, { replace: true });
+}
+
+const HATCH = 'repeating-linear-gradient(135deg, var(--p-accent) 0 2px, transparent 2px 5px)';
+const REST = 'color-mix(in srgb, var(--p-ink) 25%, transparent)';
+
+// Progress, chapter name and the five buttons. design canvas PlayerControls
+export function PlayerControls() {
+  const [drag, setDrag] = createSignal<number | null>(null);
+  const shown = () => drag() ?? position();
+  const segs = createMemo(() => segments(chapters(), length()));
+  // Light artwork draws the waveform a little fainter (the design's 0.85).
+  const light = () => current()?.palette?.dark === false;
+  const els: HTMLDivElement[] = [];
+
+  const segBg = (s: Segment) => {
+    if (s.skip) return HATCH;
+    const t = shown();
+    if (t >= s.end) return 'var(--p-ink)';
+    if (t <= s.start) return REST;
+    const pct = (((t - s.start) / (s.end - s.start)) * 100).toFixed(2);
+    return `linear-gradient(to right, var(--p-ink) ${pct}%, ${REST} ${pct}%)`;
+  };
+
+  // x on screen -> source seconds, through the segment under the pointer (the gaps are fixed width)
+  const timeAt = (x: number) => {
+    const list = segs();
+    for (let i = 0; i < list.length; i++) {
+      const r = els[i]?.getBoundingClientRect();
+      if (!r) continue;
+      if (x < r.left) return list[i].start;
+      if (x <= r.right) return list[i].start + ((x - r.left) / Math.max(1, r.width)) * (list[i].end - list[i].start);
+    }
+    return list.length ? list[list.length - 1].end : 0;
+  };
+  // Hold the bar (or right-click it, or C) to share a clip: design canvas ClipSheet, press.
+  const press = clipPress();
+  const onDown = (e: PointerEvent) => {
+    if (!length() || e.button !== 0) return; // a right-click opens the clip editor, it does not seek
+    press.down(e);
+    try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* not a live pointer */ }
+    setDrag(timeAt(e.clientX));
+  };
+  const onMove = (e: PointerEvent) => { if (!press.move(e)) { setDrag(null); return; } if (drag() !== null) setDrag(timeAt(e.clientX)); };
+  const onUp = () => { if (press.up()) { setDrag(null); return; } const t = drag(); if (t !== null) { seekTo(t); setDrag(null); } };
+  const onKey = (e: KeyboardEvent) => {
+    if (press.key(e)) return;
+    const k = e.key;
+    if (k === 'ArrowLeft' || k === 'ArrowDown') back15();
+    else if (k === 'ArrowRight' || k === 'ArrowUp') forward30();
+    else if (k === 'PageUp') previousChapter();
+    else if (k === 'PageDown') nextChapter();
+    else if (k === 'Home') seekTo(0);
+    else return;
+    e.preventDefault();
+  };
+
+  const chapter = () => chapterAt(shown());
+  const chapterNo = () => { const c = chapter(); return c ? chapters().findIndex((x) => x.id === c.id) + 1 : 0; };
+  // In the chapter slot: audio failed (tap to retry) or bleeping not ready yet. What the
+  // server is still preparing shows under the title (Artwork), as on native.
+  const status = () => (audioState() === 'error' ? 'Audio not available · Retry'
+    : chapter() ? ''
+    : protection() === 'waiting' && current()?.id ? 'Bleeping starts when the transcript is ready' : '');
+  const waiting = () => audioState() === 'preparing' || (buffering() && playing());
+
+  const onPlay = () => {
+    const ep = current();
+    if (!ep) return;
+    toggleCurrent(); // after an error this asks the server to retry
+  };
+
+  const side = (id: 'transcript' | 'audio') => {
+    const on = () => view() === id;
+    return {
+      href: () => (on() ? '/player' : '/player/' + id),
+      cur: () => (on() ? 'page' : 'false') as 'page' | 'false',
+      style: () => `width: 44px; height: 44px; border-radius: 22px; display: flex; align-items: center; justify-content: center; background: ${on() ? 'var(--p-accent)' : 'transparent'}; color: ${on() ? 'var(--p-on)' : 'var(--p-sub)'}`,
+    };
+  };
+  const tr = side('transcript'), sn = side('audio');
+  // As native SideButton: a speed other than 1× ("1.5×") and a moon while a sleep timer runs, under the icon.
+  const speedNote = () => { const r = rate(); if (Math.abs(r - 1) < 0.001) return ''; let f = String(Math.round(r * 100) / 100); if (f.startsWith('0')) f = f.slice(1); return f + '×'; };
+  const soundLabel = () => ['Sound, speed and sleep', speedNote() && 'speed ' + speedNote(), sleepAt() !== null && 'sleep timer on'].filter(Boolean).join(', ');
+
+  return (
+    <div style="height: calc(158px + var(--safe-bottom)); box-sizing: border-box; background: var(--p-bg); padding: 14px 20px 0; color: var(--p-ink)">
+      <div role="slider" tabindex="0" aria-label="Position" aria-valuemin={0} aria-valuemax={Math.round(length())} aria-valuenow={Math.round(shown())}
+        aria-valuetext={`${clock(shown())} of ${clock(length())}`}
+        aria-keyshortcuts="C" aria-description="Hold, or press C, to share a clip"
+        onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { press.abort(); setDrag(null); }} onKeyDown={onKey} onContextMenu={(e) => press.context(e)}
+        style="padding: 10px 0; margin: -10px 0; touch-action: none; cursor: pointer; border-radius: 4px">
+        {/* Waveform A behind the bar (design canvas WaveA): a 44 px band centred on it. */}
+        <div style="position: relative">
+          <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: -18.4px; pointer-events: none">
+            <Waveform peaks={peaks} progress={() => (length() ? shown() / length() : 0)} w={350} h={44} lines={4} gap={1.8}
+              ink="var(--p-ink)" head="var(--p-accent)" played={light() ? 0.36 * 0.85 : 0.36} unplayed={light() ? 0.17 * 0.85 : 0.17} />
+          </div>
+        <div style="position: relative; display: flex; gap: 3px; height: 7.2px">
+          <For each={segs()}>
+            {(s, i) => <div ref={(el) => (els[i()] = el)} style={`height: 7.2px; border-radius: 3.6px; min-width: 2px; flex: ${Math.max(0.001, s.end - s.start)} 1 0; background: ${segBg(s)}`} />}
+          </For>
+        </div>
+        </div>
+      </div>
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; font-variant-numeric: tabular-nums">
+        <span style="font-size: 12px; color: var(--p-sub); min-width: 44px; flex-shrink: 0; white-space: nowrap">{clock(shown())}</span>
+        <Show when={!status()} fallback={<span role="status" onClick={() => audioState() === 'error' && onPlay()} class={audioState() === 'preparing' ? 'p-wait fx-fade' : 'fx-fade'} style="min-width: 0; height: 40px; display: flex; align-items: center; font-size: 14px; color: var(--p-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{status()}</span>}>
+          <ChapterPill fallback={() => current()?.show_title ?? ''} title={() => chapter()?.title ?? ''} href={view() === 'chapters' ? '/player' : '/player/chapters'} onOpen={swap}
+            current={view() === 'chapters'} label={chapter() ? `Chapter ${chapterNo()}, ${chapter()!.title}. Show chapters` : 'Show chapters'} />
+        </Show>
+        <span style="font-size: 12px; color: var(--p-sub); min-width: 44px; flex-shrink: 0; white-space: nowrap; text-align: right">−{clock(remaining())}</span>
+      </div>
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 2px">
+        <a href={tr.href()} onClick={swap} aria-label="Transcript" aria-current={tr.cur()} style={tr.style()}><svg style="width: 22px; height: 22px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 5.5h15v10h-8l-4.5 4v-4H4.5zM8 9.5h8M8 12.5h5"></path></svg></a>
+        <SkipButton dir="back" seconds={skipBackSeconds} onClick={back15} label={`Back ${skipBackSeconds()} seconds`} size={30} style="width: 44px; height: 44px; border: 0; background: none; color: var(--p-ink); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0" />
+        <button aria-label={playing() ? 'Pause' : 'Play'} onClick={onPlay} class={waiting() ? 'p-wait' : ''} style="width: 69px; height: 69px; border-radius: 35px; border: 0; background: var(--p-accent); color: var(--p-on); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0">
+          <PlayPause playing={playing} size={28} />
+        </button>
+        <SkipButton dir="ahead" seconds={skipForwardSeconds} onClick={forward30} label={`Forward ${skipForwardSeconds()} seconds`} size={30} style="width: 44px; height: 44px; border: 0; background: none; color: var(--p-ink); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0" />
+        <a href={sn.href()} onClick={swap} aria-label={soundLabel()} aria-current={sn.cur()} style={sn.style() + '; position: relative'}><svg style="width: 22px; height: 22px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20v-6M5 10V4M12 20v-8M12 8V4M19 20v-4M19 12V4M3 14h4M10 8h4M17 16h4"></path></svg><Show when={view() !== 'audio' && (speedNote() || sleepAt() !== null)}>
+          <span aria-hidden="true" class="fx-fade" style="position: absolute; left: 0; right: 0; bottom: -7px; display: flex; justify-content: center; align-items: center; gap: 2px; font-size: 9px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--p-sub); white-space: nowrap">
+            {speedNote()}<Show when={sleepAt() !== null}><svg style="width: 8px; height: 8px" viewBox="0 0 24 24" fill="currentColor"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" /></svg></Show>
+          </span>
+        </Show></a>
+      </div>
+    </div>
+  );
+}

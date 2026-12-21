@@ -1,0 +1,34 @@
+/* Episode info page. design canvas EpisodeInfo */
+.ep-lbl { font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--sub); margin: 28px 4px 12px; }
+.ep-ic { width: 44px; height: 44px; border-radius: 22px; border: 0; background: var(--card); box-shadow: 0 1px 4px rgba(23,21,26,0.08);
+  color: var(--ink); display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; text-decoration: none; }
+
+/* Show notes: the publisher's HTML after sanitising (notes.ts). */
+.ep-notes { position: relative; font-size: 15px; line-height: 1.5; color: var(--ink); margin: 20px 4px 0; overflow-wrap: anywhere; }
+.ep-notes.plain { white-space: pre-line; }
+.ep-notes.clamped { max-height: 67.5px; overflow: hidden; cursor: pointer; }
+.ep-notes > :first-child { margin-top: 0; }
+.ep-notes p, .ep-notes ul, .ep-notes ol, .ep-notes blockquote, .ep-notes .nh { margin: 12px 0 0; }
+.ep-notes ul, .ep-notes ol { padding-left: 22px; }
+.ep-notes li { margin-top: 4px; }
+.ep-notes li > p { margin: 0; }
+.ep-notes blockquote { padding-left: 12px; border-left: 3px solid var(--soft2); color: var(--sub); }
+.ep-notes .nh { font-weight: 600; }
+.ep-notes a { color: var(--accent-text); text-decoration: none; }
+.ep-notes .ts { background: none; border: 0; padding: 0; margin: 0; font: inherit; font-weight: 600; font-variant-numeric: tabular-nums;
+  color: var(--accent-text); cursor: pointer; }
+.ep-more { position: absolute; right: 0; bottom: 0; height: 22.5px; line-height: 22.5px; padding: 0 0 0 40px; border: 0; font: inherit; font-weight: 600;
+  color: var(--accent-text); cursor: pointer; background: linear-gradient(to right, transparent, var(--bg) 32px); }
+
+/* Comment bodies arrive sanitised from the server (a, p, br, span). */
+.ep-comment p { margin: 0; }
+.ep-comment p + p { margin-top: 6px; }
+.ep-comment a { color: var(--accent-text); text-decoration: none; }
+.ep-comment .invisible { display: none; }
+.ep-comment .ellipsis::after { content: '…'; }
+.ep-comment .ellipsis { white-space: normal; }
+
+.ep-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 12px 0; border: 0; background: none; font: inherit;
+  font-size: 15px; color: var(--ink); text-align: left; text-decoration: none; cursor: pointer; }
+@keyframes ep-sheet-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes ep-fade { from { opacity: 0; } to { opacity: 1; } }

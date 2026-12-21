@@ -1,0 +1,844 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { createSignal, batch, createRoot, createEffect, on as on2 } from 'solid-js';
+import { get, post, put, type Episode, type Chapter, type AudioStatus, type Range } from './api';
+import { queue, setState, patchEpisode, me, onSignOut, showToast } from './state';
+import { chapterArt, episodeArt } from './art';
+import { watchAudio, mediaAction } from './debuglog';
+import { storedStatus, removeDownload, downloadOf, playable, AUDIO_CACHE, setInPlayer } from './downloads';
+import { debug } from './debuglog';
+import { onAudioEvent, onEpisodeEvent } from './audioevents';
+import { stabilize } from './ui/fx';
+import { attachMeter, kick as kickMeter } from './livelevel';
+import { navigate, route, back } from './router';
+
+// The audio engine. Positions are in SOURCE time (the publisher's file),
+// which is what chapters, transcripts and the server use. The rendition the
+// phone plays may be shorter (silence trimmed), so a timeline map converts
+// both ways. Skipping chapters is done here, in the player, never by cutting
+// audio on the server.
+//
+// Play starts at once with the best source there is: a download, the
+// rendition, the server's copy of the original, or else the publisher's file
+// streamed directly while the server works. When the rendition is ready it
+// is swapped in at the same place: a second <audio> element preloads it and
+// takes over (a short crossfade where the volume can be set; iOS fixes it).
+
+export const [current, setCurrent] = createSignal<Episode | null>(null);
+export const [playing, setPlaying] = createSignal(false);
+export const [buffering, setBuffering] = createSignal(false);
+export const [position, setPosition] = createSignal(0); // source seconds
+export const [length, setLength] = createSignal(0); // source seconds
+export const [rate, setRateSignal] = createSignal(1);
+export const [chapters, setChapters] = createSignal<Chapter[]>([]);
+/** preparing = asking the server what to play (brief); stream = the publisher's file, directly. */
+/** The server's word protection state for the loaded episode (AudioStatus.protection). */
+export const [protection, setProtection] = createSignal<'' | 'off' | 'waiting' | 'on'>('');
+/** Preparation steps the server has not finished for the loaded episode (AudioStatus.pending). */
+export const [pending, setPending] = createSignal<string[]>([]);
+/** 'needs_key' when chapters are missing because nobody's AI key pays for this episode. */
+export const [chaptersHint, setChaptersHint] = createSignal<'' | 'needs_key'>('');
+/** The server's download of the loaded episode, 0..1, while it arrives (episode events); null otherwise. */
+export const [downloadProgress, setDownloadProgress] = createSignal<number | null>(null);
+/** Bumped when the loaded episode's transcript, speakers or name fixes change: the transcript view refetches. */
+export const [transcriptRev, setTranscriptRev] = createSignal(0);
+const noteStatus = (st: AudioStatus) => { batch(() => { setProtection(st.protection ?? ''); setPending(st.pending ?? []); setChaptersHint(st.chapters_hint ?? ''); }); };
+export const [audioState, setAudioState] = createSignal<'idle' | 'preparing' | 'original' | 'stream' | 'ready' | 'error'>('idle');
+export const [sleepAt, setSleepAt] = createSignal<number | 'chapter' | null>(null); // epoch ms, or end of chapter
+
+type Kind = 'ready' | 'original' | 'stream';
+interface Source { url: string; kind: Kind; timeline: Range[]; key: string }
+
+function makeElement() {
+  const el = new Audio();
+  el.preload = 'auto';
+  (el as any).preservesPitch = true;
+  (el as any).webkitPreservesPitch = true;
+  return el;
+}
+const pool = [makeElement(), makeElement()];
+let audio = pool[0];                       // the element playing; the other preloads swaps
+const spare = () => (audio === pool[0] ? pool[1] : pool[0]);
+let kind: Kind | '' = '';
+pool.forEach((el) => watchAudio(el, () => current()?.id, () => ({ el: el === audio ? 'active' : 'spare', src: el === audio ? kind : 'swap' })));
+// Volume is read-only on iOS (always 1): there the swap is a hard cut.
+const canFade = (() => { const a = new Audio(); a.volume = 0.5; return a.volume === 0.5; })();
+
+// iOS only lets audio start inside the tap that asked for it. Playing a
+// moment of silence inside that tap unlocks an element, so the real audio
+// can start later. Both elements are unlocked, so a swap can play too.
+const SILENCE = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+const unlockedEls = new WeakSet<HTMLAudioElement>();
+function unlock() {
+  for (const el of pool) {
+    if (unlockedEls.has(el)) continue;
+    unlockedEls.add(el);
+    el.src = SILENCE;
+    el.play().catch(() => unlockedEls.delete(el));
+  }
+}
+
+let timeline: Range[] = []; // kept source ranges of the loaded file; empty = identical
+let loadToken = 0;
+let lastSent = 0;
+let movedAt = 0; // when playback or a seek last moved the position
+let reported: { id: number; pos: number } | null = null;
+let pendingSeek: number | null = null;
+let blind = false; // playing the plain URL, before the status says what it is: positions mean nothing yet
+
+// ---- timeline map (same semantics as the server's render.Timeline) ----
+function toSource(t: number, tl = timeline): number {
+  const timeline = tl;
+  if (!timeline.length) return t;
+  let out = 0;
+  for (const r of timeline) {
+    const d = r.end - r.start;
+    if (t < out + d) return r.start + (t - out);
+    out += d;
+  }
+  return timeline[timeline.length - 1].end;
+}
+function fromSource(s: number, tl = timeline): number {
+  const timeline = tl;
+  if (!timeline.length) return s;
+  let out = 0;
+  for (const r of timeline) {
+    if (s < r.start) return out;
+    if (s < r.end) return out + (s - r.start);
+    out += r.end - r.start;
+  }
+  return out;
+}
+
+export const chapterAt = (t: number) => chapters().find((c) => t >= c.start && (c.end <= c.start || t < c.end)) ?? null;
+export const currentChapter = () => chapterAt(position());
+
+/** Where playback should go from source time t: past any chapters marked to skip. */
+function afterSkips(t: number): number {
+  for (let i = 0; i < 20; i++) {
+    const c = chapters().find((c) => c.skip && !exempt.has(c.id) && c.end > c.start && t >= c.start - 0.05 && t < c.end);
+    if (!c) break;
+    t = c.end;
+  }
+  return t;
+}
+
+/** Listening time left, leaving out skipped chapters, at the current speed. */
+export function remaining(): number {
+  const pos = position();
+  let left = Math.max(0, length() - pos);
+  for (const c of chapters()) if (c.skip && c.end > c.start) left -= Math.max(0, c.end - Math.max(c.start, pos));
+  return Math.max(0, left) / rate();
+}
+
+function savedRate(ep: Episode): number {
+  const s = me()?.settings ?? {};
+  return Number(s.speeds?.[ep.show_id] ?? s.speed ?? 1) || 1;
+}
+
+const serverUrl = (id: number, key: string, fresh?: boolean) => `/api/episodes/${id}/audio?v=${key}` + (fresh ? `&n=${Date.now()}` : '');
+
+/**
+ * The best source a status offers: rendition, server original, then the
+ * publisher's file, which the server passes through while it prepares its
+ * copy (the enclosure URL may hold a private token, so it never leaves the server).
+ */
+function choose(id: number, st: AudioStatus, opts: { fresh?: boolean; noServer?: boolean; noStream?: boolean } = {}): Source | null {
+  if (!opts.noServer && st.state === 'ready' && st.rendition) return { url: serverUrl(id, st.rendition.key, opts.fresh), kind: 'ready', timeline: st.rendition.timeline ?? [], key: st.rendition.key };
+  if (!opts.noServer && st.state === 'original') return { url: serverUrl(id, 'original', opts.fresh), kind: 'original', timeline: [], key: 'original' };
+  if (!opts.noStream && (st.state === 'preparing' || st.state === 'failed')) return { url: serverUrl(id, 'stream', true), kind: 'stream', timeline: [], key: 'stream' };
+  return null;
+}
+
+/**
+ * Loads an episode and, unless told otherwise, starts it. retry asks the
+ * server to try a failed episode again and skips the downloaded copy;
+ * noServer plays the publisher's file (the server's copy would not decode).
+ */
+export async function load(ep: Episode, opts: { autoplay?: boolean; at?: number; retry?: boolean; noServer?: boolean; noStream?: boolean; recovery?: number } = {}) {
+  const token = ++loadToken;
+  loadedKey = '';
+  recoveries = opts.recovery ?? 0;
+  const autoplay = opts.autoplay ?? true;
+  report(true);
+  movedAt = 0; // nothing has played of this one yet
+  if (autoplay) unlock(); else audio.pause();
+  spare().pause();
+  const start = opts.at ?? (ep.duration && ep.position > ep.duration - 15 ? 0 : ep.position);
+  batch(() => {
+    setCurrent(ep); setPosition(start); setLength(ep.duration); setChapters([]); setBuffering(true);
+    setPending([]); setChaptersHint(''); setDownloadProgress(null); exempt.clear();
+    setAudioState('preparing'); setRateSignal(savedRate(ep));
+  });
+  localStorage.setItem('wilco.current', String(ep.id));
+  mediaMetadata();
+  get<Chapter[]>(`/api/episodes/${ep.id}/chapters`).then((cs) => { if (token === loadToken) { setChapters(cs); mediaMetadata(); } }, () => {});
+
+  // Start inside the tap: iOS and Safari only let audio.play() begin in the
+  // gesture itself, before any await. A finished download plays from its
+  // stored status; anything else plays the episode's plain audio URL, where
+  // the server picks the best it has (rendition, its original, else the
+  // publisher's file passed through). The status that follows says which it
+  // was, for the timeline map and the resume position.
+  const quick = autoplay && !opts.retry && !opts.noServer && !opts.noStream ? quickSource(ep.id) : null;
+  if (quick) {
+    attach(quick.src, start, quick.blind);
+    startNow();
+    debug('audio.source', { kind: quick.blind ? 'auto' : quick.src.kind, downloaded: !quick.blind, sync: true }, ep.id);
+    if (!quick.blind) { if (quick.src.kind !== 'ready') void awaitRendition(ep, token); return; }
+  }
+  try {
+    // Downloaded: the service worker serves the file at the same URL.
+    const stored = quick || opts.retry || opts.noServer ? null : await storedStatus(ep.id).catch(() => null);
+    let src = stored ? choose(ep.id, stored) : null;
+    let st: AudioStatus | null = null;
+    if (!src) {
+      st = opts.retry ? await post<AudioStatus>(`/api/episodes/${ep.id}/audio/retry`) : await get<AudioStatus>(`/api/episodes/${ep.id}/audio/status`);
+      if (token !== loadToken) return;
+      noteStatus(st);
+      src = choose(ep.id, st, { fresh: opts.retry, noServer: opts.noServer, noStream: opts.noStream });
+      // The publisher's file would not play here: wait for the server's copy (up to 3 minutes).
+      for (let i = 0; !src && opts.noStream && st.state === 'preparing' && i < 60; i++) {
+        await new Promise((r) => setTimeout(r, 3000));
+        if (token !== loadToken) return;
+        const again = await get<AudioStatus>(`/api/episodes/${ep.id}/audio/status`);
+        if (token !== loadToken) return;
+        if (again.state === 'failed') break;
+        src = choose(ep.id, again, { noStream: true });
+      }
+    }
+    if (token !== loadToken) return;
+    if (quick) {
+      // Already playing the plain URL: learn what the server sent and go to the resume point.
+      if (!src) { blind = false; setAudioState('error'); setBuffering(false); audio.muted = false; return; }
+      settle(src, start);
+      debug('audio.source', { kind: src.kind, downloaded: false, settled: true }, ep.id);
+      if (src.kind !== 'ready') void awaitRendition(ep, token);
+      return;
+    }
+    if (!src) { setAudioState('error'); setBuffering(false); return; }
+    debug('audio.source', { kind: src.kind, downloaded: !!stored }, ep.id);
+    attach(src, position());
+    if (autoplay) await play();
+    if (src.kind !== 'ready') void awaitRendition(ep, token);
+  } catch {
+    if (token === loadToken) { blind = false; setAudioState('error'); setBuffering(false); audio.muted = false; }
+  }
+}
+
+/** A source that is known without waiting: a finished download, else the
+ *  plain audio URL ("blind": which file it is comes with the status). */
+export function quickSource(id: number): { src: Source; blind: boolean } | null {
+  const st = playable(downloadOf(id)); // a finished download, or the copy an upgrade is replacing
+  if (st) {
+    const src = choose(id, st);
+    if (src && src.kind !== 'stream') return { src, blind: false };
+  }
+  return { src: { url: `/api/episodes/${id}/audio`, kind: 'stream', timeline: [], key: '' }, blind: true };
+}
+
+/** audio.play() now, in the tap (not awaited, so nothing comes before it). */
+function startNow() {
+  attachMeter(pool, playing); // waveform live layer: desktop only, inside the tap (livelevel.ts)
+  audio.play().catch((e: any) => {
+    if (e?.name === 'AbortError') return; // replaced by a newer load
+    setPlaying(false);
+    debug('audio.play_rejected', { name: e?.name, message: String(e?.message ?? '').slice(0, 120), sync: true }, current()?.id);
+  });
+}
+
+/** The status says what the plain URL served: adopt its timeline and seek to the resume point (muted until there). */
+function settle(src: Source, start: number) {
+  blind = false;
+  timeline = src.timeline;
+  kind = src.kind;
+  loadedKey = src.key;
+  setAudioState(src.kind);
+  const target = fromSource(afterSkips(start));
+  if (target < 0.5) { audio.muted = false; pendingSeek = null; return; }
+  const unmute = () => { audio.muted = false; };
+  if (audio.readyState >= 1) { audio.currentTime = target; audio.addEventListener('seeked', unmute, { once: true }); }
+  else { pendingSeek = target; audio.addEventListener('seeked', unmute, { once: true }); }
+  setTimeout(unmute, 3000); // never stay silent
+}
+
+function attach(src: Source, at: number, isBlind = false) {
+  blind = isBlind;
+  timeline = src.timeline;
+  kind = src.kind;
+  loadedKey = src.key;
+  if (!isBlind) setAudioState(src.kind);
+  // Blind: the timeline is not known yet, so the seek waits for the status; a
+  // resumed episode stays muted until it is there, instead of playing 0:00.
+  pendingSeek = isBlind ? null : fromSource(afterSkips(at)); // where it started, or where the listener moved it meanwhile
+  audio.muted = isBlind && at >= 0.5;
+  audio.volume = 1;
+  audio.src = src.url;
+  audio.playbackRate = rate();
+  audio.load();
+}
+
+// The server's "audio" event cuts the wait short (polling stays as the fallback).
+let wake: (() => void) | null = null;
+onAudioEvent((a) => {
+  if (a.episode_id !== current()?.id || a.state !== 'ready') return;
+  if (kind !== 'ready') wake?.();
+  else if (a.key && a.key !== loadedKey) void refreshAudio(); // remade (word spans, settings): swap at the same place
+});
+
+// Live preparation (docs/api.md "Live preparation"): while the player is open
+// on an episode the server is still preparing, each piece is refetched as it
+// lands, nothing else.
+let statusTimer: number | undefined;
+function refreshStatusSoon() {
+  clearTimeout(statusTimer);
+  statusTimer = window.setTimeout(async () => {
+    const ep = current();
+    if (!ep) return;
+    try {
+      const st = await get<AudioStatus>(`/api/episodes/${ep.id}/audio/status`);
+      if (current()?.id === ep.id) noteStatus(st);
+    } catch { /* offline: the next event tries again */ }
+  }, 300);
+}
+let chaptersTimer: number | undefined;
+onEpisodeEvent((e) => {
+  const ep = current();
+  if (!ep || e.episode_id !== ep.id) return;
+  if (e.what === 'download' && e.progress != null) { setDownloadProgress(e.progress); return; }
+  switch (e.what) {
+    case 'download': setDownloadProgress(null); break;
+    case 'transcript': case 'speakers': case 'fixes': setTranscriptRev((n) => n + 1); break;
+    case 'chapters': case 'ads':
+      clearTimeout(chaptersTimer);
+      chaptersTimer = window.setTimeout(() => { void liveChapters(ep.id); }, 200);
+      break;
+    case 'language': case 'profanity':
+      get<Episode>(`/api/episodes/${ep.id}`).then((fresh) => {
+        patchEpisode(ep.id, { spoken_language: fresh.spoken_language, profanity_count: fresh.profanity_count });
+        const cur = current();
+        if (cur?.id === ep.id) setCurrent({ ...cur, spoken_language: fresh.spoken_language, profanity_count: fresh.profanity_count });
+      }, () => {});
+      break;
+  }
+  refreshStatusSoon(); // what is still pending, and protection
+});
+
+/**
+ * Chapters that arrived while playing. Unchanged rows keep their objects (no
+ * re-render, no jump), and a skip that starts behind the listener (an ad
+ * marked while it plays) is not jumped out of: skips take effect from here on.
+ */
+const exempt = new Set<number>();
+async function liveChapters(id: number) {
+  let cs: Chapter[];
+  try { cs = await get<Chapter[]>(`/api/episodes/${id}/chapters`); } catch { return; }
+  if (current()?.id !== id) return;
+  const t = position();
+  const before = new Set(chapters().filter((c) => c.skip).map((c) => c.id));
+  for (const c of cs) if (c.skip && !before.has(c.id) && c.start <= t && t < c.end) exempt.add(c.id);
+  setChapters(stabilize(chapters(), cs, (c) => c.id));
+  mediaMetadata();
+}
+
+/** While the original or the publisher's file plays: wait for the rendition and swap it in. */
+async function awaitRendition(ep: Episode, token: number) {
+  for (let i = 0; i < 120; i++) {
+    await new Promise<void>((r) => { const t = setTimeout(r, i < 4 ? 5000 : 15000); wake = () => { clearTimeout(t); r(); }; });
+    wake = null;
+    if (token !== loadToken || kind === 'ready') return;
+    let st: AudioStatus;
+    try { st = await get<AudioStatus>(`/api/episodes/${ep.id}/audio/status`); } catch { continue; }
+    if (token !== loadToken) return;
+    noteStatus(st);
+    if (st.state === 'ready' && st.rendition) { await swapTo(choose(ep.id, st)!, token); return; }
+  }
+}
+
+const once = (el: HTMLAudioElement, type: string, ms: number) => new Promise<boolean>((resolve) => {
+  const done = (ok: boolean) => { el.removeEventListener(type, ok1); el.removeEventListener('error', bad); clearTimeout(t); resolve(ok); };
+  const ok1 = () => done(true), bad = () => done(false);
+  const t = setTimeout(() => done(false), ms);
+  el.addEventListener(type, ok1); el.addEventListener('error', bad);
+});
+
+/**
+ * Where a swap may happen without cutting a word (design notes: the original →
+ * rendition switch waits for a pause in speech or a chapter boundary): the
+ * silences the rendition trimmed (gaps between its kept ranges, in source
+ * time) and chapter boundaries. Sorted, source seconds.
+ */
+export function switchPoints(tl: Range[] | undefined, chs: { start: number; end: number }[]): number[] {
+  const out: number[] = [];
+  for (let i = 0; tl && i + 1 < tl.length; i++) if (tl[i + 1].start - tl[i].end > 0.15) out.push(tl[i].end);
+  for (const c of chs) { out.push(c.start); if (c.end > c.start) out.push(c.end); }
+  return out.filter((t) => t > 0).sort((a, b) => a - b);
+}
+
+const SWITCH_LOOK = 30; // seconds ahead to look for a pause; past that, swap anyway
+const tick = () => new Promise((r) => setTimeout(r, 50));
+
+/**
+ * Waits (while playing) until the next switch point, with `to` preloaded at
+ * the matching place in the new file. Returns false if the episode changed.
+ */
+async function atSwitchPoint(to: HTMLAudioElement, src: Source, token: number): Promise<boolean> {
+  const deadline = position() + SWITCH_LOOK;
+  let target: number | undefined;
+  while (token === loadToken && !audio.paused && position() < deadline) {
+    target ??= switchPoints(src.timeline, chapters()).find((t) => t > position() + 1.5 && t < deadline);
+    if (target !== undefined && position() >= target - 1.2) break;
+    await tick();
+  }
+  if (token !== loadToken) return false;
+  if (target === undefined || audio.paused) return true; // no pause coming, or paused: now is fine
+  to.currentTime = fromSource(target, src.timeline);
+  await once(to, 'canplay', 5000);
+  while (token === loadToken && !audio.paused && position() < target - 0.03) await tick();
+  return token === loadToken;
+}
+
+/**
+ * Swaps a new file in at the same place: the spare element loads it, seeks
+ * to the mapped position and takes over, crossfading where it can. Paused,
+ * it simply becomes the element. If anything fails, the current file plays on.
+ */
+let swapping = false;
+async function swapTo(src: Source, token: number) {
+  if (swapping) return;
+  const ep = current();
+  if (!ep) return;
+  // Switching elements would drop an AirPlay route: wait for a pause.
+  if ((audio as any).webkitCurrentPlaybackTargetIsWireless && !audio.paused) {
+    await once(audio, 'pause', 3 * 3600_000);
+    if (token !== loadToken) return;
+  }
+  swapping = true;
+  const from = audio, to = spare();
+  try {
+    to.pause();
+    to.volume = canFade ? 0 : 1;
+    to.src = src.url;
+    to.playbackRate = rate();
+    to.load();
+    if (!(await once(to, 'loadedmetadata', 30_000)) || token !== loadToken) throw new Error('rendition did not load');
+    to.currentTime = fromSource(position(), src.timeline);
+    if (!(await once(to, 'canplay', 30_000)) || token !== loadToken) throw new Error('rendition not playable');
+    if (!from.paused && !(await atSwitchPoint(to, src, token))) throw new Error('episode changed');
+    const wasPlaying = !from.paused;
+    const prev = { timeline, kind, loadedKey };
+    const want = fromSource(position(), src.timeline); // catch up with what played meanwhile
+    if (Math.abs(to.currentTime - want) > 0.25) to.currentTime = want; // at a switch point it is already there
+    // Commit before touching the old element, so its events are ignored from now on.
+    audio = to; timeline = src.timeline; kind = src.kind; loadedKey = src.key; pendingSeek = null;
+    setAudioState('ready');
+    if (wasPlaying) {
+      try { await to.play(); } catch (e) {
+        audio = from; ({ timeline, kind, loadedKey } = prev); to.pause();
+        throw e;
+      }
+      if (canFade) {
+        for (let i = 1; i <= 10; i++) { await new Promise((r) => setTimeout(r, 25)); to.volume = i / 10; from.volume = 1 - i / 10; }
+      }
+    }
+    from.pause();
+    from.removeAttribute('src'); from.load(); from.volume = 1;
+    to.volume = 1;
+    debug('audio.swap', { to: src.kind, playing: wasPlaying, fade: canFade }, ep.id);
+    positionState();
+  } catch (e: any) {
+    debug('audio.swap_failed', { error: String(e?.message ?? e).slice(0, 200) }, ep.id);
+    if (audio !== to) { to.removeAttribute('src'); to.load(); }
+    if (kind) setAudioState(kind);
+  } finally {
+    swapping = false;
+  }
+}
+
+export async function play() {
+  if (!current()) return;
+  attachMeter(pool, playing); // in the tap when a person pressed play; harmless otherwise (it waits for a running context)
+  try { await audio.play(); } catch (e: any) { setPlaying(false); debug('audio.play_rejected', { name: e?.name, message: String(e?.message ?? '').slice(0, 120) }, current()?.id); }
+}
+export function pause() { audio.pause(); }
+export function toggle() { if (audio.paused) play(); else pause(); }
+
+export function seekTo(sourceSeconds: number) {
+  const t = Math.max(0, Math.min(sourceSeconds, Math.max(0, length() - 0.5)));
+  if (audio.src && audio.src !== SILENCE) moved();
+  setPosition(t);
+  const target = fromSource(t);
+  if (audio.readyState >= 1) audio.currentTime = target; else pendingSeek = target;
+  positionState();
+}
+export const seekBy = (delta: number) => seekTo(position() + delta);
+const secs = (v: unknown, d: number) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : d; };
+/** Settings › Skip back · forward (default 15 s and 30 s). */
+export const skipBackSeconds = () => secs(me()?.settings?.skip_back, 15);
+export const skipForwardSeconds = () => secs(me()?.settings?.skip_forward, 30);
+export const back15 = () => seekBy(-skipBackSeconds());
+export const forward30 = () => seekBy(skipForwardSeconds());
+
+export function setRate(r: number) {
+  setRateSignal(r);
+  audio.playbackRate = r;
+  positionState();
+}
+
+// Previous/next chapter (spec): skipped chapters (ads, sponsor reads,
+// anything unticked) are passed over. Previous goes to the start of the
+// current chapter when more than 3 s in, else to the chapter before.
+const navigable = () => chapters().filter((c) => !c.skip);
+/** Whether the episode has chapters to move between (ads and sponsor reads alone do not count). */
+export const hasChapters = () => chapters().some((c) => !c.skip && c.kind !== 'ad' && c.kind !== 'sponsor');
+const nextOf = () => navigable().find((c) => c.start > position() + 0.5) ?? null;
+export const canNextChapter = () => !!nextOf();
+export function nextChapter() { const c = nextOf(); if (c) seekTo(c.start); else forward30(); }
+export function previousChapter() {
+  const cs = navigable().filter((c) => c.start < position() - 3);
+  if (cs.length) seekTo(cs[cs.length - 1].start); else seekTo(0);
+}
+
+/** The next queued episode, now (the current one stays in the Queue where it was). */
+export function playNextInQueue() {
+  const next = upNext();
+  if (!next) return;
+  report(true);
+  load(next, { autoplay: true });
+}
+
+/** The playing episode leaves the Queue (removed, or marked as played): the
+ *  next one loads, playing if this was; with none left the player stops.
+ *  As native PlayerModel.leaveQueue. */
+export function leaveQueue(state: 'played' | 'none') {
+  const ep = current();
+  if (!ep) return;
+  const wasPlaying = playing(), next = upNext();
+  report(true);
+  const text = state === 'played' ? 'Marked as played' : 'Removed from Queue';
+  setState(ep, state).then(() => showToast({ text }), () => {});
+  if (next) load(next, { autoplay: wasPlaying });
+  else closePlayer();
+}
+
+/** What the server is still preparing for the loaded episode, first step
+ *  first ("Transcript in a minute"); '' when done. Never "Preparing audio":
+ *  play starts at once from whatever source there is. */
+export function pendingNote(): string {
+  const p = pending();
+  if (p.includes('download')) { const d = downloadProgress(); return d != null ? `Downloading ${Math.round(d * 100)}%` : 'Downloading'; }
+  if (p.includes('analysis')) return 'Measuring the audio';
+  if (p.includes('transcript')) return 'Transcript in a minute';
+  if (p.includes('speakers')) return 'Finding speakers';
+  if (p.includes('chapters')) return 'Finding chapters';
+  if (p.includes('ads')) return 'Finding ads';
+  return '';
+}
+
+/** Up next: the first queued episode that is not the current one. */
+export const upNext = () => queue().find((e) => e.id !== current()?.id) ?? null;
+
+async function finished() {
+  const ep = current();
+  if (!ep) return;
+  put(`/api/episodes/${ep.id}/position`, { position: ep.duration || position(), at: Date.now() }).catch(() => {});
+  const next = upNext();
+  const token = loadToken;
+  await setState(ep, 'played').catch(() => {});
+  if (token !== loadToken) return; // the listener started something else meanwhile
+  if (next && sleepAt() === null && me()?.settings?.continue_queue !== false) load(next, { autoplay: true });
+  else { setPlaying(false); setSleepAt(null); }
+}
+
+// ---- position reporting ----
+// Only real movement is reported, stamped with when it happened: the server
+// keeps the newest `at`, so an idle tab (pause, hide, reload) must not
+// overwrite progress made since on another device.
+function moved() { movedAt = Date.now(); }
+function report(force = false) {
+  const ep = current();
+  if (!ep || audioState() === 'preparing') return;
+  if (!audio.src || audio.src === SILENCE) return; // restored, nothing played here
+  const now = Date.now();
+  if (!force && now - lastSent < 10000) return;
+  const pos = position();
+  if (!movedAt || (reported?.id === ep.id && Math.abs(reported.pos - pos) < 0.5)) return;
+  lastSent = now;
+  reported = { id: ep.id, pos };
+  const at = Math.min(movedAt, now);
+  patchEpisode(ep.id, { position: pos, position_at: at });
+  localStorage.setItem('wilco.pos.' + ep.id, JSON.stringify({ position: pos, at }));
+  put(`/api/episodes/${ep.id}/position`, { position: pos, at }).then(() => localStorage.removeItem('wilco.pos.' + ep.id), () => {});
+}
+
+/** Sends positions recorded while offline. */
+export function flushOfflinePositions() {
+  const batchOut: { episode_id: number; position: number; at: number }[] = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i)!;
+    if (!k.startsWith('wilco.pos.')) continue;
+    try { const v = JSON.parse(localStorage.getItem(k)!); batchOut.push({ episode_id: Number(k.slice(10)), position: v.position, at: v.at }); } catch { /* skip */ }
+  }
+  if (!batchOut.length) return;
+  fetch('/api/positions', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Phon': '1' }, body: JSON.stringify(batchOut), credentials: 'same-origin' })
+    .then((r) => { if (r.ok) for (const b of batchOut) localStorage.removeItem('wilco.pos.' + b.episode_id); }, () => {});
+}
+
+// ---- audio element events: both elements report, only the active one counts ----
+function on(type: string, fn: (el: HTMLAudioElement) => void) {
+  for (const el of pool) el.addEventListener(type, () => { if (el === audio) fn(el); });
+}
+on('loadedmetadata', () => {
+  if (pendingSeek !== null) { audio.currentTime = pendingSeek; pendingSeek = null; }
+  if (!length() && isFinite(audio.duration)) setLength(toSource(audio.duration));
+  positionState();
+});
+on('durationchange', () => {
+  if (isFinite(audio.duration) && audio.duration > 0) {
+    const d = timeline.length ? timeline[timeline.length - 1].end : audio.duration;
+    if (Math.abs(d - length()) > 2 || !length()) setLength(Math.max(d, length() && timeline.length ? length() : d));
+  }
+});
+on('timeupdate', () => {
+  if (audio.seeking || audio.src === SILENCE || swapping && audio.paused) return;
+  if (pendingSeek !== null || blind) return; // a new file is loading: its 0:00 is not where we are
+  let t = toSource(audio.currentTime);
+  const jump = afterSkips(t);
+  if (jump > t + 0.05) {
+    if (jump >= length() - 0.5 && length() > 0) { audio.pause(); finished(); return; }
+    audio.currentTime = fromSource(jump);
+    t = jump;
+  }
+  if (Math.abs(t - position()) > 0.01) moved();
+  setPosition(t);
+  const s = sleepAt();
+  if (s === 'chapter') {
+    const c = chapterAt(t);
+    if (sleepChapter && c && c.id !== sleepChapter) { pause(); setSleepAt(null); sleepChapter = 0; }
+  } else if (s !== null && Date.now() >= s) { pause(); setSleepAt(null); }
+  report();
+});
+let sleepChapter = 0;
+export function sleepIn(minutes: number | 'chapter' | null) {
+  if (minutes === null) { setSleepAt(null); sleepChapter = 0; return; }
+  if (minutes === 'chapter') { sleepChapter = currentChapter()?.id ?? 0; setSleepAt(sleepChapter ? 'chapter' : null); return; }
+  setSleepAt(Date.now() + minutes * 60000);
+}
+on('play', () => { if (audio.src === SILENCE) return; setPlaying(true); if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing'; });
+on('pause', () => { if (audio.src === SILENCE) return; setPlaying(false); report(true); if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused'; });
+on('waiting', () => setBuffering(true));
+on('playing', () => setBuffering(false));
+on('canplay', () => setBuffering(false));
+on('ended', () => { if (audio.src !== SILENCE) finished(); });
+// A file <audio> cannot play (an error body, a half-written cached copy, a
+// dead link): first drop any downloaded copy and fetch the server's again,
+// then fall back to the publisher's file, then say "Audio not available ·
+// Retry" (tapping Play asks the server to try again).
+let recoveries = 0;
+on('error', () => {
+  const ep = current();
+  if (!ep || !audio.src || audio.src === SILENCE) return;
+  const code = audio.error?.code ?? 0;
+  const src = audio.src, was = kind, at = position();
+  setBuffering(false); setPlaying(false);
+  const n = recoveries + 1;
+  if (was !== 'stream' && recoveries === 0) {
+    debug('audio.recover', { code, attempt: n, from: was, next: 'server' }, ep.id);
+    const url = src.replace(/&n=\d+$/, '').replace(location.origin, '');
+    Promise.all([caches.open(AUDIO_CACHE).then((c) => c.delete(url)).catch(() => {}), removeDownload(ep.id).catch(() => {})])
+      .then(() => load(ep, { autoplay: true, at, retry: true, recovery: n }));
+    return;
+  }
+  if (was !== 'stream' && recoveries === 1) {
+    debug('audio.recover', { code, attempt: n, from: was, next: 'stream' }, ep.id);
+    load(ep, { autoplay: true, at, noServer: true, recovery: n });
+    return;
+  }
+  if (was === 'stream' && !(recoveries >= 1 && recoveries < 9)) {
+    // Some publishers refuse browsers (or this one); the server's copy is coming.
+    debug('audio.recover', { code, attempt: n, from: was, next: 'server' }, ep.id);
+    load(ep, { autoplay: true, at, noStream: true, recovery: 9 });
+    return;
+  }
+  debug('audio.unavailable', { code, from: was }, ep.id);
+  setAudioState('error');
+});
+on('ratechange', () => { if (audio.playbackRate !== rate()) audio.playbackRate = rate(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) report(true); });
+window.addEventListener('pagehide', () => report(true));
+window.addEventListener('online', flushOfflinePositions);
+
+// ---- Media Session: lock screen, headphones, CarPlay, Android Auto ----
+function mediaMetadata() {
+  if (!('mediaSession' in navigator)) return;
+  const ep = current();
+  if (!ep) { navigator.mediaSession.metadata = null; return; }
+  const ch = currentChapter();
+  const art = ch?.image_url ? (s: number) => chapterArt(ch.id, s / 2) : ep.image_url ? (s: number) => episodeArt(ep.id, s / 2) : null;
+  navigator.mediaSession.metadata = new MediaMetadata({
+    title: ep.title,
+    artist: ep.show_title,
+    album: currentChapter()?.title || ep.show_title,
+    artwork: art ? [96, 192, 256, 512].map((s) => ({ src: art(s), sizes: `${s}x${s}` })) : [],
+  });
+}
+let lastChapterId = -1;
+on('timeupdate', () => {
+  const id = currentChapter()?.id ?? 0;
+  if (id !== lastChapterId) { lastChapterId = id; mediaMetadata(); }
+});
+function positionState() {
+  if (!('mediaSession' in navigator) || !navigator.mediaSession.setPositionState) return;
+  const d = length();
+  if (!d || !isFinite(d)) return;
+  try { navigator.mediaSession.setPositionState({ duration: d, playbackRate: rate(), position: Math.min(position(), d) }); } catch { /* out of range while loading */ }
+}
+on('seeked', positionState);
+on('playing', positionState);
+if ('mediaSession' in navigator) {
+  const on = (action: MediaSessionAction, fn: (d: MediaSessionActionDetails) => void) => { try { navigator.mediaSession.setActionHandler(action, (d) => { mediaAction(action, current()?.id); fn(d); }); } catch { /* unsupported action */ } };
+  on('play', () => play());
+  on('pause', () => pause());
+  on('seekbackward', (d) => seekBy(-(d.seekOffset ?? skipBackSeconds())));
+  on('seekforward', (d) => seekBy(d.seekOffset ?? skipForwardSeconds()));
+  on('seekto', (d) => { if (d.seekTime != null) seekTo(d.seekTime); });
+  on('stop', () => pause());
+  // Next/previous track: with chapters, next/previous chapter; without,
+  // next = next in the Queue and previous = back to the start. On iOS,
+  // setting them replaces the lock screen's skip-back/forward buttons, so
+  // there they are set only when the episode has chapters (the seek buttons
+  // matter more for speech without them).
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const set = (action: MediaSessionAction, fn: (() => void) | null) => {
+    try { navigator.mediaSession.setActionHandler(action, fn ? () => { mediaAction(action, current()?.id); fn(); } : null); } catch { /* unsupported */ }
+  };
+  createRoot(() => createEffect(on2(playing, () => kickMeter())));
+  createRoot(() => createEffect(on2(hasChapters, (ch) => {
+    if (ch) { set('nexttrack', () => (canNextChapter() ? nextChapter() : playNextInQueue())); set('previoustrack', previousChapter); }
+    else if (!ios) { set('nexttrack', playNextInQueue); set('previoustrack', () => seekTo(0)); }
+    else { set('nexttrack', null); set('previoustrack', null); }
+  })));
+}
+
+// Keyboard: Shift+Right / Shift+Left move between chapters (not while typing).
+if (typeof document !== 'undefined') {
+  document.addEventListener('keydown', (e) => {
+    if (!e.shiftKey || e.metaKey || e.ctrlKey || e.altKey || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
+    const t = e.target as HTMLElement | null;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    if (!current() || !hasChapters()) return;
+    e.preventDefault();
+    if (e.key === 'ArrowRight') { if (canNextChapter()) nextChapter(); } else previousChapter();
+  });
+}
+
+/** AirPlay (Safari) or the Remote Playback picker where there is one. */
+export const canCast = () => typeof (audio as any).webkitShowPlaybackTargetPicker === 'function' || !!(audio as any).remote?.prompt;
+export function cast() {
+  const a = audio as any;
+  if (typeof a.webkitShowPlaybackTargetPicker === 'function') a.webkitShowPlaybackTargetPicker();
+  else a.remote?.prompt?.().catch(() => {});
+}
+
+let loadedKey = ''; // the rendition the element is playing ('original' for the publisher's file); empty = nothing attached
+let refreshToken = 0;
+/**
+ * After the audio clean-up settings changed: waits for the rendition made
+ * with the new settings and swaps it in at the same place, playing or paused
+ * as before. Until it is ready the current audio keeps playing.
+ */
+export async function refreshAudio() {
+  const ep = current();
+  if (!ep || !loadedKey) return;
+  const token = loadToken, mine = ++refreshToken;
+  for (let i = 0; i < 120; i++) {
+    let st: AudioStatus;
+    try { st = await get<AudioStatus>(`/api/episodes/${ep.id}/audio/status`); } catch { return; }
+    if (token !== loadToken || mine !== refreshToken) return;
+    noteStatus(st);
+    if (st.state === 'ready' && st.rendition) {
+      if (st.rendition.key === loadedKey) return;
+      await swapTo(choose(ep.id, st)!, token);
+      return;
+    }
+    await new Promise((r) => setTimeout(r, 2500));
+    if (token !== loadToken || mine !== refreshToken) return;
+  }
+}
+
+/** After a chapter's skip choice changed: reload the chapter list. */
+export async function reloadChapters() {
+  const ep = current();
+  if (!ep) return;
+  const token = loadToken;
+  const cs = await get<Chapter[]>(`/api/episodes/${ep.id}/chapters`);
+  if (token !== loadToken || current()?.id !== ep.id) return; // another episode meanwhile
+  setChapters(stabilize(chapters(), cs, (c) => c.id));
+}
+
+/** On app start: show the last episode in the mini-player, paused. */
+export async function restore() {
+  const id = Number(localStorage.getItem('wilco.current'));
+  if (!id || current()) return;
+  const token = loadToken;
+  try {
+    const ep = await get<Episode>(`/api/episodes/${id}`);
+    if (token !== loadToken || current()) return; // something was played meanwhile
+    if (ep.state === 'played' || ep.state === 'dismissed') { localStorage.removeItem('wilco.current'); return; }
+    const local = JSON.parse(localStorage.getItem('wilco.pos.' + id) ?? 'null');
+    if (local && local.at > (ep.position_at ?? 0)) ep.position = local.position;
+    batch(() => { setCurrent(ep); setPosition(ep.position); setLength(ep.duration); setRateSignal(savedRate(ep)); });
+    get<Chapter[]>(`/api/episodes/${id}/chapters`).then((cs) => { if (token === loadToken && current()?.id === id) setChapters(cs); }, () => {});
+    mediaMetadata();
+  } catch { /* gone or offline */ }
+}
+
+/**
+ * Closes the mini player: pauses, keeps the position (saved now), and hides
+ * it until something is played again.
+ */
+export function closePlayer() {
+  const ep = current();
+  if (!ep) return;
+  report(true);
+  loadToken++; // stops waiting for a rendition
+  for (const el of pool) { el.pause(); if (el.src && el.src !== SILENCE) { el.removeAttribute('src'); el.load(); } }
+  kind = ''; loadedKey = ''; timeline = []; pendingSeek = null; blind = false; audio.muted = false;
+  localStorage.removeItem('wilco.current');
+  debug('player.closed', { pos: Math.round(position()) }, ep.id);
+  batch(() => { setCurrent(null); setPlaying(false); setBuffering(false); setAudioState('idle'); setSleepAt(null); });
+  if ('mediaSession' in navigator) { navigator.mediaSession.metadata = null; navigator.mediaSession.playbackState = 'none'; }
+}
+
+/**
+ * Before a finished download is deleted: when it is the episode in the
+ * player (playing or just loaded), save the position, stop and close the
+ * player and mini player, so nothing quietly carries on from the stream.
+ * Leaves the full-screen player if it is open. True when it closed.
+ */
+setInPlayer((id) => current()?.id === id);
+// Signed out: stop, so the next person does not hear (or report into) the last one's episode.
+onSignOut(() => closePlayer());
+
+export function closeIfLoaded(id: number): boolean {
+  if (current()?.id !== id) return false;
+  closePlayer();
+  if (route().startsWith('/player')) back('/queue');
+  return true;
+}
+
+/** Play/pause for the mini-player: a restored episode has no audio attached yet. */
+export function toggleCurrent() {
+  const ep = current();
+  if (!ep) return;
+  if (audioState() === 'error') load(ep, { autoplay: true, at: position(), retry: true });
+  else if (!audio.src || audio.src === SILENCE) load(ep, { autoplay: true, at: position() }); else toggle();
+}
+
+/** Tap on an episode's artwork: play it now (the same episode resumes) and,
+ *  on a phone, open the player. Synchronous up to audio.play(), so the tap
+ *  counts as the user starting playback. Design: "tap the artwork to play". */
+export function playNow(ep: Episode) {
+  if (current()?.id === ep.id && audioState() !== 'error') { if (audio.paused) void play(); }
+  else void load(ep);
+  if (matchMedia('(max-width: 767px)').matches) navigate('/player');
+}
