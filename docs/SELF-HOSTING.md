@@ -13,7 +13,7 @@ Phon's server is one Docker container: a Go binary with the web app built in, SQ
 | Part | CPU | RAM | Disk | Notes |
 |---|---|---|---|---|
 | Phon server | 1–2 cores | under 1 GB | the database plus audio (above) | Uses the CPU in short bursts, when ffmpeg processes an episode |
-| Parakeet | 4–8 cores while it works | about 3 GB while it works | about 650 MB for its model | About 35x realtime on 8 threads: a 2-hour episode in about 3.5 minutes. One episode at a time. Set `PARAKEET_THREADS` to the cores you can spare |
+| Parakeet | 4–8 cores while it works | about 3 GB while it works | about 680 MB for its models | About 35x realtime on 8 threads: a 2-hour episode in about 3.5 minutes. One episode at a time. Set `PARAKEET_THREADS` to the cores you can spare |
 | voz (optional) | about 4 cores while it works | about 3 GB while it works | about 450 MB for its models | x86-64 only. About 100x realtime on 8 cores |
 
 A small home server or a 4-core VPS with 8 GB of RAM runs all of it. The speech services are idle between episodes. To move them off the Phon host, see [Run transcription on a separate machine](CONFIGURATION.md#run-transcription-on-a-separate-machine).
@@ -28,7 +28,7 @@ $EDITOR .env          # set PHON_ORIGIN to your address
 docker compose up -d
 ```
 
-The clone is needed because the speech services are built on your machine from `deploy/`; the Phon server itself is pulled from `ghcr.io/arenzana/phon`. `.env` sits next to `compose.yaml`; `.env.example` lists every setting. On first start the `parakeet-models` service downloads Parakeet's model (a download of about 490 MB, about 650 MB unpacked, checked against its SHA-256) and exits.
+The clone is needed because the speech services are built on your machine from `deploy/`; the Phon server itself is pulled from `ghcr.io/arenzana/phon`. `.env` sits next to `compose.yaml`; `.env.example` lists every setting. On first start the `parakeet-models` service downloads Parakeet's models (a download of about 520 MB, about 680 MB unpacked, checked against their SHA-256) and exits: the speech model, and a 28 MB speaker model used for [voice matching](api.md#voice-matching).
 
 Point your reverse proxy at `127.0.0.1:8080` (change it with `PHON_BIND` and `PHON_PORT`), open your address, and sign up with the `PHON_SETUP_TOKEN` from `.env`. The first account is the admin. Once you're in, remove `PHON_SETUP_TOKEN` from `.env` and run `docker compose up -d` again.
 
@@ -82,7 +82,7 @@ Phon has no accounts of its own with any service: each server brings its own key
 
 Enter the key in **/admin › AI › Keys**. It is stored encrypted with `PHON_MASTER_KEY`. The key pays for:
 
-- **Chapters, name fixes and speaker names:** Claude Sonnet 5.5, low effort, through the half-price Batch API (switchable in /admin › AI). Speaker names need speaker labels, so they need Voz.
+- **Chapters, name fixes and speaker names:** Claude Sonnet 5.5, low effort, through the half-price Batch API (switchable in /admin › AI). Speaker names need speaker labels, so they need Voz. So does voice matching: once someone names a speaker, Parakeet's speaker model recognises that voice in the show's later episodes, for them only. Episodes labelled before an upgrade get voice summaries with `docker compose exec phon phon ai voices --missing`.
 - **Sponsor reads:** Claude Haiku 5.5.
 
 Both run only when an episode has a transcript and only on shows a **covered** person follows: the admin always, and anyone you tick in /admin › AI › "Who the server pays for". Episodes with the publisher's chapters (feed, embedded in the file, or timestamps in the notes) get no chapters call. People you don't cover can put their own Anthropic key in the native app (Settings › AI); their device runs the same calls and uploads the results. Those results are shared with everyone only if you mark that person **trusted**. A hard monthly spending stop is set in /admin › AI.

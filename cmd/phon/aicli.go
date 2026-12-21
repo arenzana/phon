@@ -28,7 +28,7 @@ import (
 // `printf %s "$KEY" | phon ai set-key anthropic` (the key is read from stdin).
 func aiCLI(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: phon ai set-key|set-limit|show|devices [YYYY-MM]|relabel EPISODE [EPISODE]|diarize --missing [--dry-run]")
+		return errors.New("usage: phon ai set-key|set-limit|show|devices [YYYY-MM]|relabel EPISODE [EPISODE]|diarize --missing [--dry-run]|voices --missing [--dry-run]")
 	}
 	cfg, err := loadConfig()
 	if err != nil {
@@ -42,6 +42,8 @@ func aiCLI(args []string) error {
 	switch args[0] {
 	case "diarize":
 		return diarizeCLI(st, args[1:], os.Stdout)
+	case "voices":
+		return voicesCLI(st, args[1:], os.Stdout)
 	case "relabel":
 		// Speaker labels and the chapters call again, for chosen episodes.
 		for _, a := range args[1:] {
@@ -171,5 +173,42 @@ func diarizeCLI(st *store.Store, args []string, out io.Writer) error {
 		return nil
 	}
 	fmt.Fprintf(out, "%d transcripts without speaker labels: %d queued, %d skipped\n", len(xs), queued, skipped)
+	return nil
+}
+
+// voicesCLI queues voice summaries (Parakeet) for every episode whose own
+// transcript has speaker labels but none yet, so voice matching also works
+// for episodes labelled before it existed. With --dry-run it only counts.
+//
+//	phon ai voices --missing [--dry-run]
+func voicesCLI(st *store.Store, args []string, out io.Writer) error {
+	missing, dry := false, false
+	for _, a := range args {
+		switch a {
+		case "--missing":
+			missing = true
+		case "--dry-run", "-n":
+			dry = true
+		default:
+			return fmt.Errorf("unknown flag %q (usage: phon ai voices --missing [--dry-run])", a)
+		}
+	}
+	if !missing {
+		return errors.New("usage: phon ai voices --missing [--dry-run]")
+	}
+	ids, err := st.VoicelessEpisodes()
+	if err != nil {
+		return err
+	}
+	if dry {
+		fmt.Fprintf(out, "%d labelled episodes without voice summaries; nothing queued (--dry-run)\n", len(ids))
+		return nil
+	}
+	for _, id := range ids {
+		if err := ai.QueueVoices(st, id); err != nil {
+			return fmt.Errorf("episode %d: %w", id, err)
+		}
+	}
+	fmt.Fprintf(out, "%d labelled episodes without voice summaries: queued\n", len(ids))
 	return nil
 }

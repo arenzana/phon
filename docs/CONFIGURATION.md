@@ -260,7 +260,7 @@ the model files. `PARAKEET_ADDR` sets the address it listens on (default
 git clone https://github.com/arenzana/phon && cd phon
 docker build -t phon-parakeet deploy/parakeet
 
-# The model files, about 650 MB, into a host directory. This uses compose's
+# The model files, about 680 MB, into a host directory. This uses compose's
 # parakeet-models service, which checks the SHA-256 of each file.
 sudo mkdir -p /srv/parakeet-models && sudo chown "$USER" /srv/parakeet-models
 PARAKEET_MODELS=/srv/parakeet-models docker compose run --rm parakeet-models

@@ -249,7 +249,7 @@ func (m *Manager) applySegmentTurns(episodeID int64, segmentsJSON []byte, segs [
 	if err != nil {
 		return err
 	}
-	return m.Store.PutSpeakers(episodeID, segmentsJSON, b, m.speakerNames(episodeID, segs))
+	return m.putSpeakers(episodeID, segmentsJSON, b, m.speakerNames(episodeID, segs))
 }
 
 // segmentSpeaker is the speaker whose turns overlap [start, end] most, or
@@ -279,7 +279,7 @@ func segmentSpeaker(start, end float64, turns []Turn) int {
 func (m *Manager) storeSpeakers(episodeID int64, base []byte, words []EdgeWord) error {
 	out := wordsToSegments(words)
 	b, _ := json.Marshal(out)
-	return m.Store.PutSpeakers(episodeID, base, b, m.speakerNames(episodeID, out))
+	return m.putSpeakers(episodeID, base, b, m.speakerNames(episodeID, out))
 }
 
 // speakerNames are the automatic names for labelled segments (autoNames).

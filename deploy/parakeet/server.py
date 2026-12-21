@@ -3,6 +3,7 @@
 
     POST /v1/audio/transcriptions   multipart: file, [model], [response_format],
                                     [language], [prompt], [hotwords]
+    POST /v1/audio/speakers         multipart: file, spans (see voices below)
     GET  /healthz
 
 Backed by sherpa-onnx with NVIDIA parakeet-tdt-0.6b-v3 (int8, CPU) and Silero VAD,
@@ -17,6 +18,11 @@ Decoding is greedy, with no hotwords: the AI evaluation found that contextual
 biasing needs beam search, which drops whole phrases with this model (+3.4 points
 of word error rate) and fixed only 2-3 of 54 names. Phon gives the feed's names
 to the text models instead. prompt and hotwords fields are accepted and ignored.
+
+/v1/audio/speakers returns one voice summary per speaker of an episode, for
+matching a speaker a listener has named to the same voice in later episodes.
+It uses the 3D-Speaker CAM++ speaker-embedding model (Apache-2.0, trained on
+VoxCeleb2) when its file is in /models; without it, the endpoint answers 501.
 
 Listens on the internal Docker network by default. When PHON_WORKER_TOKEN is
 set, /v1 requests need it as a bearer token; /healthz stays open.
@@ -55,6 +61,16 @@ REC = sherpa_onnx.OfflineRecognizer.from_transducer(
 )
 
 JOB = threading.Lock()
+
+VOICE_MODEL = os.environ.get("PARAKEET_VOICE_MODEL", "/models/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx")
+VOICE_NAME = "campplus-en-voxceleb"
+VOICE = None
+if os.path.exists(VOICE_MODEL):
+    VOICE = sherpa_onnx.SpeakerEmbeddingExtractor(
+        sherpa_onnx.SpeakerEmbeddingExtractorConfig(model=VOICE_MODEL, num_threads=min(THREADS, 4))
+    )
+# Per speaker: pieces of 1.5-10 s from the spans asked for, at most 120 s.
+PIECE_MIN, PIECE_MAX, VOICE_MAX_S, VOICE_MAX_SPEAKERS = 1.5, 10.0, 120.0, 32
 
 
 def vad():
@@ -137,6 +153,81 @@ def transcribe(path):
     return segs, getattr(speech, "duration", 0.0)
 
 
+def pieces(spans):
+    """Cuts {speaker: [[start, end], ...]} into (start, end, speaker) pieces of
+    PIECE_MIN to PIECE_MAX seconds, at most VOICE_MAX_S per speaker, in time order."""
+    out = []
+    for sp, xs in list(spans.items())[:VOICE_MAX_SPEAKERS]:
+        left = VOICE_MAX_S
+        for a, b in sorted((float(x[0]), float(x[1])) for x in xs if len(x) == 2):
+            while b - a >= PIECE_MIN and left >= PIECE_MIN:
+                e = min(b, a + PIECE_MAX, a + left)
+                if e - a < PIECE_MIN:
+                    break
+                out.append((a, e, str(sp)))
+                left -= e - a
+                a = e
+    out.sort()
+    return out
+
+
+def unit(v):
+    n = float(np.linalg.norm(v))
+    return v / n if n > 0 else v
+
+
+def voices(path, spans):
+    """One voice summary per speaker: the CAM++ embedding of each piece of
+    their speech, averaged after dropping the fifth least like the rest (a
+    piece the diarizer gave the wrong speaker, laughter, a clip played on the
+    show), as a unit vector. Decodes the file once, keeping only the pieces."""
+    want = pieces(spans)
+    got = {}  # speaker -> [embedding]
+    secs = {}
+    p = subprocess.Popen(
+        ["ffmpeg", "-nostdin", "-v", "error", "-i", path, "-f", "f32le", "-ac", "1", "-ar", str(SR), "-"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,  # stopped early on purpose: no broken-pipe noise
+    )
+    buf, buf_at, i = np.zeros(0, dtype=np.float32), 0, 0  # buf holds samples from buf_at on
+    try:
+        while i < len(want):
+            b = p.stdout.read(SR * 4 * 10)
+            if not b:
+                break
+            b = b[: len(b) - len(b) % 4]
+            buf = np.concatenate([buf, np.frombuffer(b, dtype=np.float32)])
+            end_at = buf_at + len(buf)
+            while i < len(want) and int(want[i][1] * SR) <= end_at:
+                a, e, sp = want[i]
+                x = buf[max(int(a * SR) - buf_at, 0) : int(e * SR) - buf_at]
+                if len(x) >= PIECE_MIN * SR:
+                    s = VOICE.create_stream()
+                    s.accept_waveform(SR, x)
+                    s.input_finished()
+                    got.setdefault(sp, []).append(np.array(VOICE.compute(s), dtype=np.float32))
+                    secs[sp] = secs.get(sp, 0.0) + len(x) / SR
+                i += 1
+            # Keep only what a later piece may still need.
+            keep_from = int(want[i][0] * SR) if i < len(want) else end_at
+            cut = min(max(keep_from - buf_at, 0), len(buf))
+            buf, buf_at = buf[cut:], buf_at + cut
+    finally:
+        p.stdout.close()
+        p.kill()
+        p.wait()
+    out = {}
+    for sp, es in got.items():
+        es = [unit(e) for e in es]
+        m = unit(np.mean(es, axis=0))
+        if len(es) >= 5:
+            sims = np.array([float(e @ m) for e in es])
+            keep = sims >= np.quantile(sims, 0.2)
+            m = unit(np.mean([e for e, k in zip(es, keep) if k], axis=0))
+        out[sp] = {"embedding": [round(float(v), 6) for v in m], "seconds": round(secs[sp], 1), "pieces": len(es)}
+    return out
+
+
 def parse_multipart(path, boundary):
     """Returns ({name: str}, (file_offset, file_length)) from a multipart body on disk."""
     fields, file_part = {}, None
@@ -188,15 +279,18 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/healthz":
-            h = {"ok": True, "busy": JOB.locked()}
+            h = {"ok": True, "busy": JOB.locked(), "voices": VOICE is not None}
             if not self.authorized():
                 h["auth"] = "required"  # lets Phon say its token doesn't match
             return self.reply(200, h)
         self.reply(404, {"error": {"message": "not found"}})
 
     def do_POST(self):
-        if self.path.rstrip("/") not in ("/v1/audio/transcriptions", "/audio/transcriptions"):
+        route = self.path.rstrip("/").removeprefix("/v1")
+        if route not in ("/audio/transcriptions", "/audio/speakers"):
             return self.reply(404, {"error": {"message": "not found"}})
+        if route == "/audio/speakers" and VOICE is None:
+            return self.reply(501, {"error": {"message": "no speaker model (" + os.path.basename(VOICE_MODEL) + " is not in /models)"}})
         if not self.authorized():
             return self.reply(401, {"error": {"message": "missing or wrong worker token (PHON_WORKER_TOKEN)"}})
         ctype = self.headers.get("Content-Type", "")
@@ -228,6 +322,20 @@ class Handler(BaseHTTPRequestHandler):
                     dst.write(chunk)
                     left -= len(chunk)
             os.remove(body)
+            if route == "/audio/speakers":
+                try:
+                    spans = json.loads(fields.get("spans", "{}"))
+                    assert isinstance(spans, dict)
+                except Exception:
+                    return self.reply(400, {"error": {"message": "spans: expected a JSON object of speaker: [[start, end], ...]"}})
+                t = time.time()
+                with JOB:
+                    waited = time.time() - t
+                    t = time.time()
+                    out = voices(audio, spans)
+                    wall = time.time() - t
+                print(f"parakeet: voices speakers={len(out)} wall_s={wall:.1f} waited_s={waited:.0f}", flush=True)
+                return self.reply(200, {"model": VOICE_NAME, "dim": VOICE.dim, "speakers": out})
             t = time.time()
             with JOB:
                 waited = time.time() - t

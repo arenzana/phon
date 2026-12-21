@@ -201,7 +201,7 @@ func (s *Store) VozDevices(month string) ([]VozDevice, error) {
 // SpeakerName is an automatic name for one of a transcript's speakers.
 type SpeakerName struct {
 	Name string `json:"name"`
-	By   string `json:"by"` // intro (they said their name) | only (the feed's one person) | ai (named by the chapters call)
+	By   string `json:"by"` // intro (they said their name) | only (the feed's one person) | ai (named by the chapters call) | voice (sounds like a speaker the listener named; per listener, never stored here)
 }
 
 // PutSpeakers stores speaker ids on our own transcript's segments and the
@@ -339,6 +339,7 @@ func (s *Store) putSpeakersTx(episodeID int64, base, segmentsJSON []byte, names 
 		}
 		return ErrNotFound
 	}
+	s.dropEpisodeVoices(s.db, episodeID) // new labels: new voice summaries
 	return nil
 }
 
@@ -454,21 +455,32 @@ func (s *Store) SetSpeaker(userID, showID, episodeID int64, speaker string, name
 		}
 		cur.MergedInto = into
 	}
+	var err error
 	if cur.Name == "" && cur.MergedInto == "" {
-		_, err := s.db.Exec(`DELETE FROM speaker_names WHERE user_id = ? AND episode_id = ? AND speaker = ?`, userID, episodeID, speaker)
+		_, err = s.db.Exec(`DELETE FROM speaker_names WHERE user_id = ? AND episode_id = ? AND speaker = ?`, userID, episodeID, speaker)
+	} else {
+		_, err = s.db.Exec(`INSERT INTO speaker_names (user_id, show_id, episode_id, speaker, name, merged_into) VALUES (?, ?, ?, ?, ?, ?)
+		ON CONFLICT(user_id, episode_id, speaker) DO UPDATE SET name = excluded.name, merged_into = excluded.merged_into`,
+			userID, showID, episodeID, speaker, cur.Name, cur.MergedInto)
+	}
+	if err != nil {
 		return err
 	}
-	_, err := s.db.Exec(`INSERT INTO speaker_names (user_id, show_id, episode_id, speaker, name, merged_into) VALUES (?, ?, ?, ?, ?, ?)
-		ON CONFLICT(user_id, episode_id, speaker) DO UPDATE SET name = excluded.name, merged_into = excluded.merged_into`,
-		userID, showID, episodeID, speaker, cur.Name, cur.MergedInto)
-	return err
+	// The name the listener gave keeps this speaker's voice (voice
+	// matching); a merged speaker is named by the one it was merged into.
+	learnt := cur.Name
+	if cur.MergedInto != "" {
+		learnt = ""
+	}
+	s.learnVoice(userID, showID, episodeID, speaker, learnt)
+	return nil
 }
 
 // TranscriptSpeaker is one speaker as a user sees a transcript.
 type TranscriptSpeaker struct {
 	ID    string  `json:"id"`
 	Name  string  `json:"name"`
-	By    string  `json:"by"` // you | intro | only | default
+	By    string  `json:"by"` // you | intro | voice | only | ai | default
 	Share float64 `json:"share"`
 }
 
@@ -520,6 +532,44 @@ func (s *Store) ResolveSpeakers(userID int64, t *Transcript) []TranscriptSpeaker
 					taken[p] = true
 				}
 			}
+		}
+	}
+	// Voices this user named on the show's other episodes: a speaker
+	// without their name, and without one they said themselves, who
+	// sounds like one of them gets it (by voice). It beats the automatic
+	// guesses (only, ai), which give way when they used the same name.
+	if showID := s.showOf(t.EpisodeID); showID != 0 && t.Source == TranscriptSTT {
+		var want []string
+		seen := map[string]bool{}
+		taken := map[string]bool{}
+		for _, n := range names {
+			if n != "" {
+				taken[n] = true
+			}
+		}
+		for _, sg := range segs {
+			id, _ := sg["speaker_id"].(string)
+			if id == "" {
+				continue
+			}
+			f := final(id)
+			if seen[f] {
+				continue
+			}
+			seen[f] = true
+			if a := auto[f]; a.By == "intro" {
+				taken[a.Name] = true
+			} else if names[f] == "" {
+				want = append(want, f)
+			}
+		}
+		for id, name := range s.voiceMatches(userID, showID, t.EpisodeID, want, taken) {
+			for other, a := range auto {
+				if other != id && a.By != "intro" && strings.EqualFold(a.Name, name) {
+					delete(auto, other)
+				}
+			}
+			auto[id] = SpeakerName{Name: name, By: "voice"}
 		}
 	}
 	label := func(id string) (string, string) {

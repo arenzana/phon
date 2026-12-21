@@ -101,6 +101,7 @@ func (m *Manager) Register() {
 	m.Jobs.Handle(JobChapters, 1, 15*time.Minute, m.runChapters) // direct calls (batch off) take a minute or two
 	m.Jobs.Handle(JobEdgeCheck, 1, 15*time.Minute, m.runEdgeCheck)
 	m.Jobs.Handle(JobSpeakers, 1, 30*time.Minute, m.runSpeakers)
+	m.Jobs.Handle(JobVoices, 1, 15*time.Minute, m.runVoices)
 }
 
 // Priorities. A played episode outranks a queued one, which outranks a new one.
