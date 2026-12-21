@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { For, type JSX } from 'solid-js';
+import { For } from 'solid-js';
+import type { JSX } from '@solidjs/web';
 import { ApiError } from '../../api';
 import { me, showToast, updateMe, patchSettings } from '../../state';
 import { back } from '../../router';

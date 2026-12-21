@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { createSignal, onCleanup, onMount, type JSX } from 'solid-js';
-import { Portal } from 'solid-js/web';
+import { createSignal, onCleanup, onSettled } from 'solid-js';
+import type { JSX } from '@solidjs/web';
+import { Portal } from '@solidjs/web';
 
 let opened = 0;
 
@@ -30,7 +31,7 @@ export function Sheet(p: { label: string; onClose: () => void; children: JSX.Ele
   const key = (e: KeyboardEvent) => { if (e.key === 'Escape') dismiss(); };
   // Back gesture: the sheet has its own history entry, at the same address.
   const pop = () => { if (history.state?.sheet !== id) close(); };
-  onMount(() => {
+  onSettled(() => {
     document.addEventListener('keydown', key);
     history.pushState({ sheet: id }, '');
     window.addEventListener('popstate', pop);
@@ -64,7 +65,7 @@ export function Sheet(p: { label: string; onClose: () => void; children: JSX.Ele
     if (dy() > Math.min(140, panel.offsetHeight * 0.3) || speed > 0.6) dismiss();
     else setDy(0);
   };
-  onMount(() => {
+  onSettled(() => {
     const ts = (e: TouchEvent) => begin(e.touches[0].clientY);
     const tm = (e: TouchEvent) => { if (move(e.touches[0].clientY)) e.preventDefault(); };
     panel.addEventListener('touchstart', ts, { passive: true });

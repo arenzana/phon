@@ -5,7 +5,7 @@
 // playhead is a hairline in the accent. Stretched to its box. While playing
 // on desktop the lines around the playhead ripple with the live level
 // (livelevel.ts); paused, Reduce Motion or battery saving: static.
-import { Index, Show, createMemo, createSignal, onCleanup } from 'solid-js';
+import { For, Show, createMemo, createSignal, onCleanup } from 'solid-js';
 import { clock, level, liveCapable, setVisible } from '../livelevel';
 
 function smooth(a: number[], rad: number) {
@@ -99,7 +99,7 @@ export function Waveform(p: {
     if (p.live === false || lvl <= 0 || !liveCapable()) return still();
     return ripplePaths(lines(), W(), p.h, p.lines, pw(), lvl, clock());
   });
-  const hl = (p.headLen ?? 1) * p.h / 2;
+  const hl = () => (p.headLen ?? 1) * p.h / 2;
   const key = {};
   let io: IntersectionObserver | undefined;
   let ro: ResizeObserver | undefined;
@@ -117,7 +117,7 @@ export function Waveform(p: {
   onCleanup(() => { io?.disconnect(); ro?.disconnect(); setVisible(key, false); });
   const group = (op: number) => (
     <g opacity={op}>
-      <Index each={paths()}>{(d) => <path d={d()} fill="none" stroke="currentColor" stroke-width={p.strokeWidth ?? 0.7} stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" />}</Index>
+      <For each={paths()} keyed={false}>{(d) => <path d={d()} fill="none" stroke="currentColor" stroke-width={p.strokeWidth ?? 0.7} stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" />}</For>
     </g>
   );
   return (
@@ -125,7 +125,7 @@ export function Waveform(p: {
       <svg ref={watch} width="100%" height={p.h} viewBox={`0 0 ${W()} ${p.h}`} preserveAspectRatio="none" aria-hidden="true" style={{ display: 'block', overflow: 'visible', color: p.ink }}>
         <svg x="0" y="0" width={Math.max(pw(), 0.1)} height={p.h} viewBox={`0 0 ${Math.max(pw(), 0.1)} ${p.h}`} preserveAspectRatio="none">{group(p.played)}</svg>
         <svg x={pw()} y="0" width={Math.max(W() - pw(), 0.1)} height={p.h} viewBox={`${pw()} 0 ${Math.max(W() - pw(), 0.1)} ${p.h}`} preserveAspectRatio="none">{group(p.unplayed)}</svg>
-        <line x1={pw()} x2={pw()} y1={p.h / 2 - hl} y2={p.h / 2 + hl} style={{ stroke: p.head }} stroke-width="1.25" stroke-linecap="round" vector-effect="non-scaling-stroke" />
+        <line x1={pw()} x2={pw()} y1={p.h / 2 - hl()} y2={p.h / 2 + hl()} style={{ stroke: p.head }} stroke-width="1.25" stroke-linecap="round" vector-effect="non-scaling-stroke" />
       </svg>
     </Show>
   );

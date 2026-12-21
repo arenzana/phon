@@ -5,8 +5,8 @@
 // with the first line's start, the last line's end and the speaker when the
 // transcript names one. Lines carry data-i (their index) and their text sits
 // in a [data-qt] element.
-import { Show, createSignal, onCleanup, onMount } from 'solid-js';
-import { Portal } from 'solid-js/web';
+import { Show, createSignal, onCleanup, onSettled } from 'solid-js';
+import { Portal } from '@solidjs/web';
 import type { Episode, TranscriptSegment } from '../api';
 import { showToast } from '../state';
 import { openClip } from '../clipshare';
@@ -64,7 +64,7 @@ export function QuoteBar(p: { box: () => HTMLElement | undefined; segs: () => Tr
   const hideSoon = () => { clearTimeout(hideTimer); hideTimer = window.setTimeout(() => setSel(null), 300); };
   let frame = 0;
   const onChange = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(read); };
-  onMount(() => {
+  onSettled(() => {
     document.addEventListener('selectionchange', onChange);
     document.addEventListener('scroll', onChange, { capture: true, passive: true }); // whichever box scrolls (the player page, the card's pane)
   });

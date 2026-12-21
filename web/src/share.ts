@@ -155,15 +155,15 @@ export interface ShareOpen {
 }
 
 const [sheet, setSheet] = createSignal<ShareOpen | null>(null);
-/** The player's share options (design canvas ShareFlowPhone, player). */
-const [options, setOptions] = createSignal<Episode | null>(null);
+/** The player's share options (design canvas ShareFlowPhone, player), with the position when they opened. */
+const [options, setOptions] = createSignal<{ ep: Episode; at: number } | null>(null);
 export { sheet, options };
 
 /** Opens the card preview sheet. */
 export function openShare(req: ShareRequest, at?: number) { setOptions(null); setSheet({ req, at }); }
 export function closeShare() { setSheet(null); }
-/** Opens the player's share options for the playing episode. */
-export function openShareOptions(ep: Episode) { setOptions(ep); }
+/** Opens the player's share options for the playing episode, at the player's position (source seconds). */
+export function openShareOptions(ep: Episode, position = 0) { setOptions({ ep, at: Math.floor(position) }); }
 export function closeShareOptions() { setOptions(null); }
 
 /** Episode, from the start or (with a position) from `at`. */

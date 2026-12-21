@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { Show } from 'solid-js';
-import { canCast, cast, current } from '../../player';
+import { canCast, cast, current, position } from '../../player';
 import { openShareOptions } from '../../share';
 import { back, navigate } from '../../router';
 import { swipeDown } from '../../ui/swipe';
@@ -37,7 +37,7 @@ export function PlayerHeader() {
       <div style="display: flex; gap: 10px">
       <Show when={current()}>
         {(ep) => (
-          <button aria-label="Share" onClick={() => openShareOptions(ep())} style="width: 44px; height: 44px; border-radius: 22px; border: 0; background: color-mix(in srgb, var(--p-ink) 12%, transparent); color: var(--p-ink); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0">
+          <button aria-label="Share" onClick={() => openShareOptions(ep(), position())} style="width: 44px; height: 44px; border-radius: 22px; border: 0; background: color-mix(in srgb, var(--p-ink) 12%, transparent); color: var(--p-ink); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0">
             <svg style="width: 20px; height: 20px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7.5 7.5L12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"></path></svg>
           </button>
         )}

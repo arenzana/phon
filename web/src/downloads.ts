@@ -47,7 +47,15 @@ export interface Download {
   replaces_status?: AudioStatus; // that copy's status: it still plays (offline too) until the new one is saved
 }
 
-const [map, setMap] = createSignal<Record<number, Download>>({});
+const [map, setMapSignal] = createSignal<Record<number, Download>>({});
+// The records as last written. The signal shows a write only after the update
+// lands, and the code below reads right after writing (set, then pump), so it
+// reads these; the exported accessors read the signal, to stay reactive.
+let mem: Record<number, Download> = {};
+function setMap(next: Record<number, Download> | ((m: Record<number, Download>) => Record<number, Download>)) {
+  mem = typeof next === 'function' ? next(mem) : next;
+  setMapSignal(mem);
+}
 export const downloads = map;
 export const downloadOf = (id: number): Download | undefined => map()[id];
 /** Whether an episode is loaded in the player (set by player.ts; downloads must not import it). */
@@ -71,14 +79,14 @@ export const overallProgress = () => {
 
 function store(d: Download) { const { speed: _s, stalled: _t, ...keep } = d; return idbPut('downloads', keep).catch(() => {}); }
 function set(d: Download) {
-  if (d.state === 'downloading' && map()[d.episode_id]?.state !== 'downloading') lastMove.set(d.episode_id, Date.now());
+  if (d.state === 'downloading' && mem[d.episode_id]?.state !== 'downloading') lastMove.set(d.episode_id, Date.now());
   if (d.state !== 'downloading') d = { ...d, stalled: undefined };
   setMap((m) => ({ ...m, [d.episode_id]: d }));
   return store(d);
 }
 /** Updates the in-memory record only (progress ticks). New bytes clear a stall. */
 function tick(id: number, p: Partial<Download>) {
-  const cur = map()[id];
+  const cur = mem[id];
   if (cur && p.received !== undefined && p.received !== cur.received) { lastMove.set(id, Date.now()); p = { ...p, stalled: false }; }
   setMap((m) => (m[id] ? { ...m, [id]: { ...m[id], ...p } } : m));
 }
@@ -93,7 +101,7 @@ export async function loadDownloads() {
     const reg = await swReg();
     const next: Record<number, Download> = {};
     for (const d of all) {
-      const mine = map()[d.episode_id];
+      const mine = mem[d.episode_id];
       // A download running in this page knows more than the stored record.
       if (mine && (mine.state === 'downloading' || mine.state === 'paused') && d.state !== 'done') { next[d.episode_id] = mine; continue; }
       if (d.state === 'downloading' && !foregroundRuns.has(d.episode_id)) {
@@ -110,7 +118,7 @@ export async function loadDownloads() {
               debug('download.stall', { background: true, received: bf.downloaded || 0 }, d.episode_id);
               followed.delete(d.episode_id);
               await bf.abort().catch(() => {});
-              const cur = map()[d.episode_id];
+              const cur = mem[d.episode_id];
               if (cur?.state === 'downloading') { await set({ ...cur, state: 'queued', received: 0, speed: undefined }); pump(); }
             });
           }
@@ -148,7 +156,7 @@ export async function loadDownloads() {
 
 /** The stored audio status, so the player can start with no network. */
 export async function storedStatus(id: number): Promise<AudioStatus | null> {
-  const d = map()[id] ?? (await idbGet<Download>('downloads', id).catch(() => undefined));
+  const d = mem[id] ?? (await idbGet<Download>('downloads', id).catch(() => undefined));
   return playable(d);
 }
 /** The status of the stored file that plays now: the finished download, or
@@ -166,7 +174,7 @@ export function playable(d: Download | undefined): AudioStatus | null {
  */
 export async function download(ep: Episode, opts: { manual?: boolean } = {}): Promise<void> {
   if (!loaded) await loadDownloads();
-  const d = map()[ep.id];
+  const d = mem[ep.id];
   if (d) {
     if (opts.manual && !d.manual) await set({ ...d, manual: true });
     if (d.state === 'failed' || d.state === 'paused') return resume(ep.id);
@@ -180,18 +188,18 @@ export async function download(ep: Episode, opts: { manual?: boolean } = {}): Pr
 
 /** Pauses a download (it keeps its place; resuming continues from where it stopped where it can). */
 export async function pause(id: number) {
-  const d = map()[id];
+  const d = mem[id];
   if (!d || d.state === 'done' || d.state === 'failed') return;
   stopping.add(id);
   controllers.get(id)?.abort();
   await abortBackground(id);
-  await set({ ...map()[id] ?? d, state: 'paused', speed: undefined });
+  await set({ ...mem[id] ?? d, state: 'paused', speed: undefined });
   debug('download.paused', { received: d.received ?? 0 }, id);
   pump();
 }
 
 export async function resume(id: number) {
-  const d = map()[id];
+  const d = mem[id];
   if (!d || (d.state !== 'paused' && d.state !== 'failed')) return;
   if (d.state === 'paused') debug('download.resumed', { received: d.received ?? 0 }, id);
   await set({ ...d, state: 'queued', error: undefined, retry: d.state === 'failed', queued_at: d.queued_at ?? Date.now() });
@@ -200,7 +208,7 @@ export async function resume(id: number) {
 
 /** Stops and forgets a download, finished or not. */
 export async function removeDownload(id: number) {
-  const d = map()[id];
+  const d = mem[id];
   stopping.add(id);
   controllers.get(id)?.abort();
   partials.delete(id);
@@ -214,7 +222,7 @@ export async function removeDownload(id: number) {
 export const cancel = removeDownload;
 
 export async function downloadedBytes(): Promise<number> {
-  return Object.values(map()).reduce((n, d) => n + (d.state === 'done' ? d.bytes : 0), 0);
+  return Object.values(mem).reduce((n, d) => n + (d.state === 'done' ? d.bytes : 0), 0);
 }
 
 // ---- the runner ----
@@ -230,8 +238,8 @@ async function swReg() { return navigator.serviceWorker?.ready.catch(() => undef
 
 function pump() {
   if (busy || !loaded) return;
-  if (Object.values(map()).some((d) => d.state === 'downloading')) return; // one at a time (a Background Fetch counts)
-  const next = Object.values(map()).filter((d) => d.state === 'queued').sort((a, b) => (a.queued_at ?? 0) - (b.queued_at ?? 0))[0];
+  if (Object.values(mem).some((d) => d.state === 'downloading')) return; // one at a time (a Background Fetch counts)
+  const next = Object.values(mem).filter((d) => d.state === 'queued').sort((a, b) => (a.queued_at ?? 0) - (b.queued_at ?? 0))[0];
   if (!next) return schedulePrep();
   if (navigator.onLine === false) { addEventListener('online', pump, { once: true }); return; }
   busy = true;
@@ -240,10 +248,10 @@ function pump() {
 
 // Episodes the server is still preparing are checked again every 20 seconds.
 function schedulePrep() {
-  if (prepTimer || !Object.values(map()).some((d) => d.state === 'preparing')) return;
+  if (prepTimer || !Object.values(mem).some((d) => d.state === 'preparing')) return;
   prepTimer = window.setTimeout(async () => {
     prepTimer = undefined;
-    for (const d of Object.values(map())) if (d.state === 'preparing') await set({ ...d, state: 'queued' });
+    for (const d of Object.values(mem)) if (d.state === 'preparing') await set({ ...d, state: 'queued' });
     pump();
   }, 20_000);
 }
@@ -253,7 +261,7 @@ function schedulePrep() {
 // the original (design notes: "A download made before the rendition exists is
 // replaced by the rendition when it is ready").
 onAudioEvent((a) => {
-  const d = map()[a.episode_id];
+  const d = mem[a.episode_id];
   if (d?.state === 'preparing') void set({ ...d, state: 'queued' }).then(pump);
   else if (d?.state === 'done' && a.state === 'ready' && a.key && d.status?.rendition?.key !== a.key) void upgrade(d);
 });
@@ -267,7 +275,7 @@ async function upgrade(d: Download) {
 const upgradeChecked = new Map<number, number>();
 
 async function fail(id: number, error: string) {
-  const d = map()[id];
+  const d = mem[id];
   if (!d) return;
   await set({ ...d, state: 'failed', error: error.slice(0, 200), speed: undefined });
   debug('download.failed', { error: error.slice(0, 200), received: d.received ?? 0, bytes: d.bytes }, id);
@@ -280,21 +288,21 @@ async function run(d: Download) {
   runGen.set(id, gen);
   // A status call that never answers must not hold up the queue either.
   const st = await withTimeout(d.retry ? post<AudioStatus>(`/api/episodes/${id}/audio/retry`) : get<AudioStatus>(`/api/episodes/${id}/audio/status?background=1`), STALL_MS, 'status');
-  if (map()[id]?.state !== 'queued') return; // paused or cancelled meanwhile
-  if (d.retry) await set({ ...map()[id], retry: false });
+  if (mem[id]?.state !== 'queued') return; // paused or cancelled meanwhile
+  if (d.retry) await set({ ...mem[id], retry: false });
   // Automatic downloads wait for the rendition (dashed "Preparing" bar) and
   // take the original only when rendering failed; a download asked for by
   // hand starts on the original and is upgraded when the rendition is ready.
   if (st.state === 'preparing' || (st.state === 'original' && !st.error && !d.manual)) {
     // The status call has queued the render; check again shortly.
-    await set({ ...map()[id], state: 'preparing' });
+    await set({ ...mem[id], state: 'preparing' });
     return;
   }
   if (st.state === 'failed') return fail(id, st.error || 'The server could not prepare this episode');
   if (st.state !== 'ready' && st.state !== 'original') return fail(id, 'Not available');
   const url = `/api/episodes/${id}/audio?v=${st.rendition?.key ?? 'original'}`;
   if (d.url && d.url !== url) partials.delete(id); // a new rendition: what arrived is for the old one
-  const rec: Download = { ...map()[id], status: st, url, bytes: st.rendition?.bytes ?? d.bytes ?? 0, state: 'downloading', received: partials.get(id)?.received ?? 0 };
+  const rec: Download = { ...mem[id], status: st, url, bytes: st.rendition?.bytes ?? d.bytes ?? 0, state: 'downloading', received: partials.get(id)?.received ?? 0 };
   await set(rec);
   debug('download.start', { bytes: rec.bytes, resume: rec.received ?? 0 }, id);
   void extras(id, d.show_id);
@@ -317,8 +325,8 @@ async function run(d: Download) {
       debug('download.stall', { background: true, received: bf.downloaded || 0, bytes: rec.bytes }, id);
       followed.delete(id);
       await bf.abort().catch(() => {});
-      if (stopping.has(id) || !map()[id]) return;
-      await set({ ...map()[id], state: 'downloading', received: 0 });
+      if (stopping.has(id) || !mem[id]) return;
+      await set({ ...mem[id], state: 'downloading', received: 0 });
     } catch { /* quota, or not allowed: fall back to a foreground fetch */ }
   }
   await foreground(rec, gen);
@@ -353,7 +361,7 @@ function follow(bf: any, id: number) {
   const onProgress = () => {
     const now = Date.now(), got = bf.downloaded || 0;
     if (now - lastAt >= 500) { speed = speed ? speed * 0.7 + ((got - lastBytes) * 1000 / (now - lastAt)) * 0.3 : (got - lastBytes) * 1000 / (now - lastAt); lastAt = now; lastBytes = got; }
-    tick(id, { received: got, bytes: map()[id]?.bytes || bf.downloadTotal || 0, speed: Math.max(0, speed) });
+    tick(id, { received: got, bytes: mem[id]?.bytes || bf.downloadTotal || 0, speed: Math.max(0, speed) });
     if (bf.result) {
       followed.delete(id);
       bf.removeEventListener('progress', onProgress);
@@ -409,9 +417,9 @@ const lastMove = new Map<number, number>();
 // what arrived, so it can never hold up the downloads behind it.
 setInterval(() => {
   const now = Date.now();
-  const active = Object.values(map()).filter((d) => d.state === 'downloading').map((d) => ({ id: d.episode_id, at: lastMove.get(d.episode_id) ?? now }));
+  const active = Object.values(mem).filter((d) => d.state === 'downloading').map((d) => ({ id: d.episode_id, at: lastMove.get(d.episode_id) ?? now }));
   for (const id of stuck(active, now, STALL_MS)) {
-    const d = map()[id];
+    const d = mem[id];
     if (!d) continue;
     if (!d.stalled) { tick(id, { stalled: true, speed: 0 }); debug('download.stall', { supervisor: true, received: d.received ?? 0, bytes: d.bytes }, id); }
     if (now - (lastMove.get(id) ?? now) < STALL_MS + 15_000) continue;
@@ -460,7 +468,7 @@ async function foreground(rec: Download, gen = runGen.get(rec.episode_id) ?? 0) 
           const res = await withTimeout(fetch(rec.url + '&download=1', { credentials: 'same-origin', signal: ctl.signal, headers, cache: 'no-store' }),
             STALL_MS, 'response', () => { stalled = true; ctl.abort(); });
           if (!alive()) return;
-          if (res.status === 202) { await set({ ...map()[id], state: 'preparing', speed: undefined }); return; }
+          if (res.status === 202) { await set({ ...mem[id], state: 'preparing', speed: undefined }); return; }
           if (!isAudioResponse(res) || !res.body) throw new Error(`status ${res.status} ${res.headers.get('Content-Type') ?? ''}`.trim());
           const validator = res.headers.get('ETag') ?? res.headers.get('Last-Modified') ?? '';
           const range = /\/(\d+)$/.exec(res.headers.get('Content-Range') ?? '');
@@ -504,10 +512,10 @@ async function foreground(rec: Download, gen = runGen.get(rec.episode_id) ?? 0) 
           STALL_MS, 'cache write', () => { stalled = true; });
         if (runGen.get(id) !== gen) return; // the supervisor restarted it meanwhile; that run saves its own copy
         partials.delete(id);
-        if (!map()[id]) { await cache.delete(rec.url); return; } // cancelled as it finished
-        const old = map()[id].replaces;
+        if (!mem[id]) { await cache.delete(rec.url); return; } // cancelled as it finished
+        const old = mem[id].replaces;
         if (old && old !== rec.url) await cache.delete(old).catch(() => {});
-        await set({ ...map()[id], bytes: blob.size, received: blob.size, state: 'done', at: Date.now(), speed: undefined, replaces: undefined, replaces_status: undefined });
+        await set({ ...mem[id], bytes: blob.size, received: blob.size, state: 'done', at: Date.now(), speed: undefined, replaces: undefined, replaces_status: undefined });
         lastMove.delete(id);
         debug('download.done', { bytes: blob.size, background: false, attempts: attempt + 1 }, id);
         return;
@@ -527,7 +535,7 @@ async function foreground(rec: Download, gen = runGen.get(rec.episode_id) ?? 0) 
         tick(id, { speed: 0, stalled: true });
         if (!navigator.onLine) await new Promise((r) => addEventListener('online', r, { once: true }));
         else await new Promise((r) => setTimeout(r, wait));
-        if (!alive() || !map()[id]) return;
+        if (!alive() || !mem[id]) return;
         lastMove.set(id, Date.now());
       }
     }
@@ -564,7 +572,7 @@ const sizeOf = (d: Download | undefined, ep: Episode) => d?.bytes || (ep.duratio
  */
 export async function autoDownload(queue: Episode[], played: Set<number>, on: boolean, limit: number) {
   const now = Date.now();
-  for (const d of Object.values(map())) {
+  for (const d of Object.values(mem)) {
     if (played.has(d.episode_id) && d.state === 'done' && !d.manual) {
       if (!d.played_at) await set({ ...d, played_at: now });
       else if (now - d.played_at > 24 * 3600_000 && !inPlayer(d.episode_id)) await removeDownload(d.episode_id); // never the one in the player
@@ -573,9 +581,9 @@ export async function autoDownload(queue: Episode[], played: Set<number>, on: bo
   if (!on) return;
   // What stays on the device apart from the Queue (manual downloads, played ones not yet removed).
   const inQueue = new Set(queue.map((e) => e.id));
-  let used = Object.values(map()).filter((d) => !inQueue.has(d.episode_id) && d.state === 'done').reduce((n, d) => n + d.bytes, 0);
+  let used = Object.values(mem).filter((d) => !inQueue.has(d.episode_id) && d.state === 'done').reduce((n, d) => n + d.bytes, 0);
   for (const ep of queue) {
-    const d = map()[ep.id];
+    const d = mem[ep.id];
     used += sizeOf(d, ep);
     if (limit > 0 && used > limit && d?.state !== 'done') break; // the rest waits for space
     // A failure is retried after ten minutes; a pause is left alone.
@@ -586,7 +594,7 @@ export async function autoDownload(queue: Episode[], played: Set<number>, on: bo
     else if (d.state === 'done' && d.status?.state === 'original' && now - (upgradeChecked.get(ep.id) ?? 0) > 30 * 60_000) {
       upgradeChecked.set(ep.id, now);
       const st = await get<AudioStatus>(`/api/episodes/${ep.id}/audio/status?background=1`).catch(() => null);
-      if (st?.state === 'ready' && map()[ep.id]?.state === 'done') await upgrade(map()[ep.id]);
+      if (st?.state === 'ready' && mem[ep.id]?.state === 'done') await upgrade(mem[ep.id]);
     }
   }
 }

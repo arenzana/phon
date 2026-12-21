@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { JSX } from 'solid-js';
+import type { JSX } from '@solidjs/web';
 
 /** A design-pixel length that follows the interface size. */
 export const px = (n: number) => n / 16 + 'rem';

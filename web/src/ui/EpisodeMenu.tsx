@@ -15,7 +15,9 @@ import { navigate, route } from '../router';
 // everywhere: play, queue, downloads, pages, and for the playing episode stop.
 // design notes: "Pause and cancel live in Library › Downloads and the episode's long-press menu."
 
-const [open, setOpen] = createSignal<{ ep: Episode; x: number; y: number } | null>(null);
+// The menu's actions are taken when it opens (as before: it does not change while open).
+const [open, setOpen] = createSignal<{ ep: Episode; x: number; y: number; groups: Item[][] } | null>(null);
+const openAt = (ep: Episode, x: number, y: number) => setOpen({ ep, x, y, groups: items(ep) });
 
 /** Attach to an episode card: a 500 ms hold without moving, or a right-click, opens the menu. */
 export function longPress(el: HTMLElement, ep: () => Episode) {
@@ -25,12 +27,12 @@ export function longPress(el: HTMLElement, ep: () => Episode) {
   el.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'mouse' || (e.target as HTMLElement).closest('[aria-label="Reorder"]')) return;
     fired = false; x0 = e.clientX; y0 = e.clientY; cancel();
-    t = window.setTimeout(() => { fired = true; navigator.vibrate?.(10); setOpen({ ep: ep(), x: x0, y: y0 }); }, 500);
+    t = window.setTimeout(() => { fired = true; navigator.vibrate?.(10); openAt(ep(), x0, y0); }, 500);
   });
   el.addEventListener('pointermove', (e) => { if (t && Math.hypot(e.clientX - x0, e.clientY - y0) > 8) cancel(); });
   el.addEventListener('pointerup', cancel);
   el.addEventListener('pointercancel', cancel);
-  el.addEventListener('contextmenu', (e) => { e.preventDefault(); cancel(); setOpen({ ep: ep(), x: e.clientX, y: e.clientY }); });
+  el.addEventListener('contextmenu', (e) => { e.preventDefault(); cancel(); openAt(ep(), e.clientX, e.clientY); });
   // the hold must not also count as a tap on what is under the finger
   el.addEventListener('click', (e) => { if (fired) { e.preventDefault(); e.stopPropagation(); fired = false; } }, true);
 }
@@ -91,15 +93,15 @@ export function EpisodeMenuHost() {
   document.addEventListener('keydown', key);
   onCleanup(() => document.removeEventListener('keydown', key));
   return (
-    <Show when={open()}>
+    <Show when={open()} keyed>
       {(o) => {
-        const groups = items(o().ep), n = groups.reduce((k, g) => k + g.length, 0);
-        const left = Math.max(12, Math.min(o().x - 110, innerWidth - 232));
-        const top = Math.max(12, Math.min(o().y + 8, innerHeight - 24 - 46 * Math.max(1, n) - 9 * groups.length - 40));
+        const groups = o.groups, n = groups.reduce((k, g) => k + g.length, 0);
+        const left = Math.max(12, Math.min(o.x - 110, innerWidth - 232));
+        const top = Math.max(12, Math.min(o.y + 8, innerHeight - 24 - 46 * Math.max(1, n) - 9 * groups.length - 40));
         return (
           <div style="position: fixed; inset: 0; z-index: 60" onPointerDown={(e) => { if (e.target === e.currentTarget) close(); }} onContextMenu={(e) => { e.preventDefault(); close(); }}>
-            <div role="menu" aria-label={o().ep.title} style={`position: absolute; left: ${left}px; top: ${top}px; width: 220px; padding: 6px; border-radius: 18px; background: var(--card); box-shadow: 0 14px 40px rgba(23,21,26,0.22); display: flex; flex-direction: column; gap: 2px`}>
-              <div class="ellipsis" style="font-size: 12px; color: var(--sub); padding: 6px 10px 4px">{o().ep.title}</div>
+            <div role="menu" aria-label={o.ep.title} style={`position: absolute; left: ${left}px; top: ${top}px; width: 220px; padding: 6px; border-radius: 18px; background: var(--card); box-shadow: 0 14px 40px rgba(23,21,26,0.22); display: flex; flex-direction: column; gap: 2px`}>
+              <div class="ellipsis" style="font-size: 12px; color: var(--sub); padding: 6px 10px 4px">{o.ep.title}</div>
               <Show when={n} fallback={<div style="font-size: 14px; color: var(--sub); padding: 10px">No actions</div>}>
                 <For each={groups}>
                   {(g, gi) => (

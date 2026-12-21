@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { For, Show, createResource, createSignal, onCleanup, onMount } from 'solid-js';
+import { For, Show, createSignal, onCleanup, onSettled } from 'solid-js';
+import { createRequest } from '../../request';
 import { api, get, post, ApiError, type User } from '../../api';
 import { wipeLocal, stopPush } from '../../signout';
 import { me, showToast, updateMe, setMe, refresh, downloadPrefs } from '../../state';
@@ -30,17 +31,17 @@ export function Main() {
   const accent = () => u().accent || DEFAULT_ACCENT;
   const s = settings;
   const [size, setSize] = createSignal(sizeStep());
-  const [passkeys] = createResource(() => get<{ devices: unknown[] }>('/api/auth/devices').then((r) => r.devices.length).catch(() => 0));
-  const [ai] = createResource(() => get<{ jobs: { id: string; name: string; runs: string; via: string }[] }>('/api/ai').catch(() => null));
+  const [passkeys] = createRequest(() => get<{ devices: unknown[] }>('/api/auth/devices').then((r) => r.devices.length).catch(() => 0));
+  const [ai] = createRequest(() => get<{ jobs: { id: string; name: string; runs: string; via: string }[] }>('/api/ai').catch(() => null));
   // Apple devices that can transcribe (registered by the native app).
-  const [edgeDevices] = createResource(() => get<{ devices: { device: string; class: string; model: string }[]; server_enabled: boolean }>('/api/devices').catch(() => null));
+  const [edgeDevices] = createRequest(() => get<{ devices: { device: string; class: string; model: string }[]; server_enabled: boolean }>('/api/devices').catch(() => null));
   const deviceLine = () => {
     const d = edgeDevices()?.devices ?? [];
     const names = d.map((x) => ({ mac: 'Mac', iphone: 'iPhone', ipad: 'iPad' } as Record<string, string>)[x.class] ?? 'Apple device');
     return names.length === 1 ? `Your ${names[0]} transcribes episodes of your shows while charging, so this server does not have to.`
       : `Your ${names.length} devices transcribe episodes of your shows while charging, so this server does not have to.`;
   };
-  const [used] = createResource(() => platform.downloads.used().catch(() => null));
+  const [used] = createRequest(() => platform.downloads.used().catch(() => null));
   const prefs = () => downloadPrefs(u());
   const debugOn = () => (s().debug ?? u().is_admin) === true;
   const flipDebug = (on: boolean) => { setDebugEnabled(on); setSettings({ debug: on }); };
@@ -50,7 +51,7 @@ export function Main() {
   const onScheme = (e: MediaQueryListEvent) => setDark(e.matches);
   scheme.addEventListener('change', onScheme);
   onCleanup(() => scheme.removeEventListener('change', onScheme));
-  onMount(checkPush);
+  onSettled(() => { void checkPush(); });
 
   const pickTheme = (t: ThemeId | 'system') => updateMe({ theme: t }).catch((e) => failed(e));
   const pair = () => systemPair({ light: s().theme_light, dark: s().theme_dark });

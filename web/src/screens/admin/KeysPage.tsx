@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { For, Show, createEffect, createSignal, on } from 'solid-js';
+import { For, Show, createEffect, createSignal } from 'solid-js';
 import { del, post, put } from '../../api';
 import { navigate, route } from '../../router';
 import { LOOK, type AiState, type AiTest } from '../../ui/ai';
@@ -24,11 +24,16 @@ const KINDS = [
 
 export function KeysPage(p: { ai: AiState; setAi: (s: AiState) => void; limits: Limits | null; setLimits: (l: Limits) => void }) {
   const params = () => new URLSearchParams(route().split('?')[1] ?? '');
-  const [selected, setSelected] = createSignal(params().get('p') === 'desertant' ? 'desertant' : 'anthropic');
-  const [adding, setAdding] = createSignal(params().has('add') || !p.ai.keys.anthropic.has_key);
-  const [kind, setKind] = createSignal(selected());
+  // The selected provider follows the address (?p=); every pick also navigates there.
+  const [selected, setSelected] = createSignal<string>(() => (params().get('p') === 'desertant' ? 'desertant' : 'anthropic'));
+  // Until a choice is made here: the form is open for ?add, or while there is no Anthropic key,
+  // for the selected provider, with the current spend cap.
+  const [addingChoice, setAdding] = createSignal<boolean | null>(null);
+  const adding = () => addingChoice() ?? (params().has('add') || !p.ai.keys.anthropic.has_key);
+  const [kindChoice, setKind] = createSignal<string | null>(null);
+  const kind = () => kindChoice() ?? selected();
   const [key, setKey] = createSignal('');
-  const [limit, setLimit] = createSignal('');
+  const [limitChoice, setLimit] = createSignal<string | null>(null);
   const [test, setTest] = createSignal<(AiTest & { at: number }) | null>(null);
   const [formTest, setFormTest] = createSignal<AiTest | null>(null);
   const [busy, setBusy] = createSignal(false);
@@ -37,6 +42,7 @@ export function KeysPage(p: { ai: AiState; setAi: (s: AiState) => void; limits: 
   const anth = () => p.ai.keys.anthropic;
   const da = () => p.ai.keys.desertant;
   const capOf = () => p.ai.provider_limits?.anthropic ?? 0;
+  const limit = () => limitChoice() ?? (capOf() ? (capOf() / 1e6).toFixed(2) : '');
   const anthUsage = () => p.ai.usage.filter((u) => u.provider === 'anthropic');
   const anthErrors = () => (p.ai.failures?.chapters ?? 0) + (p.ai.failures?.sponsors ?? 0);
   const job = (id: string) => p.ai.jobs.find((j) => j.id === id);
@@ -65,17 +71,17 @@ export function KeysPage(p: { ai: AiState; setAi: (s: AiState) => void; limits: 
     try { const t = await post<AiTest>(`${BASE}/test`, { provider: 'anthropic' }); setTest({ ...t, at: Date.now() }); } catch (e) { failed(e); } finally { setBusy(false); }
   };
   // Check Anthropic when it is opened (one free request), at most every ten minutes.
-  createEffect(on(selected, (id) => {
+  createEffect(() => ({ id: selected(), due: !adding() && anth().has_key && Date.now() - (test()?.at ?? 0) > 600_000 }), ({ id, due }, prev) => {
+    if (prev && prev.id === id) return; // only when another provider is opened
     setRemoving(false);
-    if (id === 'anthropic' && !adding() && anth().has_key && Date.now() - (test()?.at ?? 0) > 600_000) runTest();
-  }));
+    if (id === 'anthropic' && due) void runTest();
+  });
 
   const openReplace = (id: string) => {
     setKind(id); setKey(''); setFormTest(null);
     setLimit(capOf() ? (capOf() / 1e6).toFixed(2) : '');
     setAdding(true);
   };
-  if (adding()) openReplace(kind());
   const runFormTest = async () => {
     setBusy(true);
     try { setFormTest(await post<AiTest>(`${BASE}/test`, { provider: 'anthropic', key: key().trim() })); } catch (e) { failed(e); } finally { setBusy(false); }
@@ -126,7 +132,7 @@ export function KeysPage(p: { ai: AiState; setAi: (s: AiState) => void; limits: 
           {(pr) => {
             const on = () => !adding() && selected() === pr.id;
             return (
-              <button aria-pressed={on()} onClick={() => { setAdding(false); setSelected(pr.id); navigate('/admin/ai/keys?p=' + pr.id, { replace: true }); }}
+              <button aria-pressed={on() ? 'true' : 'false'} onClick={() => { setAdding(false); setSelected(pr.id); navigate('/admin/ai/keys?p=' + pr.id, { replace: true }); }}
                 style={{ display: 'flex', 'align-items': 'center', gap: '14px', width: '100%', 'text-align': 'left', border: 0, font: 'inherit', color: 'var(--ink)', cursor: 'pointer', background: on() ? 'var(--tint)' : 'transparent', 'border-radius': '18px', padding: '12px 14px', 'margin-top': '4px' }}>
                 <Logo id={pr.id} size={40} />
                 <span style="flex: 1; min-width: 0">
@@ -150,7 +156,7 @@ export function KeysPage(p: { ai: AiState; setAi: (s: AiState) => void; limits: 
           <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px">
             <For each={KINDS}>
               {(k) => (
-                <button onClick={() => { setKind(k.id); setFormTest(null); }} aria-pressed={kind() === k.id}
+                <button onClick={() => { setKind(k.id); setFormTest(null); }} aria-pressed={kind() === k.id ? 'true' : 'false'}
                   style={{ height: '64px', 'border-radius': '16px', border: kind() === k.id ? '2px solid var(--accent-line)' : '2px solid transparent', background: 'var(--soft)', font: 'inherit', color: 'var(--ink)', cursor: 'pointer', 'text-align': 'left', padding: '0 12px' }}>
                   <span style="display: block; font-size: 14px; font-weight: 600">{k.name}</span><span style="display: block; font-size: 12px; color: var(--sub)">{k.sub}</span>
                 </button>
@@ -163,7 +169,7 @@ export function KeysPage(p: { ai: AiState; setAi: (s: AiState) => void; limits: 
             </div>
           }>
             <div class="sub" style="margin: 18px 0 8px">API key</div>
-            <input class="in" type="password" spellcheck={false} value={key()} onInput={(e) => { setKey(e.currentTarget.value); setFormTest(null); }} aria-label="API key" placeholder={anth().has_key ? 'Leave empty to keep the current key' : 'sk-ant-…'} />
+            <input class="in" type="password" spellcheck="false" value={key()} onInput={(e) => { setKey(e.currentTarget.value); setFormTest(null); }} aria-label="API key" placeholder={anth().has_key ? 'Leave empty to keep the current key' : 'sk-ant-…'} />
             <div style="font-size: 12px; color: var(--faint); margin-top: 6px">{KINDS[0].where}</div>
             <div class="sub" style="margin: 18px 0 8px">Monthly limit for this provider (optional)</div>
             <input class="in" inputmode="decimal" value={limit()} onInput={(e) => setLimit(e.currentTarget.value)} aria-label="Monthly limit in dollars"

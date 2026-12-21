@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { Show, createEffect, createSignal, on, onCleanup } from 'solid-js';
+import { Show, createEffect, createSignal, onCleanup } from 'solid-js';
 import { downloadInfo, progressOf } from './DownloadGlyph';
 
 // Download progress on an episode card (Queue, Inbox, show page, Downloads):
@@ -14,10 +14,10 @@ export function CardBar(p: { id: number }) {
   const state = () => d()?.state;
   const [fading, setFading] = createSignal(false);
   let t: number | undefined;
-  createEffect(on(state, (now, prev) => {
+  createEffect(state, (now, prev) => {
     if (now === 'done' && prev && prev !== 'done' && prev !== 'failed') { setFading(true); clearTimeout(t); t = window.setTimeout(() => setFading(false), 900); }
     else if (now !== 'done') setFading(false);
-  }));
+  });
   onCleanup(() => clearTimeout(t));
   const dashed = () => state() === 'queued' || state() === 'preparing';
   const solid = () => state() === 'downloading' || state() === 'paused';

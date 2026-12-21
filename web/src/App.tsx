@@ -33,14 +33,17 @@ export function App() {
   const onResize = () => setWidth(window.innerWidth);
   window.addEventListener('resize', onResize);
   onCleanup(() => window.removeEventListener('resize', onResize));
-  createEffect(() => document.documentElement.setAttribute('data-layout', layout()));
+  createEffect(layout, (l) => { document.documentElement.setAttribute('data-layout', l); });
   // /admin has its own full-width layout, without the sidebar.
-  createEffect(() => document.documentElement.toggleAttribute('data-full', route().startsWith('/admin')));
+  createEffect(() => route().startsWith('/admin'), (full) => { document.documentElement.toggleAttribute('data-full', full); });
   // Wide: the content keeps clear of the expanded player card, on whichever side it sits.
   createEffect(() => {
-    const s = document.documentElement.style, r = layout() === 'wide' && !route().startsWith('/admin') ? cardReserve() : 0;
-    s.setProperty('--cl', (card().side === 'left' ? r : 0) + 'px');
-    s.setProperty('--cr', (card().side === 'right' ? r : 0) + 'px');
+    const r = layout() === 'wide' && !route().startsWith('/admin') ? cardReserve() : 0;
+    return { r, side: card().side };
+  }, ({ r, side }) => {
+    const s = document.documentElement.style;
+    s.setProperty('--cl', (side === 'left' ? r : 0) + 'px');
+    s.setProperty('--cr', (side === 'right' ? r : 0) + 'px');
     s.setProperty('--fp-m', MARGIN + 'px');
   });
   const is = (p: string) => !!match(p, route());

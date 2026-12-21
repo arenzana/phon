@@ -37,7 +37,7 @@ export function Artwork() {
   const size = 'min(520px, calc(min(100vw, 480px) - 48px), calc(100dvh - 62px - 158px - 170px - var(--safe-top) - var(--safe-bottom)))';
   return (
     <div ref={playerSwipe} style="position: absolute; top: calc(62px + var(--safe-top)); left: 0; right: 0; bottom: calc(158px + var(--safe-bottom)); display: flex; flex-direction: column; justify-content: center; gap: 30px">
-      <button ref={(el) => longPress(el, () => ep()!)} onClick={() => flip() && setShowArtwork(!showArtwork())} aria-label={flip() ? (showArtwork() ? 'Show chapter art' : 'Show podcast art') : 'Artwork'} aria-disabled={!flip()}
+      <button ref={(el) => longPress(el, () => ep()!)} onClick={() => flip() && setShowArtwork(!showArtwork())} aria-label={flip() ? (showArtwork() ? 'Show chapter art' : 'Show podcast art') : 'Artwork'} aria-disabled={!flip() ? 'true' : 'false'}
         style={`border: 0; padding: 0; background: none; cursor: ${flip() ? 'pointer' : 'default'}; display: block; margin: 0 auto; border-radius: 24px`}>
         <span style={`position: relative; display: block; width: ${size}; height: ${size}; border-radius: 24px; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,0.35); background: color-mix(in srgb, var(--p-ink) 8%, transparent)`}>
           <Show when={pImg()}>

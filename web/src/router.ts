@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { createSignal } from 'solid-js';
+import { createSignal, flush } from 'solid-js';
 
 // A small history router: the app has a handful of screens and no nested data loading.
 const [path, setPathSignal] = createSignal(location.pathname + location.search);
@@ -15,6 +15,7 @@ function setPath(to: string, restore: number) {
   if (el) scrolls.set(prev, el.scrollTop);
   const apply = () => {
     setPathSignal(to);
+    flush(); // the new screen is in the DOM before its scroll is restored (and before a View Transition's snapshot)
     const p = page();
     if (p) p.scrollTop = restore;
   };

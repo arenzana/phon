@@ -69,11 +69,11 @@ export function ServerCard(p: { counts: JobCount[]; jobs: Job[]; feeds: Feed[]; 
     <section class="card" id="server">
       <h2 class="h2" style="margin-bottom: 14px">Server</h2>
       <div class="stats" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
-        <For each={stats()}>
+        <For each={stats()} keyed={false}>
           {(t) => (
             <div style="background: var(--soft); border-radius: 18px; padding: 14px">
-              <div style={{ 'font-size': '26px', 'font-weight': 600, 'font-variant-numeric': 'tabular-nums', color: t.fg }}>{t.value}</div>
-              <div style="font-size: 13px; color: var(--sub); margin-top: 2px">{t.label}</div>
+              <div style={{ 'font-size': '26px', 'font-weight': 600, 'font-variant-numeric': 'tabular-nums', color: t().fg }}>{t().value}</div>
+              <div style="font-size: 13px; color: var(--sub); margin-top: 2px">{t().label}</div>
             </div>
           )}
         </For>
@@ -167,15 +167,15 @@ export function LimitsCard(p: { limits: Limits; setLimits: (l: Limits) => void; 
   return (
     <section class="card" id="limits">
       <h2 class="h2" style="margin-bottom: 4px">Limits</h2>
-      <For each={rows()}>
+      <For each={rows()} keyed={false}>
         {(l, i) => (
-          <div style={{ padding: '14px 0', 'border-top': i() ? '1px solid var(--line)' : '0' }}>
+          <div style={{ padding: '14px 0', 'border-top': i ? '1px solid var(--line)' : '0' }}>
             <div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap">
-              <span style="font-size: 15px; font-weight: 600; flex: 1">{l.name}</span>
-              <span style="font-size: 14px; color: var(--sub); font-variant-numeric: tabular-nums">{l.used} of <Cap name={l.name} value={p.limits[l.key]} unit={l.unit} onSave={(v) => set(l.key, v)} /></span>
+              <span style="font-size: 15px; font-weight: 600; flex: 1">{l().name}</span>
+              <span style="font-size: 14px; color: var(--sub); font-variant-numeric: tabular-nums">{l().used} of <Cap name={l().name} value={p.limits[l().key]} unit={l().unit} onSave={(v) => set(l().key, v)} /></span>
             </div>
-            <div style="height: 6px; border-radius: 3px; background: var(--soft); margin-top: 10px"><div style={{ height: '6px', 'border-radius': '3px', width: share(l.raw, p.limits[l.key]), background: 'var(--accent-line)' }} /></div>
-            <div style="font-size: 12px; color: var(--faint); margin-top: 6px">{l.when}</div>
+            <div style="height: 6px; border-radius: 3px; background: var(--soft); margin-top: 10px"><div style={{ height: '6px', 'border-radius': '3px', width: share(l().raw, p.limits[l().key]), background: 'var(--accent-line)' }} /></div>
+            <div style="font-size: 12px; color: var(--faint); margin-top: 6px">{l().when}</div>
           </div>
         )}
       </For>

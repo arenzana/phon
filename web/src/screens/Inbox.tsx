@@ -16,7 +16,7 @@ export function Inbox() {
   const count = () => inbox().length;
   const arrive = arrivals();
   return (
-    <div class="screen" ref={(el) => keepScroll(el)}>
+    <div class="screen" ref={keepScroll()}>
       <TitleOrnament tab="inbox" />
       <div style="display: flex; align-items: flex-end; justify-content: space-between; min-height: 52px; padding: 8px 4px 0">
         <h1 class="serif" style="font-size: 26px; letter-spacing: -0.3px; line-height: 1.1">

@@ -2,8 +2,8 @@
 // Share a clip: the phone sheet (design canvas ClipSheet: edit → Next →
 // format → rendering, or the error) and the desktop popover next to the Now
 // Playing card's bar (ClipWeb.dc.html). Rendered once by App.
-import { For, Match, Show, Switch, createEffect, createMemo, createSignal, on, onCleanup, onMount } from 'solid-js';
-import { Portal } from 'solid-js/web';
+import { For, Match, Show, Switch, createEffect, createMemo, createSignal, onCleanup, onSettled } from 'solid-js';
+import { Portal } from '@solidjs/web';
 import { chapterAt, current, length } from '../player';
 import { me, showToast } from '../state';
 import { route } from '../router';
@@ -52,11 +52,11 @@ type Step = 'edit' | 'format' | 'rendering' | 'error' | 'ready';
 
 /** The state both layouts share: the clip, the format, the render and the share. */
 function flow(s: () => ClipSession) {
-  const [clip, setClipRaw] = createSignal<Clip>(startClip(s()));
-  let edited = false;
-  const setClip = (c: Clip) => { edited = true; setClipRaw(c); if (previewing()) stopPreview(); };
   // The transcript arrives after the editor opens: the default clip snaps to it then, unless already edited.
-  createEffect(on(() => s().sents, () => { if (!edited) setClipRaw(startClip(s())); }, { defer: true }));
+  const initial = createMemo(() => startClip(s()), { equals: (a, b) => a.start === b.start && a.end === b.end });
+  const [edited, setEdited] = createSignal<Clip | null>(null);
+  const clip = () => edited() ?? initial();
+  const setClip = (c: Clip) => { setEdited(c); if (previewing()) stopPreview(); };
   const [format, setFormat] = createSignal<Format>('square');
   const [capChoice, setCapChoice] = createSignal<boolean | null>(null);
   const hasTr = () => s().sents.length > 0;
@@ -181,7 +181,7 @@ function ClipSheet(p: { s: ClipSession }) {
   let panel!: HTMLElement;
   const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); closeClip(); } };
   const prev = document.activeElement as HTMLElement | null;
-  onMount(() => { document.addEventListener('keydown', key); panel.focus(); });
+  onSettled(() => { document.addEventListener('keydown', key); panel.focus(); });
   onCleanup(() => { document.removeEventListener('keydown', key); prev?.focus?.(); });
   const heading = () => ({ edit: 'Share a clip', format: 'Format', rendering: 'Format', error: 'Couldn’t make the clip', ready: 'Share a clip' } as const)[f.step()];
   const formatLike = () => f.step() === 'format' || f.step() === 'rendering';
@@ -223,7 +223,7 @@ function ClipSheet(p: { s: ClipSession }) {
               <div style="font-size: 14px; color: var(--sub); font-variant-numeric: tabular-nums; margin-top: 2px">{summary()}</div>
               <div role="radiogroup" aria-label="Format" style={`display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 16px; opacity: ${f.step() === 'rendering' ? 0.45 : 1}`}>
                 <For each={FORMATS}>{(x) => (
-                  <button role="radio" aria-checked={f.format() === x.id} disabled={f.step() === 'rendering'} onClick={() => f.setFormat(x.id)}
+                  <button role="radio" aria-checked={f.format() === x.id ? 'true' : 'false'} disabled={f.step() === 'rendering'} onClick={() => f.setFormat(x.id)}
                     style={`border: 0; padding: 10px 8px 12px; border-radius: 18px; background: var(--soft); box-shadow: ${f.format() === x.id ? 'inset 0 0 0 2px var(--c-accent)' : 'none'}; color: var(--ink); font: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 8px`}>
                     <Thumb s={p.s} tw={x.tw} th={x.th} art={x.art} />
                     <span style="font-size: 15px; font-weight: 600">{x.label}</span>
@@ -234,7 +234,7 @@ function ClipSheet(p: { s: ClipSession }) {
               <div style={`display: flex; align-items: center; justify-content: space-between; height: 52px; margin-top: 10px; border-bottom: 1px solid var(--soft2); opacity: ${f.step() === 'rendering' ? 0.45 : 1}`}>
                 <span style="display: flex; flex-direction: column"><span style="font-size: 16px; font-weight: 600">Captions</span>
                   <span style="font-size: 12px; color: var(--sub)">{!f.hasTr() ? 'Needs a transcript' : f.format() === 'audio' ? 'Video only' : 'From the transcript, word by word'}</span></span>
-                <button role="switch" aria-checked={f.captions()} aria-label="Captions" disabled={!f.capsAllowed() || f.step() === 'rendering'} onClick={() => f.setCaptions(!f.captions())}
+                <button role="switch" aria-checked={f.captions() ? 'true' : 'false'} aria-label="Captions" disabled={!f.capsAllowed() || f.step() === 'rendering'} onClick={() => f.setCaptions(!f.captions())}
                   style={`width: 50px; height: 30px; border-radius: 15px; border: 0; padding: 0; background: ${f.captions() ? 'var(--c-accent)' : 'var(--soft2)'}; position: relative; flex-shrink: 0; cursor: ${f.capsAllowed() ? 'pointer' : 'default'}`}>
                   <span style={`position: absolute; top: 3px; left: ${f.captions() ? 23 : 3}px; width: 24px; height: 24px; border-radius: 12px; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,0.25); transition: left 0.15s`} />
                 </button>
@@ -278,12 +278,12 @@ function ClipPopover(p: { s: ClipSession; anchor: DOMRect }) {
       f.togglePreview();
     }
   };
-  onMount(() => {
+  onSettled(() => {
     document.addEventListener('keydown', key);
     panel.focus();
     const ro = new ResizeObserver(() => setH(panel.offsetHeight));
     ro.observe(panel);
-    onCleanup(() => ro.disconnect());
+    return () => ro.disconnect();
   });
   onCleanup(() => { document.removeEventListener('keydown', key); prev?.focus?.(); });
   const mid = () => p.anchor.top + p.anchor.height / 2;
@@ -313,7 +313,7 @@ function ClipPopover(p: { s: ClipSession; anchor: DOMRect }) {
               <div style={`display: flex; align-items: center; gap: 12px; margin-top: 16px; ${f.step() === 'rendering' ? 'opacity: 0.45; pointer-events: none' : ''}`}>
                 <div role="radiogroup" aria-label="Format" style="flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 14px; background: var(--soft)">
                   <For each={FORMATS}>{(x) => (
-                    <button role="radio" aria-checked={f.format() === x.id} onClick={() => f.setFormat(x.id)}
+                    <button role="radio" aria-checked={f.format() === x.id ? 'true' : 'false'} onClick={() => f.setFormat(x.id)}
                       style={`height: 36px; border: 0; border-radius: 10px; background: ${f.format() === x.id ? 'var(--card)' : 'transparent'}; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; box-shadow: ${f.format() === x.id ? '0 1px 3px rgba(0,0,0,0.12)' : 'none'}`}>{x.label}</button>
                   )}</For>
                 </div>
@@ -353,7 +353,7 @@ function Suggestions(p: { s: ClipSession; f: { clip: () => Clip; setClip: (c: Cl
       <div style="font-size: 12px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; color: var(--sub); margin: 6px 2px 8px">Suggested by the show</div>
       <div class="hs" role="list" style="display: flex; gap: 8px; overflow-x: auto; margin-bottom: 6px; padding-bottom: 2px">
         <For each={p.s.bites}>{(b) => (
-          <button role="listitem" aria-pressed={on(b)} aria-label={`${b.title || 'Soundbite'}, ${clockOf(b.start)}, ${len(b)}`}
+          <button role="listitem" aria-pressed={on(b) ? 'true' : 'false'} aria-label={`${b.title || 'Soundbite'}, ${clockOf(b.start)}, ${len(b)}`}
             onClick={() => { p.f.setClip({ start: b.start, end: b.end }); p.onPick?.(); }}
             style={`flex-shrink: 0; max-width: 240px; min-height: 44px; padding: 8px 14px; border-radius: 14px; border: 0; cursor: pointer; font: inherit; text-align: left; background: ${on(b) ? 'var(--c-accent)' : 'var(--soft)'}; color: ${on(b) ? 'var(--c-on)' : 'var(--ink)'}`}>
             <div class="ellipsis" style="font-size: 14px; font-weight: 600">{b.title || 'Soundbite'}</div>
@@ -368,8 +368,11 @@ const clockOf = (t: number) => { const s = Math.floor(t); return `${Math.floor(s
 
 export function ClipHost() {
   const [anchor, setAnchor] = createSignal<DOMRect | null>(null);
-  const place = () => setAnchor(innerWidth >= 1200 && !route().startsWith('/player') ? anchorRect() : null);
-  createEffect(on(() => session()?.ep.id, place));
+  const place = (onPlayer = route().startsWith('/player')) => setAnchor(innerWidth >= 1200 && !onPlayer ? anchorRect() : null);
+  // Placed when a session opens (and on resize), where the route is then.
+  createEffect(() => ({ id: session()?.ep.id, onPlayer: route().startsWith('/player') }), ({ id, onPlayer }, prev) => {
+    if (!prev || prev.id !== id) place(onPlayer);
+  });
   const onResize = () => session() && place();
   addEventListener('resize', onResize);
   onCleanup(() => removeEventListener('resize', onResize));

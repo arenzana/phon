@@ -24,4 +24,4 @@ export function toggleTrailer(showId: number, n: number) {
 export function stopTrailer() { el?.pause(); setPlaying(''); }
 
 // The player starting again stops the trailer.
-createRoot(() => createEffect(() => { if (playing()) stopTrailer(); }));
+createRoot(() => createEffect(playing, (on) => { if (on) stopTrailer(); }));

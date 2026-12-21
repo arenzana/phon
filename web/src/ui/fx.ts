@@ -51,43 +51,49 @@ export function stabilize<T>(old: readonly T[] | undefined, next: T[], key: (t: 
  * the first visible [data-anchor] element moved. At the very top nothing is
  * held, so new items arrive in view. (Browsers' own scroll anchoring is off
  * for these scrollers: Safari has none, and two would fight.)
+ * Call it in the component and pass the result as the list's ref:
+ * ref={keepScroll()}; it stops when the component goes.
  */
-export function keepScroll(list: HTMLElement, scrollerOf: () => HTMLElement | null = () => scrollParent(list)) {
+export function keepScroll(scrollerOf: (list: HTMLElement) => HTMLElement | null = scrollParent): (list: HTMLElement) => void {
   let anchor: HTMLElement | null = null;
   let top = 0;
   let scroller: HTMLElement | null = null;
-  const pick = () => {
-    scroller = scroller ?? scrollerOf();
-    anchor = null;
-    if (!scroller || scroller.scrollTop <= 0) return;
-    const edge = scroller.getBoundingClientRect().top;
-    for (const el of list.querySelectorAll<HTMLElement>('[data-anchor]')) {
-      const r = el.getBoundingClientRect();
-      if (r.bottom > edge) { anchor = el; top = r.top; return; }
-    }
-  };
+  let mo: MutationObserver | undefined;
   const onScroll = () => pick();
-  const mo = new MutationObserver((records) => {
-    // Items moved (a reorder) are removed and added again: only real
-    // arrivals and departures shift what is above.
-    const added = new Set<Node>(), removed = new Set<Node>();
-    for (const r of records) { r.addedNodes.forEach((n) => added.add(n)); r.removedNodes.forEach((n) => removed.add(n)); }
-    const moved = added.size === removed.size && [...added].every((n) => removed.has(n));
-    if (!moved && scroller && anchor?.isConnected) {
-      const d = anchor.getBoundingClientRect().top - top;
-      if (Math.abs(d) > 0.5) scroller.scrollTop += d;
-    }
-    pick();
-  });
-  queueMicrotask(() => {
-    scroller = scrollerOf();
-    if (!scroller) return;
-    scroller.style.overflowAnchor = 'none';
-    scroller.addEventListener('scroll', onScroll, { passive: true });
-    pick();
-  });
-  mo.observe(list, { childList: true, subtree: true });
-  onCleanup(() => { mo.disconnect(); scroller?.removeEventListener('scroll', onScroll); });
+  let pick = () => {};
+  onCleanup(() => { mo?.disconnect(); scroller?.removeEventListener('scroll', onScroll); });
+  return (list) => {
+    pick = () => {
+      scroller = scroller ?? scrollerOf(list);
+      anchor = null;
+      if (!scroller || scroller.scrollTop <= 0) return;
+      const edge = scroller.getBoundingClientRect().top;
+      for (const el of list.querySelectorAll<HTMLElement>('[data-anchor]')) {
+        const r = el.getBoundingClientRect();
+        if (r.bottom > edge) { anchor = el; top = r.top; return; }
+      }
+    };
+    mo = new MutationObserver((records) => {
+      // Items moved (a reorder) are removed and added again: only real
+      // arrivals and departures shift what is above.
+      const added = new Set<Node>(), removed = new Set<Node>();
+      for (const r of records) { r.addedNodes.forEach((n) => added.add(n)); r.removedNodes.forEach((n) => removed.add(n)); }
+      const moved = added.size === removed.size && [...added].every((n) => removed.has(n));
+      if (!moved && scroller && anchor?.isConnected) {
+        const d = anchor.getBoundingClientRect().top - top;
+        if (Math.abs(d) > 0.5) scroller.scrollTop += d;
+      }
+      pick();
+    });
+    queueMicrotask(() => {
+      scroller = scrollerOf(list);
+      if (!scroller) return;
+      scroller.style.overflowAnchor = 'none';
+      scroller.addEventListener('scroll', onScroll, { passive: true });
+      pick();
+    });
+    mo.observe(list, { childList: true, subtree: true });
+  };
 }
 
 function scrollParent(el: HTMLElement): HTMLElement | null {

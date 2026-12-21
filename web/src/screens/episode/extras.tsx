@@ -40,7 +40,7 @@ export function TrailerCard(p: { showId: number; list: { n: number; title: strin
           {(t, i) => {
             const on = () => playingTrailer() === `${p.showId}/${t.n}`;
             return (
-              <button onClick={() => toggleTrailer(p.showId, t.n)} aria-pressed={on()}
+              <button onClick={() => toggleTrailer(p.showId, t.n)} aria-pressed={on() ? 'true' : 'false'}
                 style={`width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 0; border: 0; border-top: ${i() ? '1px solid var(--line)' : '0'}; background: none; font: inherit; font-size: 15px; color: var(--ink); text-align: left; cursor: pointer`}>
                 <span style="width: 32px; height: 32px; border-radius: 16px; background: var(--accent); color: var(--on-accent); display: flex; align-items: center; justify-content: center; flex-shrink: 0">
                   <Show when={on()} fallback={<svg style="width: 14px; height: 14px" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M8 4.5v15l12-7.5z" /></svg>}>

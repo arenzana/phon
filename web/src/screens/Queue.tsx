@@ -152,7 +152,7 @@ export function Queue() {
 
   const arrive = arrivals();
   return (
-    <div class="screen" ref={(el) => keepScroll(el)}>
+    <div class="screen" ref={keepScroll()}>
       <TitleOrnament tab="queue" />
       <div style="display: flex; align-items: flex-end; justify-content: space-between; min-height: 52px; padding: 8px 4px 0">
         <div>
@@ -209,18 +209,18 @@ export function Queue() {
                     <Stroke d={CROSS} size={18} width={2.2} join={false} />
                   </button>
                 </div>
-                <div ref={(el) => longPress(el, () => e)} onPointerDown={(ev) => press(ev, e)} onPointerMove={(ev) => pull(ev, e)} onPointerUp={(ev) => release(ev, e)} onPointerCancel={(ev) => release(ev, e)}
-                  on:click={{ capture: true, handleEvent: (ev: MouseEvent) => click(ev, e) }} onDragStart={(ev) => ev.preventDefault()}
+                <div ref={(el) => { longPress(el, () => e); el.addEventListener('click', (ev) => click(ev, e), { capture: true }); }} onPointerDown={(ev) => press(ev, e)} onPointerMove={(ev) => pull(ev, e)} onPointerUp={(ev) => release(ev, e)} onPointerCancel={(ev) => release(ev, e)}
+                  onDragStart={(ev) => ev.preventDefault()}
                   style={{ position: 'relative', background: 'var(--card)', 'border-radius': '22px', padding: '10px 4px 10px 10px', display: 'flex', gap: '14px', 'align-items': 'center', 'touch-action': 'pan-y', 'user-select': 'none', '-webkit-user-select': 'none',
                     transform: `translateX(${offset(e.id) * scale()}px)`, transition: slide()?.id === e.id ? 'none' : 'transform 0.2s ease',
                     'box-shadow': held() ? '0 12px 28px rgba(23,21,26,0.18)' : 'none',
                     opacity: !online() && !platform.downloads.isDownloaded(e.id) ? 0.5 : 1 }}>
                   <CardBar id={e.id} />
                   <button aria-label={'Play ' + e.title} onClick={() => playNow(e)} style="display: flex; flex-shrink: 0; border-radius: 14px; border: 0; padding: 0; background: var(--soft); cursor: pointer">
-                    <img src={art(e.id, 120)} alt="" loading="lazy" draggable={false} style="width: 60px; height: 60px; border-radius: 14px; object-fit: cover; flex-shrink: 0" />
+                    <img src={art(e.id, 120)} alt="" loading="lazy" draggable="false" style="width: 60px; height: 60px; border-radius: 14px; object-fit: cover; flex-shrink: 0" />
                   </button>
                   <div style="flex: 1; min-width: 0">
-                    <a {...link('/episode/' + e.id)} draggable={false} style="display: block; text-decoration: none; color: inherit">
+                    <a {...link('/episode/' + e.id)} draggable="false" style="display: block; text-decoration: none; color: inherit">
                       <div class="ellipsis" style="font-size: 13px; color: var(--sub)">{e.show_title}</div>
                       <div style="font-size: 16px; font-weight: 600; line-height: 1.25; margin: 2px 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{e.title}<Swearing e={e} /></div>
                     </a>

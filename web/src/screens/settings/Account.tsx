@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { For, Show, createResource, createSignal, onCleanup } from 'solid-js';
+import { For, Show, createSignal, onCleanup } from 'solid-js';
+import { createRequest } from '../../request';
 import { ApiError, del, get, patch, post } from '../../api';
 import { me, showToast, updateMe } from '../../state';
 import { addPasskey, deviceLabel, passkeysSupported } from '../../passkey';
@@ -17,14 +18,16 @@ const VIA: Record<string, string> = { passkey: 'passkey', invite: 'invite', link
 const small = 'height: 36px; padding: 0 12px; border-radius: 18px; border: 0; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; background: transparent; color: var(--sub)';
 
 export function Account() {
-  const [name, setName] = createSignal(me()?.name ?? '');
-  const [keys, { refetch, mutate }] = createResource(() => get<{ passkeys: Passkey[] }>('/api/auth/passkeys').then((r) => r.passkeys));
+  // What is typed; until then the account's name.
+  const [draft, setName] = createSignal<string | null>(null);
+  const name = () => draft() ?? me()?.name ?? '';
+  const [keys, { refetch, mutate }] = createRequest(() => get<{ passkeys: Passkey[] }>('/api/auth/passkeys').then((r) => r.passkeys));
   const [editing, setEditing] = createSignal<number | null>(null);
   const [label, setLabel] = createSignal('');
   const [adding, setAdding] = createSignal(false);
   const [deleting, setDeleting] = createSignal(false);
   const [busy, setBusy] = createSignal(false);
-  const [devices, { refetch: refetchDevices }] = createResource(() => get<{ devices: Device[] }>('/api/auth/devices').then((r) => r.devices));
+  const [devices, { refetch: refetchDevices }] = createRequest(() => get<{ devices: Device[] }>('/api/auth/devices').then((r) => r.devices));
   const [link, setLink] = createSignal<{ code: string; expires: number } | null>(null);
   const [now, setNow] = createSignal(Date.now());
   const tick = setInterval(() => setNow(Date.now()), 1000);

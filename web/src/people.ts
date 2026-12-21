@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The playing episode's podcast:person list (the episode's own, else the
 // show's), for speaker avatars in the transcript and chapters.
-import { createResource, createRoot } from 'solid-js';
+import { createRoot } from 'solid-js';
+import { createRequest } from './request';
 import { get, type Episode, type Show } from './api';
 import { current } from './player';
 import { persons } from './screens/episode/details';
 import type { Person } from './screens/episode/people';
 
-const [people] = createRoot(() => createResource(() => current()?.id, async (id): Promise<Person[]> => {
+const [people] = createRoot(() => createRequest(() => current()?.id, async (id): Promise<Person[]> => {
   const ep = await get<Episode>(`/api/episodes/${id}`).catch(() => null);
   if (!ep) return [];
   let list = persons(ep, undefined);

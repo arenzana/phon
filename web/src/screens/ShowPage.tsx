@@ -2,7 +2,7 @@
 import { funding, trailers } from './episode/details';
 import { LinkCard, TrailerCard } from './episode/extras';
 import { Swearing } from '../ui/Swearing';
-import { For, Show, createEffect, createMemo, createSignal, on, onCleanup } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, onCleanup, onSettled } from 'solid-js';
 import { del, get, patch, type DirectoryShow, type Episode, type Show as ShowT } from '../api';
 import { library, online, queue, setLibrary, setState, showToast } from '../state';
 import { back, link, match, navigate, route } from '../router';
@@ -65,31 +65,31 @@ export function ShowPage() {
   let busy = false;
   let sentinel!: HTMLDivElement;
 
-  const page = async (show: number) => {
-    if (busy || done()) return;
+  /** fresh: the first page of a show just opened (its list was emptied in the same update, not yet landed). */
+  const page = async (show: number, fresh = false) => {
+    if (busy || (!fresh && done())) return;
     busy = true;
     try {
-      const got = await get<Episode[]>(`/api/shows/${show}/episodes?limit=${PAGE}&offset=${episodes().length}`);
+      const got = await get<Episode[]>(`/api/shows/${show}/episodes?limit=${PAGE}&offset=${fresh ? 0 : episodes().length}`);
       if (show !== id()) return;
-      const have = new Set(episodes().map((e) => e.id));
-      setEpisodes([...episodes(), ...got.filter((e) => !have.has(e.id))]);
+      setEpisodes((list) => { const have = new Set(list.map((e) => e.id)); return [...list, ...got.filter((e) => !have.has(e.id))]; });
       if (got.length < PAGE) setDone(true);
       // A short page can leave the end in view, where the observer does not fire again.
       else requestAnimationFrame(() => { if (sentinel && sentinel.getBoundingClientRect().top < innerHeight + 600) page(show); });
     } catch { /* offline: the sentinel tries again when it comes back into view */ } finally { busy = false; }
   };
 
-  createEffect(on(id, (sid) => {
+  createEffect(id, (sid) => {
     setEpisodes([]); setDone(false); setMissing(false); setMore(false); setConfirm(false); setPodroll([]); busy = false;
     if (!sid) return;
     get<{ podroll: DirectoryShow[] }>(`/api/shows/${sid}/podroll`).then((r) => { if (sid === id()) setPodroll(r.podroll ?? []); }, () => {});
     get<ShowT>('/api/shows/' + sid).then((s) => { if (s.id === id()) setFetched(s); }, (e) => { if (e?.status === 404) setMissing(true); });
-    page(sid);
-  }));
+    void page(sid, true);
+  });
 
   // Next page when the end of the list comes near.
   const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) page(id()); }, { rootMargin: 600 + 'px 0px' }); // split so the px-to-rem step leaves it alone
-  createEffect(() => { if (sentinel) io.observe(sentinel); });
+  onSettled(() => { if (sentinel) io.observe(sentinel); });
   onCleanup(() => io.disconnect());
 
   // Swearing, per show: the show's audio override (design notes "Wake words and
@@ -98,7 +98,7 @@ export function ShowPage() {
   const setBleep = async (value: string) => {
     const s = show();
     if (!s) return;
-    const put = (v: ShowT) => { setFetched(v); setLibrary(library().map((x) => (x.id === v.id ? { ...x, ...v } : x))); };
+    const put = (v: ShowT) => { setFetched(v); setLibrary((list) => list.map((x) => (x.id === v.id ? { ...x, ...v } : x))); };
     const audio = { ...((s.audio as Record<string, any>) ?? {}) };
     if (value) audio.bleep = value; else delete audio.bleep;
     put({ ...s, audio });
@@ -112,7 +112,7 @@ export function ShowPage() {
   const setPrepare = async (value: Prepare) => {
     const s = show();
     if (!s) return;
-    const put = (v: ShowT) => { setFetched(v); setLibrary(library().map((x) => (x.id === v.id ? { ...x, ...v } : x))); };
+    const put = (v: ShowT) => { setFetched(v); setLibrary((list) => list.map((x) => (x.id === v.id ? { ...x, ...v } : x))); };
     put({ ...s, prepare: value });
     try {
       put(await patch<ShowT>('/api/shows/' + s.id, { prepare: value }));
@@ -125,7 +125,7 @@ export function ShowPage() {
   const flip = async (key: Toggle, value: boolean) => {
     const s = show();
     if (!s) return;
-    const put = (v: ShowT) => { setFetched(v); setLibrary(library().map((x) => (x.id === v.id ? { ...x, ...v } : x))); };
+    const put = (v: ShowT) => { setFetched(v); setLibrary((list) => list.map((x) => (x.id === v.id ? { ...x, ...v } : x))); };
     put({ ...s, [key]: value });
     try {
       put(await patch<ShowT>('/api/shows/' + s.id, { [key]: value }));
@@ -141,7 +141,7 @@ export function ShowPage() {
     if (!confirm()) { setConfirm(true); return; }
     try {
       await del('/api/shows/' + s.id);
-      setLibrary(library().filter((x) => x.id !== s.id));
+      setLibrary((list) => list.filter((x) => x.id !== s.id));
       navigate('/library', { replace: true });
       showToast({ text: 'Unsubscribed' });
     } catch {
@@ -192,7 +192,7 @@ export function ShowPage() {
             <h1 class="serif" style="margin: 18px 4px 0; font-size: 24px; line-height: 1.2; letter-spacing: -0.2px">{s().title}</h1>
 
             <Show when={about()}>
-              <button onClick={() => setMore(!more())} aria-expanded={more()}
+              <button onClick={() => setMore(!more())} aria-expanded={more() ? 'true' : 'false'}
                 style={{ display: '-webkit-box', '-webkit-box-orient': 'vertical', '-webkit-line-clamp': more() ? 'unset' : 3, overflow: 'hidden', 'text-align': 'left', background: 'none', border: 0, padding: 0, cursor: 'pointer',
                   'font-size': '15px', 'line-height': 1.5, color: 'var(--ink)', margin: '16px 4px 0', 'user-select': 'text', '-webkit-user-select': 'text', 'white-space': 'pre-line' }}>{about()}</button>
             </Show>
@@ -262,7 +262,7 @@ export function ShowPage() {
                   <div style="font-size: 13px; color: var(--sub); margin-top: 2px; display: flex; align-items: center; gap: 6px"><DownloadGlyph id={e.id} size={14} /><span class="ellipsis">{withNote(e.id, meta(e))}</span></div>
                 </a>
                 <Show when={e.has_audio}>
-                  <button class="rb" classList={{ acc: !queued(e) }} aria-label={queued(e) ? 'Remove from Queue' : 'Add to Queue'} aria-pressed={queued(e)} onClick={() => toggleQueue(e)}
+                  <button class={["rb", { acc: !queued(e) }]} aria-label={queued(e) ? 'Remove from Queue' : 'Add to Queue'} aria-pressed={queued(e) ? 'true' : 'false'} onClick={() => toggleQueue(e)}
                     style={queued(e) ? 'background: var(--sel); color: var(--on-sel)' : 'background: var(--accent); color: var(--on-accent)'}>
                     <Show when={queued(e)} fallback={<Stroke d={PLUS} size={17} width={2.4} join={false} />}><Stroke d={CHECK} size={17} width={2.4} /></Show>
                   </button>

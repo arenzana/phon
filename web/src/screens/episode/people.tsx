@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { For, Show, createSignal, onMount } from 'solid-js';
+import { For, Show, createSignal, onSettled } from 'solid-js';
 import { get, type Episode } from '../../api';
 import { metaLine } from '../../format';
 import { link } from '../../router';
@@ -40,7 +40,7 @@ export function Avatar(p: { name: string; image?: string; size: number; font: nu
 /** A person's episodes across the shows the user follows. */
 export function PersonSheet(p: { person: Person; index: number; here: Episode; onClose: () => void }) {
   const [list, setList] = createSignal<Episode[] | null>(null);
-  onMount(() => {
+  onSettled(() => {
     get<Episode[]>('/api/people?name=' + encodeURIComponent(p.person.name)).then((l) => setList(l.length ? l : [p.here]), () => setList([p.here]));
   });
   const c = pastel(p.index);

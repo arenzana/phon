@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { For, Show, createEffect, createMemo, createResource, createSignal, on } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
+import { createRequest } from '../../request';
 import { current, pending, position, seekTo, transcriptRev } from '../../player';
 import { arrivals, keepScroll, stabilize } from '../../ui/fx';
 import { get, put, type Transcript as T, type TranscriptSegment } from '../../api';
@@ -21,7 +22,7 @@ export function Transcript() {
   // only new or changed lines render again, and in place.
   let last: TranscriptSegment[] | undefined;
   let lastId = 0;
-  const [data, { refetch }] = createResource(() => ({ id: current()?.id, rev: transcriptRev() }), async ({ id }) => {
+  const [data, { refetch }] = createRequest(() => ({ id: current()?.id, rev: transcriptRev() }), async ({ id }: { id?: number; rev: number }) => {
     if (!id) return null;
     const t = await get<T>(`/api/episodes/${id}/transcript`).catch(() => null);
     if (t && Array.isArray(t.segments)) {
@@ -34,7 +35,7 @@ export function Transcript() {
   // speaker just arrived fades its colour bar in.
   const prevKeys = new Map<number, string>();
   let arrive = arrivals();
-  createEffect(on(() => current()?.id, () => { prevKeys.clear(); arrive = arrivals(); }, { defer: true }));
+  createEffect(() => current()?.id, () => { prevKeys.clear(); arrive = arrivals(); }, { defer: true });
   const [find, setFind] = createSignal('');
   const segs = createMemo<TranscriptSegment[]>(() => {
     const t = data.latest;
@@ -77,16 +78,17 @@ export function Transcript() {
   const hold = () => { heldUntil = Date.now() + 5000; };
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
   let first = true;
-  createEffect(on(cur, (i) => {
-    if (i < 0 || q() || Date.now() < heldUntil) return;
+  // Runs when the line changes (not when the search does).
+  createEffect(() => ({ i: cur(), searching: !!q() }), ({ i, searching }, prev) => {
+    if ((prev && prev.i === i) || i < 0 || searching || Date.now() < heldUntil) return;
     const el = box?.querySelector<HTMLElement>(`[data-i="${i}"]`);
     if (!el) return;
     el.scrollIntoView({ block: 'center', behavior: first || reduce.matches ? 'auto' : 'smooth' });
     first = false;
-  }));
+  });
 
   return (
-    <div ref={(el) => { box = el; keepScroll(el, () => el); }} class="hs" onWheel={hold} onTouchStart={hold} onKeyDown={hold}
+    <div ref={[(el) => { box = el; }, keepScroll((el) => el)]} class="hs" onWheel={hold} onTouchStart={hold} onKeyDown={hold}
       style="position: absolute; top: calc(62px + var(--safe-top)); left: 0; right: 0; bottom: calc(158px + var(--safe-bottom)); overflow-y: auto; padding: 10px 16px 24px">
       <QuoteBar box={() => box} segs={segs} ep={current} timed={timed} />
       <Show when={data.state === 'ready' || data.state === 'errored' || data.state === 'refreshing'}>

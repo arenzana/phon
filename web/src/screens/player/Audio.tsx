@@ -25,11 +25,11 @@ const pill = (on: boolean) => `height: 44px; border-radius: 22px; border: 0; fon
 export function Audio() {
   const showId = () => current()?.show_id ?? 0;
   const settings = () => effective(showId());
-  createEffect(() => {
-    const s = sleepAt();
+  createEffect(() => ({ s: sleepAt(), choice: sleepChoice() }), ({ s, choice }, prev) => {
+    if (prev && prev.s === s) return; // only when the timer changes
     if (s === null) setSleepChoice('Off');
     else if (s === 'chapter') setSleepChoice('Chapter');
-    else if (sleepChoice() === 'Off' || sleepChoice() === 'Chapter') setSleepChoice(s - Date.now() <= 15 * 60000 ? '15 m' : '30 m'); // set elsewhere
+    else if (choice === 'Off' || choice === 'Chapter') setSleepChoice(s - Date.now() <= 15 * 60000 ? '15 m' : '30 m'); // set elsewhere
   });
 
   const pickSpeed = (r: number) => {
@@ -37,8 +37,7 @@ export function Audio() {
     if (showId()) saveSpeed(showId(), r).catch(() => {});
   };
   const pickSleep = (label: string, v: number | 'chapter' | null) => {
-    sleepIn(v);
-    setSleepChoice(sleepAt() === null ? 'Off' : label);
+    setSleepChoice(sleepIn(v) === null ? 'Off' : label);
   };
   const flip = async (fx: Fx) => {
     if (!showId()) return;
@@ -50,7 +49,7 @@ export function Audio() {
       <div style={LBL}>Speed</div>
       <div style={PILLS}>
         <For each={SPEEDS}>
-          {([label, r]) => { const on = () => Math.abs(rate() - r) < 0.001; return <button onClick={() => pickSpeed(r)} aria-pressed={on()} style={pill(on())}>{label}</button>; }}
+          {([label, r]) => { const on = () => Math.abs(rate() - r) < 0.001; return <button onClick={() => pickSpeed(r)} aria-pressed={on() ? 'true' : 'false'} style={pill(on())}>{label}</button>; }}
         </For>
       </div>
 
@@ -60,7 +59,7 @@ export function Audio() {
           {(f) => {
             const on = () => FX[f.id].on(settings());
             return (
-              <button onClick={() => flip(f.id)} aria-pressed={on()}
+              <button onClick={() => flip(f.id)} aria-pressed={on() ? 'true' : 'false'}
                 style={`text-align: left; border: 0; cursor: pointer; font: inherit; color: ${on() ? 'var(--p-on)' : 'var(--p-ink)'}; background: ${on() ? 'var(--p-accent)' : 'color-mix(in srgb, var(--p-ink) 10%, transparent)'}; border-radius: 22px; padding: 14px; min-height: 96px; display: flex; flex-direction: column; justify-content: space-between`}>
                 <svg style="width: 26px; height: 26px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d={f.d}></path></svg>
                 <span style="font-size: 15px; font-weight: 600; margin-top: 10px">{f.label}</span>
@@ -73,7 +72,7 @@ export function Audio() {
       <div style={LBL}>Sleep</div>
       <div style={PILLS}>
         <For each={SLEEP}>
-          {([label, v]) => { const on = () => sleepChoice() === label; return <button onClick={() => pickSleep(label, v)} aria-pressed={on()} style={pill(on())}>{label}</button>; }}
+          {([label, v]) => { const on = () => sleepChoice() === label; return <button onClick={() => pickSleep(label, v)} aria-pressed={on() ? 'true' : 'false'} style={pill(on())}>{label}</button>; }}
         </For>
       </div>
     </div>

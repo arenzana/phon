@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, onCleanup, onSettled } from 'solid-js';
 import { api, get, post, type DirectoryShow, type SearchResult, type Show as ShowT } from '../api';
 import { library, online, refresh, setLibrary, showToast } from '../state';
 import { link, navigate, query } from '../router';
@@ -46,10 +46,10 @@ export function Search() {
     // Ties go to the alphabetically first language, as in the app.
     return Object.entries(n).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ?? '';
   });
-  onMount(() => { get<{ shows: DirectoryShow[] }>('/api/recommended').then((r) => setRecs(r.shows ?? []), () => {}); });
-  createEffect(on(lang, (l) => {
+  onSettled(() => { get<{ shows: DirectoryShow[] }>('/api/recommended').then((r) => setRecs(r.shows ?? []), () => {}); });
+  createEffect(lang, (l) => {
     get<{ shows: DirectoryShow[] }>('/api/trending?max=25' + (l ? '&lang=' + l : '')).then((r) => { if (l === lang()) setTrending(r.shows ?? []); }, () => {});
-  }));
+  });
   const followed = (title: string) => library().find((s) => norm(s.title) === norm(title));
   const subscribed = (r: SearchResult | DirectoryShow) => {
     const id = (r as DirectoryShow).show_id;
@@ -94,7 +94,7 @@ export function Search() {
     setAdding(url);
     try {
       const sh = await post<ShowT>('/api/subscriptions', { feed_url: url });
-      setLibrary([...library().filter((s) => s.id !== sh.id), sh]);
+      setLibrary((lib) => [...lib.filter((s) => s.id !== sh.id), sh]);
       showToast({ text: 'Subscribed' });
       if (open) navigate('/library/' + sh.id);
       refresh();
@@ -142,7 +142,7 @@ export function Search() {
   // The share target opens /search?url=…&text=…&title=…: a feed address goes
   // in the field, and a tap (Add by feed URL, or Go) subscribes; a page can
   // be shared to the app without anyone meaning to subscribe.
-  onMount(() => {
+  onSettled(() => {
     const p = query(), parts = ['url', 'text', 'title'].map((k) => p.get(k) ?? '').filter(Boolean);
     const asked = p.get('q')?.trim();
     if (asked) { navigate('/search', { replace: true }); pick(asked); return; } // a recommended show's tile
@@ -203,7 +203,7 @@ export function Search() {
         <label style="margin-top: 16px; height: 56px; border-radius: 28px; background: var(--card); border: 0; display: flex; align-items: center; gap: 10px; padding: 0 18px; box-shadow: 0 2px 8px rgba(28,26,23,0.05)">
           <svg style="width: 22px; height: 22px; color: var(--ink); flex-shrink: 0" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M17.5 11a6.5 6.5 0 1 1-13 0a6.5 6.5 0 1 1 13 0zM16 16l4.5 4.5" /></svg>
           <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Search podcasts</span>
-          <input ref={input} class="q" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck={false} placeholder="Podcasts, episodes, people or feed URL"
+          <input ref={input} class="q" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Podcasts, episodes, people or feed URL"
             value={q()} onInput={(ev) => typed(ev.currentTarget.value)} onPaste={pasted}
             style="flex: 1; min-width: 0; border: 0; outline: none; background: none; font: inherit; font-size: 17px; color: var(--ink); text-overflow: ellipsis" />
         </label>
@@ -242,7 +242,7 @@ export function Search() {
         </Show>
 
         <Show when={trending().length}>
-          <button onClick={() => setAllTrending(!allTrending())} aria-expanded={allTrending()}
+          <button onClick={() => setAllTrending(!allTrending())} aria-expanded={allTrending() ? 'true' : 'false'}
             style={'display: flex; align-items: center; gap: 6px; margin: 28px 8px 10px; padding: 0; height: 20px; border: 0; background: none; cursor: pointer; ' + label}>
             Trending
             <svg style={`width: 16px; height: 16px; color: var(--sub); transition: transform 0.2s; transform: rotate(${allTrending() ? 90 : 0}deg)`} viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d={CHEVRON} /></svg>

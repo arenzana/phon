@@ -73,7 +73,7 @@ export function ClipEditor(p: { s: ClipSession; clip: () => Clip; setClip: (c: C
   const nudgeBtn = (edge: Edge, d: number, label: string, text: string) => {
     const ok = () => canNudge(p.clip(), edge, d, dur());
     return (
-      <button onClick={() => p.setClip(nudge(p.clip(), edge, d, dur()))} aria-label={label} aria-disabled={!ok()}
+      <button onClick={() => p.setClip(nudge(p.clip(), edge, d, dur()))} aria-label={label} aria-disabled={!ok() ? 'true' : 'false'}
         style={`height: 40px; min-width: 52px; padding: 0 10px; border-radius: 20px; border: 0; background: var(--soft); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: ${ok() ? 'pointer' : 'default'}; opacity: ${ok() ? 1 : 0.4}`}>{text}</button>
     );
   };
