@@ -262,14 +262,14 @@ export function EpisodeInfo() {
             <Show when={people().length}>
               <Label>People</Label>
               <div class="hs" style="display: flex; gap: 18px; overflow-x: auto; margin: 0 -16px; padding: 0 20px">
-                <For each={people()}>
+                <For each={people()} keyed={false}>
                   {(p, i) => {
-                    const c = pastel(i());
+                    const c = () => pastel(i);
                     return (
-                      <button onClick={() => setPerson(i())} style="width: 76px; flex-shrink: 0; align-self: flex-start; text-align: center; color: var(--ink); border: 0; background: none; padding: 0; font: inherit; cursor: pointer">
-                        <Avatar name={p.name} image={p.image} size={64} font={20} bg={c[0]} fg={c[1]} />
-                        <div style="font-size: 13px; font-weight: 600; margin-top: 8px; line-height: 1.2">{p.name}</div>
-                        <div style="font-size: 12px; color: var(--sub); margin-top: 2px">{roleName(p.role)}</div>
+                      <button onClick={() => setPerson(i)} style="width: 76px; flex-shrink: 0; align-self: flex-start; text-align: center; color: var(--ink); border: 0; background: none; padding: 0; font: inherit; cursor: pointer">
+                        <Avatar name={p().name} image={p().image} size={64} font={20} bg={c()[0]} fg={c()[1]} />
+                        <div style="font-size: 13px; font-weight: 600; margin-top: 8px; line-height: 1.2">{p().name}</div>
+                        <div style="font-size: 12px; color: var(--sub); margin-top: 2px">{roleName(p().role)}</div>
                       </button>
                     );
                   }}

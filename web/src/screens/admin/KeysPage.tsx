@@ -71,9 +71,10 @@ export function KeysPage(p: { ai: AiState; setAi: (s: AiState) => void; limits: 
     try { const t = await post<AiTest>(`${BASE}/test`, { provider: 'anthropic' }); setTest({ ...t, at: Date.now() }); } catch (e) { failed(e); } finally { setBusy(false); }
   };
   // Check Anthropic when it is opened (one free request), at most every ten minutes.
-  createEffect(selected, (id) => {
+  createEffect(() => ({ id: selected(), due: !adding() && anth().has_key && Date.now() - (test()?.at ?? 0) > 600_000 }), ({ id, due }, prev) => {
+    if (prev && prev.id === id) return; // only when another provider is opened
     setRemoving(false);
-    if (id === 'anthropic' && !adding() && anth().has_key && Date.now() - (test()?.at ?? 0) > 600_000) void runTest();
+    if (id === 'anthropic' && due) void runTest();
   });
 
   const openReplace = (id: string) => {

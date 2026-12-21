@@ -368,8 +368,11 @@ const clockOf = (t: number) => { const s = Math.floor(t); return `${Math.floor(s
 
 export function ClipHost() {
   const [anchor, setAnchor] = createSignal<DOMRect | null>(null);
-  const place = () => setAnchor(innerWidth >= 1200 && !route().startsWith('/player') ? anchorRect() : null);
-  createEffect(() => session()?.ep.id, () => { place(); });
+  const place = (onPlayer = route().startsWith('/player')) => setAnchor(innerWidth >= 1200 && !onPlayer ? anchorRect() : null);
+  // Placed when a session opens (and on resize), where the route is then.
+  createEffect(() => ({ id: session()?.ep.id, onPlayer: route().startsWith('/player') }), ({ id, onPlayer }, prev) => {
+    if (!prev || prev.id !== id) place(onPlayer);
+  });
   const onResize = () => session() && place();
   addEventListener('resize', onResize);
   onCleanup(() => removeEventListener('resize', onResize));

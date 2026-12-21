@@ -78,8 +78,9 @@ export function Transcript() {
   const hold = () => { heldUntil = Date.now() + 5000; };
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
   let first = true;
-  createEffect(cur, (i) => {
-    if (i < 0 || q() || Date.now() < heldUntil) return;
+  // Runs when the line changes (not when the search does).
+  createEffect(() => ({ i: cur(), searching: !!q() }), ({ i, searching }, prev) => {
+    if ((prev && prev.i === i) || i < 0 || searching || Date.now() < heldUntil) return;
     const el = box?.querySelector<HTMLElement>(`[data-i="${i}"]`);
     if (!el) return;
     el.scrollIntoView({ block: 'center', behavior: first || reduce.matches ? 'auto' : 'smooth' });

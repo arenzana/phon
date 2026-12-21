@@ -103,18 +103,18 @@ export function Details(p: { rows: Row[] }) {
     <>
       <Label>Details</Label>
       <div style="background: var(--card); border-radius: 22px; padding: 4px 16px">
-        <For each={p.rows}>
+        <For each={p.rows} keyed={false}>
           {(d, i) => {
-            const v = d.accent ? 'text-align: right; color: var(--accent-text); font-weight: 600' : 'text-align: right; color: var(--ink); font-weight: 400';
+            const v = () => d().accent ? 'text-align: right; color: var(--accent-text); font-weight: 600' : 'text-align: right; color: var(--ink); font-weight: 400';
             return (
-              <div style={`display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 0; border-top: ${i() ? '1px solid var(--line)' : '0'}; font-size: 15px`}>
-                <span style="color: var(--sub)">{d.k}</span>
-                {d.onClick ? (
-                  <button onClick={d.onClick} style={`${v}; border: 0; background: none; font: inherit; padding: 12px 0 12px 16px; margin: -12px 0; cursor: pointer`}>{d.v}</button>
-                ) : d.href ? (
-                  <a href={d.href} target="_blank" rel="noopener noreferrer" style={`${v}; text-decoration: none`}>{d.v}</a>
+              <div style={`display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 0; border-top: ${i ? '1px solid var(--line)' : '0'}; font-size: 15px`}>
+                <span style="color: var(--sub)">{d().k}</span>
+                {d().onClick ? (
+                  <button onClick={() => d().onClick?.()} style={`${v()}; border: 0; background: none; font: inherit; padding: 12px 0 12px 16px; margin: -12px 0; cursor: pointer`}>{d().v}</button>
+                ) : d().href ? (
+                  <a href={d().href} target="_blank" rel="noopener noreferrer" style={`${v()}; text-decoration: none`}>{d().v}</a>
                 ) : (
-                  <span style={v}>{d.v}</span>
+                  <span style={v()}>{d().v}</span>
                 )}
               </div>
             );
