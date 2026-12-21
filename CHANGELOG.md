@@ -8,6 +8,14 @@ raise `api_level` in `GET /api/server`.
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-21
+
+### Changed
+
+- **Web**: the web app runs on Solid 2.0 (solid-js 2, @solidjs/web,
+  @solidjs/vite-plugin 3). Screens and behaviour are unchanged. The script is
+  about 11 kB larger gzipped.
+
 ## [0.1.1] - 2026-12-21
 
 ### Changed
