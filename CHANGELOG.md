@@ -8,6 +8,8 @@ raise `api_level` in `GET /api/server`.
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-21
+
 ### Added
 
 - **Voice matching.** When you name a speaker, Phon learns their voice for you on that show and names them by voice in its other episodes ("by voice", correctable like any automatic name). A name a speaker says themselves still wins, and your own names win over both. Voices are made on your server by Parakeet's new speaker model (3D-Speaker CAM++, Apache-2.0, 28 MB, downloaded by `parakeet-models` on the next start), never leave it, are deleted with your account, and can be forgotten one by one (`GET /api/voices`, `DELETE /api/voices/{id}`). New: `by: "voice"` on transcript speakers; `phon ai voices --missing` makes voice summaries for episodes labelled before. Needs speaker labels (Voz). Rebuild Parakeet (`docker compose build parakeet`) to get it. In the web app, "by voice" shows next to such names (the rename editor can forget the voice), and Settings › Speakers › Voices lists learnt voices with Forget.
