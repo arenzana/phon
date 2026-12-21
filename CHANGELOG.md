@@ -8,6 +8,16 @@ raise `api_level` in `GET /api/server`.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-21
+
+### Changed
+
+- **Web**: at phone width, the title ornament fills the header down to the
+  first card. Its rings sweep through the space beside the title and fade
+  behind the title, filter chips and section labels.
+- **Docker image**: the runtime base is Alpine 3.25, which brings ffmpeg 9.1.
+- Development dependencies of the web app updated (Vitest 5, happy-dom 21).
+
 ## [0.1.0] - 2026-12-21
 
 The first public release.
