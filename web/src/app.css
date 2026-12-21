@@ -17,7 +17,7 @@ button { font: inherit; color: inherit; -webkit-user-select: none; user-select: 
    (design canvas PhonDarkRules). Otherwise --accent-ring is none. */
 .acc { outline: var(--accent-ring); outline-offset: 2px; }
 /* The selected tab (dock, top tabs): only a quiet hairline, see --tab-ring. */
-.tab-on { outline: var(--tab-ring); outline-offset: 2px; }
+.tab-on { outline: var(--tab-ring); outline-offset: 1.5px; }
 button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }
 img { -webkit-user-drag: none; -webkit-touch-callout: none; }
 h1, h2, h3, p { margin: 0; }
