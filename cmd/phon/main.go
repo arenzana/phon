@@ -724,10 +724,11 @@ func sameSite(origins []string, next http.Handler) http.Handler {
 // through /api/art, but img-src also takes https: and data: for artwork a
 // client shows straight from the publisher. style-src-attr allows the inline
 // style attributes the SolidJS templates use; <style> elements and scripts
-// must come from Phon itself. A page may set its own, stricter policy
+// must come from Phon itself. media-src takes data: for the moment of
+// silence the player plays inside a tap to unlock audio on iOS (player.ts). A page may set its own, stricter policy
 // (the privacy page does).
 const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; " +
-	"img-src 'self' https: data:; media-src 'self'; connect-src 'self'; font-src 'self'; worker-src 'self'; manifest-src 'self'; " +
+	"img-src 'self' https: data:; media-src 'self' data:; connect-src 'self'; font-src 'self'; worker-src 'self'; manifest-src 'self'; " +
 	"object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 
 // permissionsPolicy turns off browser features Phon never uses. Passkeys
