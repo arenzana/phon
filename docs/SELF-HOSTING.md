@@ -123,6 +123,17 @@ Episodes with the publisher's chapters or transcripts cost less. Each covered pe
 The native Apple app is developed separately and is not part of this repository. It talks to a Phon server through the documented API ([api.md](api.md)), so it can connect to yours where the app lets you choose the server.
 
 - **Signing in.** Passkeys work in the web app on your domain. The native app's passkeys are bound to the domains it is built with, so on your server people sign in with a code instead, which gives that device a sign-in that lasts until it is revoked: the invite link's code for a new account, "Link a device" (Settings › Account) from a device that is already signed in, or a recovery code an admin makes under Users. Every signed-in device is listed under Settings › Account › Devices.
+- **Finding your server.** In the app's server field, people can type the address of your Phon server, or any domain you control that points to it:
+  1. The app first asks `<what was typed>/api/me` and keeps the address it ends up at after redirects. So a redirect from that domain's `/api/me` to your server works.
+  2. Failing that, it reads `https://<domain>/.well-known/phon-server`, which should return HTTP 200 with `{"server": "https://phon.example.org"}` as `application/json`. A plain-text body holding just the URL also works.
+
+  The address named there must use https (http only if the person typed http) and must answer `/api/me` like a Phon server; the app follows one such hop, no more. For example, serve the file on `example.org` so people can type `example.org` while Phon runs on `phon.example.org`. With nginx:
+
+      location = /.well-known/phon-server {
+          default_type application/json;
+          return 200 '{"server": "https://phon.example.org"}';
+      }
+
 - **Notifications to the native app** go through the Phon push relay (push.phon.fm), because only the official app's key can reach Apple. Your server encrypts each notification to the device's own key before it leaves, so the relay sees the device token and an encrypted blob, not what it says ([what the relay sees, and its fair-use terms](CONFIGURATION.md#notifications-and-the-push-relay)). Your server registers with the relay by itself on first start (no account needed). Set `PHON_PUSH_RELAY=off` to turn this off: the app then gets no notifications from your server, though it still syncs when opened. If you build the app under your own bundle id with your own APNs key, set `PHON_APNS_KEY` (or `PHON_APNS_KEY_FILE`), `PHON_APNS_KEY_ID`, `PHON_APNS_TEAM_ID` and `PHON_APNS_TOPIC` and the relay is not used. Web push works on every server.
 
 ## Backups and upgrades
