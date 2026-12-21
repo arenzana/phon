@@ -8,6 +8,10 @@ raise `api_level` in `GET /api/server`.
 
 ## [Unreleased]
 
+### Changed
+
+- **Web**: the selected tab (phone dock, desktop top tabs) no longer has a bright ring on dark themes with Burgundy; a quiet hairline (paper at 14%, as in the native app) keeps its shape, and the selected icon is drawn heavier.
+
 ## [0.1.3] - 2026-12-21
 
 ### Added

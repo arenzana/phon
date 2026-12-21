@@ -93,6 +93,10 @@ export function applyTheme(choice: ThemeChoice, accent: string, pair: SystemPair
   s.setProperty('--accent-track', paper ? PAPER_TRACK : `color-mix(in srgb, ${fill} 18%, transparent)`);
   s.setProperty('--on-accent', paper ? PAPER : '#FFFFFF'); // glyphs and labels on accent fills
   s.setProperty('--accent-ring', paper ? '1.5px solid rgba(251,249,246,0.85)' : 'none');
+  // The selected tab needs no bright ring: the fill and the heavier icon mark
+  // it. A quiet hairline (paper at 14%, as in the native app) keeps the
+  // Burgundy shape defined on a dark bar.
+  s.setProperty('--tab-ring', paper ? '1px solid rgba(251,249,246,0.14)' : 'none');
   s.setProperty('--knob-on', paper ? PAPER : 'var(--card)');
   s.setProperty('--tint', t.dark ? mix(fill, t.bg, 0.72) : mix(fill, '#FFFFFF', 0.86));
   document.documentElement.dataset.theme = id;

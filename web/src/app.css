@@ -16,6 +16,8 @@ button { font: inherit; color: inherit; -webkit-user-select: none; user-select: 
    paper hairline (2 px gap, 1.5 px paper at 85%): Burgundy on Night is 1.7:1
    (design canvas PhonDarkRules). Otherwise --accent-ring is none. */
 .acc { outline: var(--accent-ring); outline-offset: 2px; }
+/* The selected tab (dock, top tabs): only a quiet hairline, see --tab-ring. */
+.tab-on { outline: var(--tab-ring); outline-offset: 1.5px; }
 button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }
 img { -webkit-user-drag: none; -webkit-touch-callout: none; }
 h1, h2, h3, p { margin: 0; }
@@ -110,7 +112,7 @@ html[data-layout='wide'] .cards { display: grid; grid-template-columns: repeat(a
 .top-tabs-pill a { height: 100%; padding: 0 16px; border-radius: 999px; display: flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 600; color: var(--icon); text-decoration: none; }
 .top-tabs-pill a svg { color: var(--sub); }
 .top-tabs-pill a:hover:not([aria-current]) { background: var(--soft); }
-.top-tabs-pill a[aria-current] { background: var(--accent); color: var(--on-accent); outline-offset: -3.5px; }
+.top-tabs-pill a[aria-current] { background: var(--accent); color: var(--on-accent); outline-offset: -1px; }
 .top-tabs-pill a[aria-current] svg { color: var(--on-accent); }
 
 /* The floating player card (PhonNavOptions spec): paper at 94% on light, #2B2824 at 94% on dark. */

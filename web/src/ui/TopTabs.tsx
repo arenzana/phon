@@ -15,8 +15,8 @@ export function TopTabs() {
           {(t) => {
             const on = () => activeTab() === t.id;
             return (
-              <a {...link(t.href)} aria-current={on() ? 'page' : undefined} class={on() ? 'acc' : ''}>
-                <Stroke d={TAB_ICONS[t.id]} size={19} />
+              <a {...link(t.href)} aria-current={on() ? 'page' : undefined} class={on() ? 'tab-on' : ''}>
+                <Stroke d={TAB_ICONS[t.id]} size={19} width={on() ? 2.4 : 2} />
                 <span>{t.label}</span>
               </a>
             );
