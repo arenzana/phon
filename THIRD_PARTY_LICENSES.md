@@ -80,5 +80,5 @@ The Docker image is based on Alpine Linux and installs `ffmpeg`, `ca-certificate
 
 | Component | Licence | Notes |
 |---|---|---|
-| `deploy/parakeet` | AGPL-3.0-or-later (this repository); uses sherpa-onnx (Apache-2.0) | The NVIDIA Parakeet TDT 0.6B v3 model (CC-BY-4.0) is downloaded at install time, not shipped |
+| `deploy/parakeet` | AGPL-3.0-or-later (this repository); uses sherpa-onnx (Apache-2.0) | The NVIDIA Parakeet TDT 0.6B v3 model (CC-BY-4.0) and the 3D-Speaker CAM++ speaker model (Apache-2.0, Alibaba DAMO Academy; ONNX export by sherpa-onnx; trained on VoxCeleb2) are downloaded at install time, not shipped |
 | `deploy/voz` | MIT (this repository) | Optional. Uses the Desert Ant Labs SDK under its own source-available licence; it is built on your machine and never distributed. Enabling it means accepting Desert Ant Labs' terms |

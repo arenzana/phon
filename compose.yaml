@@ -42,7 +42,7 @@ services:
 
   # Parakeet speech to text (NVIDIA parakeet-tdt-0.6b-v3 through sherpa-onnx,
   # on the CPU), built from deploy/parakeet. Reachable only from phon, on the
-  # internal ai network, with no published port. Its model files (about 650 MB)
+  # internal ai network, with no published port. Its model files (about 680 MB)
   # live in the parakeet-models volume, or in a host directory if you set
   # PARAKEET_MODELS to a path; parakeet-models below fills it on first start.
   parakeet:
@@ -89,6 +89,14 @@ services:
           wget -qO silero_vad.onnx.part $$r/silero_vad.onnx
           echo "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6  silero_vad.onnx.part" | sha256sum -c
           mv silero_vad.onnx.part silero_vad.onnx
+        fi
+        # Voice summaries for matching named speakers in later episodes:
+        # 3D-Speaker CAM++ (Apache-2.0), about 28 MB.
+        v=3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx
+        if [ ! -f $$v ]; then
+          wget -qO $$v.part https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/$$v
+          echo "98daf9bcf1c8abf3db374fec4c27a5eda7c58705bb3f180d057b085a72a88bb5  $$v.part" | sha256sum -c
+          mv $$v.part $$v
         fi
         echo "parakeet models ready"
 

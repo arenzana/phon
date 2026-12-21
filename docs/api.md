@@ -1202,7 +1202,7 @@ Our own transcripts get the feed's spelling of names: the chapters call also lis
 Phon's own transcripts carry speaker labels from Desert Ant Who, made by the server after each transcript or sent by the device that transcribed (see [Edge transcription](#edge-transcription)). Segments are split where the speaker changes.
 
 - `segments[].speaker_id` is stable for the episode: `s1`, `s2`, … numbered by talk time (`s1` talks most, so the main host is usually `s1`). Speakers with under 1% of the talk time are dropped before labelling (phantom clusters); their words go to the nearest speaker. After a merge, merged segments carry the id they were merged into.
-- `segments[].speaker` is the name to show, resolved for the signed-in user, in this order: the name the user gave (`by: "you"`); a feed person the speaker introduced themselves as ("I'm Casey", "this is Marco Arment", matched against `podcast:person` names, the feed's author and names the user gave on the show's other episodes; `by: "intro"`); the feed's only `podcast:person` when there is one speaker (`by: "only"`); the name the chapters call gave (`by: "ai"`: Sonnet reads the transcript with speaker ids and picks from the feed's people, or, when the feed lists none, only names clearly said in the transcript, such as a speaker being addressed by name; for episodes with the publisher's chapters the call asks for names only); otherwise `Speaker 2` (`by: "default"`). Speaker labels always come before the chapters call, so the names usually arrive with the chapters.
+- `segments[].speaker` is the name to show, resolved for the signed-in user, in this order: the name the user gave (`by: "you"`); a feed person the speaker introduced themselves as ("I'm Casey", "this is Marco Arment", matched against `podcast:person` names, the feed's author and names the user gave on the show's other episodes; `by: "intro"`); a name the user gave a speaker of the show's other episodes whose voice this speaker's matches (`by: "voice"`, see [voice matching](#voice-matching)); the feed's only `podcast:person` when there is one speaker (`by: "only"`); the name the chapters call gave (`by: "ai"`: Sonnet reads the transcript with speaker ids and picks from the feed's people, or, when the feed lists none, only names clearly said in the transcript, such as a speaker being addressed by name; for episodes with the publisher's chapters the call asks for names only); otherwise `Speaker 2` (`by: "default"`). Speaker labels always come before the chapters call, so the names usually arrive with the chapters.
 - `speakers` lists each speaker after merges, most talk first; `share` is the part of the talk time (0–1).
 - A publisher's transcript keeps its own `speaker` labels and has no `speaker_id`; `speakers` is `[]`. Clients match a label to a `podcast:person` by full name, else by first name when exactly one person has it (Buzzsprout labels "Kevin"; two people named Sam match neither); a label with a surname must match in full. The web and the app do this the same way.
 
@@ -1233,9 +1233,29 @@ Who can call it: users who can see the episode. Names a speaker or merges two, f
 
 Response `200 {"speakers": [...]}`: the episode's resolved `speakers` list as in the transcript. Reload the transcript to get the renamed segments. The user's other devices get a `sync` event.
 
-Who's speaker numbers hold within one episode, so a name is stored for that episode. A name given on a show also reaches the show's other episodes when a speaker there introduces themselves by that name.
+Who's speaker numbers hold within one episode, so a name is stored for that episode. A name given on a show also reaches the show's other episodes when a speaker there introduces themselves by that name, or sounds like the speaker named ([voice matching](#voice-matching)). Naming a speaker teaches the server that voice under the name; clearing or changing the name takes it back.
 
 Errors: `400` for a missing `episode_id` or `speaker_id`, neither `name` nor `merge_into`, an episode of another show, or a looping merge. `404` when the user cannot see the episode.
+
+### Voice matching
+
+When the server's Parakeet has its speaker model (`deploy/parakeet`, 3D-Speaker CAM++), every speaker-labelled episode gets one voice summary per speaker, made on the server from up to a minute of that speaker's speech. A name a user gives a speaker keeps that voice under the name, for that user and that show only. In the show's other episodes, a speaker without a name of their own whose voice is close enough to one kept (cosine similarity at least 0.75, and 0.05 more than any other kept voice) gets the name with `by: "voice"`. A name the speaker says (`intro`) and the user's own names win over it; it wins over `only` and `ai`, which give the name up when they used it for another speaker. Voice summaries never leave the server: no endpoint returns them. They are deleted with the account, or when the user forgets the voice.
+
+### `GET /api/voices`
+
+Who can call it: any signed-in user. The voices the user's names taught the server, by show and name; `?show=ID` keeps one show's.
+
+```json
+{"voices": [{"id": 4, "show_id": 9, "show_title": "Accidental Tech Podcast", "name": "Casey Liss",
+             "episodes": 3, "ready": true, "updated_at": 1797879136872}]}
+```
+
+- `episodes`: how many episodes it was learnt from.
+- `ready`: `false` until one of them has a voice summary (the episode was labelled before voice matching, or its summary is still being made).
+
+### `DELETE /api/voices/{id}`
+
+Forgets a voice: no speaker is named by it any more. The names the user gave stay; naming that person again starts a new voice. Response `204`; `404` for another user's or an unknown voice. The user's other devices get a `sync` event.
 
 ---
 

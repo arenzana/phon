@@ -193,6 +193,8 @@ func (s *Server) Routes(mux *http.ServeMux) {
 	h("GET /api/episodes/{id}/transcript", s.transcript)
 	h("GET /api/shows/{id}/speakers", s.showSpeakers)
 	h("PUT /api/shows/{id}/speakers", s.setShowSpeaker)
+	h("GET /api/voices", s.voices)
+	h("DELETE /api/voices/{id}", s.forgetVoice)
 	h("GET /api/episodes/{id}/comments", s.comments)
 	h("PUT /api/chapters/{id}", s.setChapter)
 	h("GET /api/episodes/{id}/audio", s.audio)
@@ -679,6 +681,40 @@ func (s *Server) setShowSpeaker(w http.ResponseWriter, r *http.Request, user int
 		return err
 	}
 	writeJSON(w, 200, map[string]any{"speakers": s.Store.ResolveSpeakers(user, &t)})
+	s.changed(user)
+	return nil
+}
+
+// voices lists the voices the user's names taught Phon (voice matching):
+// names and shows only, never the voice data. ?show=ID keeps one show's.
+func (s *Server) voices(w http.ResponseWriter, r *http.Request, user int64) error {
+	var show int64
+	if v := r.URL.Query().Get("show"); v != "" {
+		n, err := strconv.ParseInt(v, 10, 64)
+		if err != nil || n <= 0 {
+			return bad("show must be a show id")
+		}
+		show = n
+	}
+	list, err := s.Store.Voices(user, show)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, 200, map[string]any{"voices": list})
+	return nil
+}
+
+// forgetVoice deletes a learnt voice: speakers stop being named by it. The
+// names the user gave stay.
+func (s *Server) forgetVoice(w http.ResponseWriter, r *http.Request, user int64) error {
+	id, err := pathID(r)
+	if err != nil {
+		return err
+	}
+	if _, err := s.Store.ForgetVoice(user, id); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
 	s.changed(user)
 	return nil
 }

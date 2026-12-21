@@ -72,6 +72,11 @@ func (s *Store) PutTranscript(episodeID int64, source, engine, language string, 
 	if err != nil {
 		return err
 	}
+	if source == TranscriptSTT {
+		// Other segments: other speakers, so other voice summaries.
+		s.db.Exec(`DELETE FROM episode_voices WHERE episode_id = ? AND NOT EXISTS (
+			SELECT 1 FROM transcripts WHERE episode_id = ? AND source = ? AND segments = ?)`, episodeID, episodeID, TranscriptSTT, string(segmentsJSON))
+	}
 	_, err = s.db.Exec(`INSERT INTO transcripts (episode_id, source, engine, language, timed, segments, created_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(episode_id, source) DO UPDATE SET engine = excluded.engine, language = excluded.language,
