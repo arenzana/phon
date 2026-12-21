@@ -8,7 +8,9 @@ raise `api_level` in `GET /api/server`.
 
 ## [Unreleased]
 
-The first public release, 0.1.0, will contain the following.
+## [0.1.0] - 2026-12-21
+
+The first public release.
 
 ### Added
 
