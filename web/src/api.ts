@@ -54,7 +54,9 @@ export interface Chapter {
 }
 
 export interface TranscriptSegment { start: number; end: number; speaker?: string; speaker_id?: string; text: string }
-export interface TranscriptSpeaker { id: string; name: string; by: 'you' | 'intro' | 'only' | 'default'; share: number }
+export interface TranscriptSpeaker { id: string; name: string; by: 'you' | 'intro' | 'voice' | 'only' | 'ai' | 'default'; share: number }
+/** A voice the user's names taught the server (GET /api/voices); never the voice data. */
+export interface Voice { id: number; show_id: number; show_title: string; name: string; episodes: number; ready: boolean; updated_at: number }
 export interface Transcript {
   source: 'feed' | 'stt'; engine: string; language: string; timed: boolean; segments: TranscriptSegment[]; created_at: number;
   speakers?: TranscriptSpeaker[];

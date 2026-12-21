@@ -34,6 +34,7 @@ export function Main() {
   const [passkeys] = createRequest(() => get<{ devices: unknown[] }>('/api/auth/devices').then((r) => r.devices.length).catch(() => 0));
   const [ai] = createRequest(() => get<{ jobs: { id: string; name: string; runs: string; via: string }[] }>('/api/ai').catch(() => null));
   // Apple devices that can transcribe (registered by the native app).
+  const [voices] = createRequest(() => get<{ voices: unknown[] }>('/api/voices').then((r) => r.voices.length).catch(() => 0));
   const [edgeDevices] = createRequest(() => get<{ devices: { device: string; class: string; model: string }[]; server_enabled: boolean }>('/api/devices').catch(() => null));
   const deviceLine = () => {
     const d = edgeDevices()?.devices ?? [];
@@ -229,6 +230,11 @@ export function Main() {
           options={[{ value: 'off', label: 'Off' }, { value: 'mute', label: 'Mute' }, { value: 'bleep', label: 'Bleep' }]}
           onChange={(v) => setSettings({ audio: { ...(s().audio ?? {}), bleep: v } })} />
         <a class="row" {...link('/settings/words')}>Words to bleep<span class="val">{(s().audio?.bleep_words ?? []).length ? `${(s().audio.bleep_words as string[]).length} of your own` : 'Built-in list'}</span><Chevron /></a>
+      </div>
+
+      <Group>Speakers</Group>
+      <div class="box">
+        <a class="row" {...link('/settings/voices')}>Voices<span class="val">{voices() ? `${voices()} learnt` : 'None yet'}</span><Chevron /></a>
       </div>
 
       <Group>Ads and sponsors</Group>

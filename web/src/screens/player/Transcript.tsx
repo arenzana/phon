@@ -3,7 +3,7 @@ import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
 import { createRequest } from '../../request';
 import { current, pending, position, seekTo, transcriptRev } from '../../player';
 import { arrivals, keepScroll, stabilize } from '../../ui/fx';
-import { get, put, type Transcript as T, type TranscriptSegment } from '../../api';
+import { del, get, put, type Transcript as T, type TranscriptSegment, type Voice } from '../../api';
 import { showToast } from '../../state';
 import { clock } from '../../format';
 import { episodePeople } from '../../people';
@@ -52,6 +52,21 @@ export function Transcript() {
   // Renaming and merging (our transcripts only: they have speaker ids). Names are per person, set per show.
   const [editing, setEditing] = createSignal<{ i: number; id: string; name: string } | null>(null);
   const others = () => (data.latest?.speakers ?? []).filter((x) => x.id !== editing()?.id);
+  // Speakers named by a voice the user taught on this show (voice matching).
+  const byVoice = (id?: string) => !!id && (data.latest?.speakers ?? []).some((x) => x.id === id && x.by === 'voice');
+  const forgetVoice = async () => {
+    const ep = current(), ed = editing();
+    const name = (data.latest?.speakers ?? []).find((x) => x.id === ed?.id)?.name;
+    if (!ep || !ed || !name) return;
+    try {
+      const { voices } = await get<{ voices: Voice[] }>(`/api/voices?show=${ep.show_id}`);
+      const v = voices.find((x) => x.name.toLowerCase() === name.toLowerCase());
+      if (v) await del(`/api/voices/${v.id}`);
+      setEditing(null);
+      refetch();
+      showToast({ text: `Forgot the voice of ${name}` });
+    } catch { showToast({ text: 'That did not work' }); }
+  };
   const saveSpeaker = async (body: Record<string, string>) => {
     const ep = current(), ed = editing();
     if (!ep || !ed) return;
@@ -120,6 +135,7 @@ export function Transcript() {
                             style="font-size: 13px; font-weight: 600; color: var(--p-sub); cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px">{s.speaker}</span>
                         </Show>
                       </Show>
+                      <Show when={byVoice(s.speaker_id)}><span title="Sounds like the speaker you named in another episode" style="font-size: 12px; color: var(--p-faint)">by voice</span></Show>
                       <Show when={who()}><span style="font-size: 12px; color: var(--p-faint)">{roleName(who()!.role)}</span></Show>
                       <Show when={timed()}><span style="font-size: 12px; color: var(--p-faint); font-variant-numeric: tabular-nums">{clock(s.start)}</span></Show>
                     </div>
@@ -140,6 +156,12 @@ export function Transcript() {
                       onInput={(e) => setEditing({ ...editing()!, name: e.currentTarget.value })}
                       onKeyDown={(e) => { if (e.key === 'Enter') saveSpeaker({ name: editing()!.name }); if (e.key === 'Escape') setEditing(null); }}
                       style="width: 100%; height: 40px; border-radius: 12px; border: 0; padding: 0 12px; font: inherit; font-size: 15px; background: color-mix(in srgb, var(--p-ink) 12%, transparent); color: var(--p-ink); outline: none" />
+                    <Show when={byVoice(editing()!.id)}>
+                      <div style="font-size: 12px; color: var(--p-faint); margin: 8px 2px 0; line-height: 1.4">
+                        Named by voice. Type the right name to correct it, or{' '}
+                        <button onClick={forgetVoice} style="border: 0; padding: 0; background: none; font: inherit; color: var(--p-sub); text-decoration: underline; cursor: pointer">forget this voice</button>.
+                      </div>
+                    </Show>
                     <Show when={others().length}>
                       <div style="font-size: 12px; color: var(--p-faint); margin: 10px 2px 6px">Same person as</div>
                       <div style="display: flex; flex-wrap: wrap; gap: 6px">

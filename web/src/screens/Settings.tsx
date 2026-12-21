@@ -6,8 +6,9 @@ import { match, route } from '../router';
 import { Main } from './settings/Main';
 import { Account } from './settings/Account';
 import { AudioSettings } from './settings/Audio';
+import { Voices } from './settings/Voices';
 
-// Settings and its sub-pages: /settings, /settings/account, /settings/audio,
+// Settings and its sub-pages: /settings, /settings/account, /settings/audio, /settings/voices,
 // /settings/ai/:role, /settings/ai/key[/:provider]. design canvas Settings
 export function Settings() {
   const is = (p: string) => match(p, route());
@@ -17,6 +18,7 @@ export function Settings() {
         <Match when={is('/settings/account')}><Account /></Match>
         <Match when={is('/settings/audio')}><AudioSettings /></Match>
         <Match when={is('/settings/words')}><BleepWords /></Match>
+        <Match when={is('/settings/voices')}><Voices /></Match>
       </Switch>
     </Show>
   );
