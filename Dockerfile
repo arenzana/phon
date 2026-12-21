@@ -29,7 +29,7 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
     -o /phon ./cmd/phon
 
 # alpine:3.23
-FROM alpine:3.23@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 ARG VERSION=dev
 LABEL org.opencontainers.image.title="Phon" \
       org.opencontainers.image.description="Self-hosted podcast server with a web app: sync, transcripts, chapters and sharing" \
