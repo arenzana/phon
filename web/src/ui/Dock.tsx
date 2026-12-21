@@ -62,9 +62,9 @@ export function Dock() {
             {(t) => (
               <a {...link(t.href)} aria-label={t.label} title={t.label} aria-current={activeTab() === t.id ? 'page' : undefined}
                 style="height: 48px; display: flex; align-items: center; justify-content: center; text-decoration: none">
-                <span class={{ acc: activeTab() === t.id }} style={{ width: '44px', height: '40px', 'border-radius': '20px', display: 'flex', 'align-items': 'center', 'justify-content': 'center',
+                <span class={{ 'tab-on': activeTab() === t.id }} style={{ width: '44px', height: '40px', 'border-radius': '20px', display: 'flex', 'align-items': 'center', 'justify-content': 'center',
                   background: activeTab() === t.id ? 'var(--accent)' : 'transparent', color: activeTab() === t.id ? 'var(--on-accent)' : 'var(--icon)' }}>
-                  <Stroke d={TAB_ICONS[t.id]} />
+                  <Stroke d={TAB_ICONS[t.id]} width={activeTab() === t.id ? 2.4 : 2} />
                 </span>
               </a>
             )}
