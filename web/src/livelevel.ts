@@ -48,6 +48,10 @@ void (navigator as any).getBattery?.().then((b: any) => {
 const still = () => reduceMotion() || lowBattery;
 /** Reduce motion (in-app or system) or low battery (the Battery API's 20% rule): decorative motion stays still. */
 export const motionStill = still;
+// The same, as last seen, for the frame loop and kick(), which run outside the
+// reactive graph (and from effects): kept up to date by onReduceMotion below.
+let reducedNow = reduceMotion();
+const stillNow = () => reducedNow || lowBattery;
 
 /** Whether the live layer can run here at all. */
 export const liveCapable = () => desktop && !still();
@@ -86,11 +90,11 @@ export function kick() { if (!raf && running()) raf = requestAnimationFrame(fram
 /** A waveform tells whether it is on screen. */
 export function setVisible(key: object, on: boolean) { if (on) visible.add(key); else visible.delete(key); kick(); }
 
-function running() { return routed && !still() && !document.hidden && visible.size > 0 && (isPlaying() || smooth > 0.005); }
+function running() { return routed && !stillNow() && !document.hidden && visible.size > 0 && (isPlaying() || smooth > 0.005); }
 
 function frame(now: number) {
   raf = 0;
-  if (!running()) { if (smooth !== 0 && (still() || !isPlaying())) { smooth = 0; setLevel(0); } return; }
+  if (!running()) { if (smooth !== 0 && (stillNow() || !isPlaying())) { smooth = 0; setLevel(0); } return; }
   raf = requestAnimationFrame(frame);
   if (now - last < 1000 / FPS - 2) return; // 30 fps at most
   const dt = Math.min(0.1, (now - last) / 1000 || 1 / FPS);
@@ -114,4 +118,4 @@ function frame(now: number) {
 }
 
 document.addEventListener('visibilitychange', kick);
-onReduceMotion((on) => { if (on) { smooth = 0; setLevel(0); } kick(); });
+onReduceMotion((on) => { reducedNow = on; if (on) { smooth = 0; setLevel(0); } kick(); });

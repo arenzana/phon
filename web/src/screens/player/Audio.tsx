@@ -25,10 +25,11 @@ const pill = (on: boolean) => `height: 44px; border-radius: 22px; border: 0; fon
 export function Audio() {
   const showId = () => current()?.show_id ?? 0;
   const settings = () => effective(showId());
-  createEffect(sleepAt, (s) => {
+  createEffect(() => ({ s: sleepAt(), choice: sleepChoice() }), ({ s, choice }, prev) => {
+    if (prev && prev.s === s) return; // only when the timer changes
     if (s === null) setSleepChoice('Off');
     else if (s === 'chapter') setSleepChoice('Chapter');
-    else if (sleepChoice() === 'Off' || sleepChoice() === 'Chapter') setSleepChoice(s - Date.now() <= 15 * 60000 ? '15 m' : '30 m'); // set elsewhere
+    else if (choice === 'Off' || choice === 'Chapter') setSleepChoice(s - Date.now() <= 15 * 60000 ? '15 m' : '30 m'); // set elsewhere
   });
 
   const pickSpeed = (r: number) => {

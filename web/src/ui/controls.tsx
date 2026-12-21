@@ -86,10 +86,11 @@ export function PlayPause(p: { playing: () => boolean; size?: number }): JSX.Ele
   let raf = 0;
   const draw = (s: Shape) => { now = s; l.setAttribute('d', d(s[0])); r.setAttribute('d', d(s[1])); };
   onCleanup(() => cancelAnimationFrame(raf));
-  createEffect(() => p.playing(), (playing) => {
+  createEffect(() => ({ playing: p.playing(), still: reduced() }), ({ playing, still }, prev) => {
+    if (prev && prev.playing === playing) return; // the glyph changes with playing only
     const target = playing ? BARS : TRI;
     cancelAnimationFrame(raf);
-    if (!now || reduced() || document.hidden) {
+    if (!now || still || document.hidden) {
       // Reduce motion: the new glyph, at once (no morph, no fade).
       draw(target);
       return;
