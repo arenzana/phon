@@ -266,7 +266,57 @@ func (s *Store) Chapters(userID, episodeID int64) ([]Chapter, error) {
 			out = append(out, c)
 		}
 	}
+	s.closeChapterEnds(episodeID, out, best)
 	return out, nil
+}
+
+// closeChapterEnds gives every table-of-contents chapter (source best) an
+// end: one with none (end 0, as generated chapters and a last embedded
+// chapter without an end time are stored) ends where the next one of the
+// same source begins, and the last at the episode's end. The end stays 0
+// only for a last chapter while the episode's length is still unknown.
+// Detected ads and sponsor reads always have their own end.
+func (s *Store) closeChapterEnds(episodeID int64, cs []Chapter, best string) {
+	if best == "" {
+		return
+	}
+	var toc []int
+	for i, c := range cs {
+		if c.Source == best {
+			toc = append(toc, i)
+		}
+	}
+	length := -1.0 // looked up once, when needed
+	for n, i := range toc {
+		c := &cs[i]
+		if c.End > c.Start {
+			continue
+		}
+		c.End = 0
+		if n+1 < len(toc) {
+			if next := cs[toc[n+1]].Start; next > c.Start {
+				c.End = next
+			}
+			continue
+		}
+		if length < 0 {
+			length = s.episodeLength(episodeID)
+		}
+		if length > c.Start {
+			c.End = length
+		}
+	}
+}
+
+// episodeLength is the length of the server's copy, else the duration the
+// feed gave, else 0.
+func (s *Store) episodeLength(episodeID int64) float64 {
+	var d float64
+	if s.db.QueryRow(`SELECT coalesce((SELECT duration FROM assets WHERE episode_id = e.id AND duration > 0), e.duration)
+		FROM episodes e WHERE e.id = ?`, episodeID).Scan(&d) != nil {
+		return 0
+	}
+	return d
 }
 
 // SetChapterSkip records a user's tick (skip=false) or untick (skip=true) on a
