@@ -430,10 +430,12 @@ async function swapTo(src: Source, token: number) {
     if (Math.abs(to.currentTime - want) > 0.25) to.currentTime = want; // at a switch point it is already there
     // Commit before touching the old element, so its events are ignored from now on.
     audio = to; timeline = src.timeline; kind = src.kind; loadedKey = src.key; pendingSeek = null;
+    checkRoute();
     setAudioState('ready');
     if (wasPlaying) {
       try { await to.play(); } catch (e) {
         audio = from; ({ timeline, kind, loadedKey } = prev); to.pause();
+        checkRoute();
         throw e;
       }
       if (canFade) {
@@ -740,6 +742,23 @@ export function cast() {
   const a = audio as any;
   if (typeof a.webkitShowPlaybackTargetPicker === 'function') a.webkitShowPlaybackTargetPicker();
   else a.remote?.prompt?.().catch(() => {});
+}
+
+/**
+ * True while the playing element sends its audio to another device: AirPlay
+ * (Safari's webkitCurrentPlaybackTargetIsWireless) or a connected Remote
+ * Playback session. Browsers that report neither leave it false, and none
+ * tell which device it is.
+ */
+export const [elsewhere, setElsewhere] = createSignal(false);
+function checkRoute() {
+  const a = audio as any;
+  setElsewhere(!!a.webkitCurrentPlaybackTargetIsWireless || a.remote?.state === 'connected');
+}
+for (const el of pool) {
+  el.addEventListener('webkitcurrentplaybacktargetiswirelesschanged', checkRoute);
+  const remote = (el as any).remote;
+  if (remote?.addEventListener) for (const t of ['connect', 'connecting', 'disconnect']) remote.addEventListener(t, checkRoute);
 }
 
 let loadedKey = ''; // the rendition the element is playing ('original' for the publisher's file); empty = nothing attached

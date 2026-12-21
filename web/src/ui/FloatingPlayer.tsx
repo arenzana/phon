@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { ChapterPill } from './ChapterPill';
+import { ElsewhereNote, castLabel } from './Elsewhere';
 import { For, Match, Show, Switch, createEffect, createMemo, createSignal, onCleanup } from 'solid-js';
 import {
   closePlayer, current, playing, position, length, chapters, remaining, seekTo, back15, forward30, skipBackSeconds, skipForwardSeconds, toggleCurrent,
-  currentChapter, canCast, cast, audioState, buffering,
+  currentChapter, canCast, cast, elsewhere, audioState, buffering,
 } from '../player';
 import { queue } from '../state';
 import { link } from '../router';
@@ -128,7 +129,7 @@ function Transport() {
   return (
     <div style="display: flex; align-items: center; justify-content: center; gap: 22px">
       <Show when={canCast()}>
-        <button aria-label="AirPlay" onClick={cast} style={btn + '; color: var(--sub)'}>
+        <button aria-label={castLabel()} onClick={cast} style={btn + (elsewhere() ? '; color: var(--accent)' : '; color: var(--sub)')}>
           <svg style="width: 20px; height: 20px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-1M8 21l4-5 4 5z" /></svg>
         </button>
       </Show>
@@ -236,6 +237,7 @@ export function PlayerCard() {
               <img src={episodeArt(ep().id, 92)} alt="" style="width: 46px; height: 46px; border-radius: 11px; object-fit: cover; flex-shrink: 0; background: var(--soft)" />
               <span style="flex: 1; min-width: 0; text-align: left">
                 <span class="ellipsis" style="display: block; font-size: 14px; font-weight: 600; color: var(--ink)">{ep().title}</span>
+                <ElsewhereNote style="color: var(--sub); margin-top: 1px; font-size: 11px" />
                 <span style="display: block; height: 3px; margin-top: 7px; border-radius: 2px; background: var(--accent-track)">
                   <span style={{ display: 'block', height: '3px', 'border-radius': '2px', background: 'var(--accent-line)', width: (length() > 0 ? Math.min(100, (position() / length()) * 100) : 0) + '%' }} />
                 </span>
@@ -277,6 +279,7 @@ export function PlayerCard() {
               </div>
             </div>
             <Transport />
+            <ElsewhereNote style="color: var(--sub); text-align: center; margin: -4px 0 8px" />
             <div role="tablist" aria-label="Player panes" class="fp-seg">
               <For each={PANES}>
                 {(p) => (
