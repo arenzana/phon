@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { For, Show } from 'solid-js';
 import { link, route } from '../router';
-import { current, playing, position, length, remaining, toggleCurrent, closePlayer } from '../player';
+import { current, playing, position, length, remaining, toggleCurrent, closePlayer, elsewhere } from '../player';
+import { ELSEWHERE } from './Elsewhere';
 import { swipeDown } from './swipe';
 import { timeLeft } from '../format';
 import { episodeArt } from '../art';
@@ -42,7 +43,7 @@ export function Dock() {
                   <img src={episodeArt(ep().id, 44)} alt="" style="width: 44px; height: 44px; border-radius: 11px; object-fit: cover; flex-shrink: 0; background: var(--soft)" />
                   <div style="min-width: 0">
                     <div class="ellipsis" style="font-size: 15px; font-weight: 600">{ep().title}</div>
-                    <div class="ellipsis" style="font-size: 12px; color: var(--sub); margin-top: 1px">{ep().show_title}{length() > 0 ? ' · ' + timeLeft(remaining()) : ''}</div>
+                    <div class="ellipsis" aria-live="polite" style="font-size: 12px; color: var(--sub); margin-top: 1px">{elsewhere() ? ELSEWHERE : ep().show_title + (length() > 0 ? ' · ' + timeLeft(remaining()) : '')}</div>
                   </div>
                 </a>
                 <button aria-label={playing() ? 'Pause' : 'Play'} onClick={toggleCurrent}

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { Show } from 'solid-js';
-import { canCast, cast, current, position } from '../../player';
+import { canCast, cast, current, elsewhere, position } from '../../player';
+import { ElsewhereNote, castLabel } from '../../ui/Elsewhere';
 import { openShareOptions } from '../../share';
 import { back, navigate } from '../../router';
 import { swipeDown } from '../../ui/swipe';
@@ -34,6 +35,7 @@ export function PlayerHeader() {
       <a href={onArt() ? '/' : '/player'} onClick={close} aria-label={onArt() ? 'Close player' : 'Back to player'} title={onArt() ? undefined : 'Back to player'} style="width: 44px; height: 44px; border-radius: 22px; background: color-mix(in srgb, var(--p-ink) 12%, transparent); display: flex; align-items: center; justify-content: center; color: var(--p-ink)">
         <svg style="width: 22px; height: 22px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
       </a>
+      <ElsewhereNote style="flex: 1; min-width: 0; text-align: center; padding: 0 10px; color: var(--p-sub)" />
       <div style="display: flex; gap: 10px">
       <Show when={current()}>
         {(ep) => (
@@ -43,7 +45,7 @@ export function PlayerHeader() {
         )}
       </Show>
       <Show when={canCast()}>
-        <button aria-label="AirPlay" onClick={cast} style="width: 44px; height: 44px; border-radius: 22px; border: 0; background: color-mix(in srgb, var(--p-ink) 12%, transparent); color: var(--p-ink); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0">
+        <button aria-label={castLabel()} onClick={cast} style={`width: 44px; height: 44px; border-radius: 22px; border: 0; background: ${elsewhere() ? 'var(--p-accent)' : 'color-mix(in srgb, var(--p-ink) 12%, transparent)'}; color: ${elsewhere() ? 'var(--p-on)' : 'var(--p-ink)'}; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0`}>
           <svg style="width: 21px; height: 21px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-1M8 21l4-5 4 5z"></path></svg>
         </button>
       </Show>
