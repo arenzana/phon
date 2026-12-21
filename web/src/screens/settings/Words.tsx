@@ -33,7 +33,7 @@ export function BleepWords() {
           )}
         </For>
         <form class="row" onSubmit={(e) => { e.preventDefault(); add(); }} style="gap: 10px">
-          <input aria-label="Add a word" value={draft()} onInput={(e) => setDraft(e.currentTarget.value)} placeholder="Add a word" maxLength={40}
+          <input aria-label="Add a word" value={draft()} onInput={(e) => setDraft(e.currentTarget.value)} placeholder="Add a word" maxlength="40"
             style="flex: 1; min-width: 0; border: 0; background: none; font: inherit; color: var(--ink); outline: none" />
           <button type="submit" disabled={!draft().trim()} style="border: 0; background: none; font: inherit; color: var(--accent-text); font-weight: 600; cursor: pointer">Add</button>
         </form>

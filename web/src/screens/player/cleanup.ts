@@ -41,9 +41,9 @@ export async function setFx(showId: number, fx: Fx, on: boolean) {
   if (sh) {
     const before = sh.audio ?? null;
     const next = { ...obj(before), ...change };
-    setLibrary(library().map((s) => (s.id === showId ? { ...s, audio: next } : s)));
+    setLibrary((list) => list.map((s) => (s.id === showId ? { ...s, audio: next } : s)));
     try { await patch(`/api/shows/${showId}`, { audio: next }); }
-    catch (e) { setLibrary(library().map((s) => (s.id === showId ? { ...s, audio: before } : s))); throw e; }
+    catch (e) { setLibrary((list) => list.map((s) => (s.id === showId ? { ...s, audio: before } : s))); throw e; }
   } else {
     await patchSettings({ audio: change });
   }

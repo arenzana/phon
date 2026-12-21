@@ -26,7 +26,7 @@ async function load(id: number) {
 }
 
 createRoot(() => {
-  createEffect(() => { const id = current()?.id; if (id) void load(id); else setPeaks([]); });
+  createEffect(() => current()?.id, (id) => { if (id) void load(id); else setPeaks([]); });
 });
 let since = 0, tries = 0;
 function retry() {
@@ -34,7 +34,7 @@ function retry() {
   if (!id || peaks().length || document.hidden) return;
   void load(id);
 }
-createRoot(() => createEffect(() => { current()?.id; since = Date.now(); tries = 0; }));
+createRoot(() => createEffect(() => current()?.id, () => { since = Date.now(); tries = 0; }));
 setInterval(() => { if (!peaks().length && Date.now() - since < 10 * 60_000 && tries++ < 20) retry(); }, 30_000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) retry(); });
 onEpisodeEvent((e) => { if (e.what === 'analysis' && e.episode_id === current()?.id) { cache.delete(e.episode_id); void load(e.episode_id); } });

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { createSignal, batch, createRoot, createEffect, on } from 'solid-js';
+import { createSignal, createRoot, createEffect, flush as flushSignals } from 'solid-js';
 import { loadBookmarks } from './bookmarks';
 import { get, put, post, patch, setOnSignedOut, ApiError, type Episode, type Show, type User, type EpisodeState } from './api';
 import { applyTheme, DEFAULT_ACCENT, type SystemPair } from './theme';
@@ -52,7 +52,8 @@ async function loadCache() {
   try {
     const c = await idbGet<Cached>('kv', 'state');
     if (!c?.me) return false;
-    batch(() => { setMe(c.me); setInbox(c.inbox ?? []); setQueue(c.queue ?? []); setLibrary(c.library ?? []); });
+    setMe(c.me); setInbox(c.inbox ?? []); setQueue(c.queue ?? []); setLibrary(c.library ?? []);
+    flushSignals();
     return true;
   } catch { return false; }
 }
@@ -80,7 +81,7 @@ setOnSignedOut(() => {
   stopListening();
   for (const fn of signOutHooks()) { try { fn(); } catch { /* keep going */ } }
   void wipeLocal(); // nothing of the last person stays for the next one
-  batch(() => { setMe(null); setSignedOut(true); setReady(true); });
+  setMe(null); setSignedOut(true); setReady(true);
 });
 
 let refreshing: Promise<void> | null = null;
@@ -92,7 +93,8 @@ export function refresh(): Promise<void> {
       // Changes made offline go first, or the server's lists would undo them on screen.
       if (pendingCount() > 0) { await flush(); if (pendingCount() > 0 && flushOffline()) return; }
       const [u, i, q, l] = await Promise.all([get<User>('/api/me'), get<Episode[]>('/api/inbox'), get<Episode[]>('/api/queue'), get<Show[]>('/api/library')]);
-      batch(() => { setMe(u); setInbox(i); setQueue(q); setLibrary(l); setSignedOut(false); setOnline(true); });
+      setMe(u); setInbox(i); setQueue(q); setLibrary(l); setSignedOut(false); setOnline(true);
+      flushSignals(); // the theme and the offline copy below read the new lists
       void loadBookmarks();
       themeNow();
       saveCache();
@@ -180,12 +182,12 @@ function startBackground() {
   if (background || !me()) return;
   background = true;
   createRoot(() => {
-    createEffect(() => { const u = me(); if (u) setDebugEnabled(u.settings?.debug ?? u.is_admin); });
+    createEffect(() => me(), (u) => { if (u) setDebugEnabled(u.settings?.debug ?? u.is_admin); });
     // No app-icon badge (no unread counts); clear one an older version set.
     platform.notifications.badge(0);
     // Keep every queued episode downloaded (iOS has no background downloads:
     // this runs whenever the app is open, on return to it and while audio plays).
-    createEffect(on(() => [queue().map((e) => e.id).join(','), inbox().filter((e) => e.prepared === 2).map((e) => e.id).join(','), online(), me()?.settings?.download_queued, me()?.settings?.download_limit] as const, () => syncDownloads(), { defer: false }));
+    createEffect(() => [queue().map((e) => e.id).join(','), inbox().filter((e) => e.prepared === 2).map((e) => e.id).join(','), online(), me()?.settings?.download_queued, me()?.settings?.download_limit] as const, () => syncDownloads());
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) syncDownloads(); });
   setInterval(syncDownloads, 5 * 60_000);
@@ -211,8 +213,8 @@ function syncDownloads() {
 
 export async function updateMe(p: Partial<Pick<User, 'name' | 'theme' | 'accent' | 'icon' | 'settings'>>) {
   const before = me();
-  if (before) { setMe({ ...before, ...p }); themeNow(); }
-  try { setMe(await patch<User>('/api/me', p)); themeNow(); saveCache(); } catch (e) { setMe(before); themeNow(); throw e; }
+  if (before) { setMe({ ...before, ...p }); flushSignals(); themeNow(); }
+  try { setMe(await patch<User>('/api/me', p)); flushSignals(); themeNow(); saveCache(); } catch (e) { setMe(before); flushSignals(); themeNow(); throw e; }
 }
 
 /** Merges a settings change: only the changed keys go to the server, with
@@ -222,11 +224,12 @@ export async function patchSettings(change: Record<string, any>) {
   change = JSON.parse(JSON.stringify(change, (_k, v) => (v === undefined ? null : v))); // undefined removes too
   const at = Date.now();
   const before = me();
-  if (before) { setMe({ ...before, settings: mergeLocal(before.settings ?? {}, change) }); themeNow(); }
-  try { setMe(await patch<User>('/api/me', { settings_patch: change, settings_at: at })); themeNow(); saveCache(); }
+  if (before) { setMe({ ...before, settings: mergeLocal(before.settings ?? {}, change) }); flushSignals(); themeNow(); }
+  try { setMe(await patch<User>('/api/me', { settings_patch: change, settings_at: at })); flushSignals(); themeNow(); saveCache(); }
   catch (e) {
     // Roll back to the server's copy (others may have changed meanwhile), or to before when offline.
     try { setMe(await get<User>('/api/me')); } catch { setMe(before); }
+    flushSignals();
     themeNow();
     throw e;
   }
@@ -245,17 +248,15 @@ export function mergeLocal(cur: Record<string, any>, change: Record<string, any>
 /** Moves an episode between Inbox, Queue and the rest; the lists update at once and roll back on failure. */
 export async function setState(ep: Episode, state: EpisodeState, snoozeUntil = 0): Promise<void> {
   const before = { inbox: inbox(), queue: queue() };
-  batch(() => {
-    setInbox(inbox().filter((e) => e.id !== ep.id));
-    setQueue(queue().filter((e) => e.id !== ep.id));
-    if (state === 'inbox') setInbox([{ ...ep, state }, ...inbox()].sort((a, b) => b.published_at - a.published_at));
-    if (state === 'queued') setQueue([...queue(), { ...ep, state }]);
-  });
+  const inboxNow = before.inbox.filter((e) => e.id !== ep.id), queueNow = before.queue.filter((e) => e.id !== ep.id);
+  setInbox(state === 'inbox' ? [{ ...ep, state }, ...inboxNow].sort((a, b) => b.published_at - a.published_at) : inboxNow);
+  setQueue(state === 'queued' ? [...queueNow, { ...ep, state }] : queueNow);
+  flushSignals();
   try {
     await send('PUT', `/api/episodes/${ep.id}/state`, { state, snooze_until: snoozeUntil }, `state:${ep.id}`);
     saveCache();
   } catch (e) {
-    batch(() => { setInbox(before.inbox); setQueue(before.queue); });
+    setInbox(before.inbox); setQueue(before.queue);
     showToast({ text: online() ? 'That did not work' : 'You are offline' });
     throw e;
   }
@@ -288,5 +289,5 @@ export async function moveAfter(id: number, after: number) {
 /** Replaces one episode wherever it is listed (after a position or state change elsewhere). */
 export function patchEpisode(id: number, p: Partial<Episode>) {
   const f = (list: Episode[]) => list.map((e) => (e.id === id ? { ...e, ...p } : e));
-  batch(() => { setInbox(f(inbox())); setQueue(f(queue())); });
+  setInbox(f); setQueue(f);
 }

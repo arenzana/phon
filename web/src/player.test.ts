@@ -86,9 +86,10 @@ describe('skip settings', () => {
   it('skip back and forward follow Settings, 15 s and 30 s by default', async () => {
     const { skipBackSeconds, skipForwardSeconds } = await import('./player');
     const { setMe } = await import('./state');
-    setMe(null);
+    const { flush } = await import('solid-js');
+    setMe(null); flush(); // signal writes land at the next update
     expect([skipBackSeconds(), skipForwardSeconds()]).toEqual([15, 30]);
-    setMe({ settings: { skip_back: 10, skip_forward: 45 } } as any);
+    setMe({ settings: { skip_back: 10, skip_forward: 45 } } as any); flush();
     expect([skipBackSeconds(), skipForwardSeconds()]).toEqual([10, 45]);
     setMe(null);
   });

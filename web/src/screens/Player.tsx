@@ -20,7 +20,7 @@ export function Player() {
     return tones(queue().find((e) => e.id === id)?.palette ?? current()?.palette);
   });
   // The status bar takes the tint at the top of the player (bg2), edge to edge like the native app.
-  createEffect(() => setTopColor(t().bg2));
+  createEffect(() => t().bg2, (c) => { setTopColor(c); });
   onCleanup(() => setTopColor(null));
   return (
     <div role="dialog" aria-modal="true" aria-label="Now playing"

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { For, Show, createEffect, createSignal, on } from 'solid-js';
+import { For, Show, createEffect, createSignal } from 'solid-js';
 import { current, chapters, currentChapter, length, seekTo, reloadChapters, pending as stepsPending, chaptersHint } from '../../player';
 import { arrivals, keepScroll } from '../../ui/fx';
 import { library, setLibrary } from '../../state';
@@ -24,10 +24,9 @@ export function Chapters() {
 
   async function flip(c: Chapter) {
     const skip = !skipOf(c);
-    setPending({ ...pending(), [c.id]: skip });
+    setPending((p) => ({ ...p, [c.id]: skip }));
     try { await put(`/api/chapters/${c.id}`, { skip }); await reloadChapters(); } catch { /* stays as it was */ }
-    const { [c.id]: _, ...rest } = pending();
-    setPending(rest);
+    setPending(({ [c.id]: _, ...rest }) => rest);
   }
 
   async function flipRemember() {
@@ -36,7 +35,7 @@ export function Chapters() {
     setRemember(on);
     try {
       await patch(`/api/shows/${sh.id}`, { remember_skips: on });
-      setLibrary(library().map((s) => (s.id === sh.id ? { ...s, remember_skips: on } : s)));
+      setLibrary((list) => list.map((s) => (s.id === sh.id ? { ...s, remember_skips: on } : s)));
     } catch { /* falls back to the stored value */ }
     setRemember(null);
   }
@@ -44,8 +43,8 @@ export function Chapters() {
   let list!: HTMLDivElement;
   // Once, when the list is there: bring the playing chapter into view.
   let placed = false;
-  createEffect(() => {
-    if (placed || !chapters().length || !currentChapter()) return;
+  createEffect(() => chapters().length > 0 && !!currentChapter(), (ready) => {
+    if (placed || !ready) return;
     placed = true;
     queueMicrotask(() => list.querySelector('[data-now]')?.scrollIntoView({ block: 'center' }));
   });
@@ -53,11 +52,11 @@ export function Chapters() {
   // Rows that arrive while the list is open (live preparation) fade in;
   // what is on screen stays put.
   let arrive = arrivals();
-  createEffect(on(() => current()?.id, () => { arrive = arrivals(); }, { defer: true }));
+  createEffect(() => current()?.id, () => { arrive = arrivals(); }, { defer: true });
   const finding = () => (stepsPending().includes('chapters') ? 'Finding chapters' : stepsPending().includes('ads') ? 'Finding ads and sponsor reads' : '');
 
   return (
-    <div ref={(el) => { list = el; keepScroll(el, () => el); }} class="hs" style="position: absolute; top: calc(62px + var(--safe-top)); left: 0; right: 0; bottom: calc(158px + var(--safe-bottom)); overflow-y: auto; padding: 8px 12px 16px">
+    <div ref={[(el) => { list = el; }, keepScroll((el) => el)]} class="hs" style="position: absolute; top: calc(62px + var(--safe-top)); left: 0; right: 0; bottom: calc(158px + var(--safe-bottom)); overflow-y: auto; padding: 8px 12px 16px">
       <div style="display: flex; align-items: center; gap: 12px; padding: 6px 8px 12px">
         <Show when={ep()}><img src={episodeArt(ep()!.id, 48)} alt="" style="width: 48px; height: 48px; border-radius: 12px; object-fit: cover; flex-shrink: 0" /></Show>
         <div style="flex: 1; min-width: 0">
@@ -65,7 +64,7 @@ export function Chapters() {
           <div style="font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{ep()?.title}</div>
         </div>
         <Show when={show()}>
-          <button role="switch" aria-checked={rememberOn()} aria-label="Remember skips for this show" onClick={flipRemember}
+          <button role="switch" aria-checked={rememberOn() ? 'true' : 'false'} aria-label="Remember skips for this show" onClick={flipRemember}
             style={`width: 44px; height: 44px; border-radius: 22px; border: 0; cursor: pointer; padding: 0; display: flex; align-items: center; justify-content: center; flex-shrink: 0; background: ${rememberOn() ? 'var(--p-accent)' : 'color-mix(in srgb, var(--p-ink) 12%, transparent)'}; color: ${rememberOn() ? 'var(--p-on)' : 'var(--p-sub)'}`}>
             <svg style="width: 20px; height: 20px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4.5l4.5 4.5-3 1.5-3.5 3.5.5 4-2 2-3.5-3.5L4 20.5M8 12.5l3.5 3.5M9.5 7.5l2-2 4 .5"></path></svg>
           </button>
@@ -79,7 +78,7 @@ export function Chapters() {
           const accentTag = c.kind !== 'jingle';
           return (
             <div data-now={now() ? '' : undefined} data-anchor class={arrive(c.id)} style={`display: flex; align-items: center; gap: 4px; border-radius: 18px; padding: 4px 8px 4px 4px; background: ${now() ? 'color-mix(in srgb, var(--p-ink) 12%, transparent)' : 'transparent'}; opacity: ${on() ? 1 : 0.6}`}>
-              <button role="checkbox" aria-checked={on()} aria-label={`Play ${c.title}`} onClick={() => flip(c)}
+              <button role="checkbox" aria-checked={on() ? 'true' : 'false'} aria-label={`Play ${c.title}`} onClick={() => flip(c)}
                 style="width: 44px; height: 44px; border: 0; background: none; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; flex-shrink: 0">
                 <span style={`width: 24px; height: 24px; border-radius: 8px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; color: var(--p-on); background: ${on() ? 'var(--p-accent)' : 'transparent'}; border: ${on() ? '0' : '2px solid var(--p-faint)'}`}>
                   <Show when={on()}>

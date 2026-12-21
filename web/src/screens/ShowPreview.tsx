@@ -3,7 +3,8 @@
 // (read by the server), its newest episodes, and Subscribe. Laid out as the
 // show page (design canvas Library, show page), without the settings
 // and with episodes that are not playable until followed.
-import { For, Show, createMemo, createResource, createSignal } from 'solid-js';
+import { For, Show, createMemo, createSignal } from 'solid-js';
+import { createRequest } from '../request';
 import { get, post, type Show as ShowT } from '../api';
 import { library, online, refresh, setLibrary, showToast } from '../state';
 import { back, navigate, query } from '../router';
@@ -22,7 +23,7 @@ const httpsImage = (u?: string) => (u && /^https:\/\//i.test(u) ? u : '');
 
 export function ShowPreview() {
   const feed = () => query().get('feed') ?? '';
-  const [p] = createResource(feed, async (f) => {
+  const [p] = createRequest(feed, async (f: string) => {
     const r = await get<Preview>('/api/shows/preview?feed_url=' + encodeURIComponent(f));
     if (r.show_id) navigate('/library/' + r.show_id, { replace: true }); // followed after all
     return r;
@@ -37,7 +38,7 @@ export function ShowPreview() {
     setAdding(true);
     try {
       const sh = await post<ShowT>('/api/subscriptions', { feed_url: p()?.feed_url || feed() });
-      setLibrary([...library().filter((s) => s.id !== sh.id), sh]);
+      setLibrary((lib) => [...lib.filter((s) => s.id !== sh.id), sh]);
       showToast({ text: 'Subscribed' });
       navigate('/library/' + sh.id, { replace: true });
       refresh();
@@ -74,7 +75,7 @@ export function ShowPreview() {
             <button class="acc" onClick={subscribe} disabled={adding()}
               style={`margin-top: 16px; width: 100%; height: 52px; border-radius: 26px; border: 0; background: var(--accent); color: var(--on-accent); font: inherit; font-size: 17px; font-weight: 700; cursor: pointer; opacity: ${adding() ? 0.6 : 1}`}>Subscribe</button>
             <Show when={about()}>
-              <button onClick={() => setMore(!more())} aria-expanded={more()}
+              <button onClick={() => setMore(!more())} aria-expanded={more() ? 'true' : 'false'}
                 style={{ display: '-webkit-box', '-webkit-box-orient': 'vertical', '-webkit-line-clamp': more() ? 'unset' : 3, overflow: 'hidden', 'text-align': 'left', background: 'none', border: 0, padding: 0, cursor: 'pointer',
                   'font-size': '15px', 'line-height': 1.5, color: 'var(--ink)', margin: '16px 4px 0', 'white-space': 'pre-line' }}>{about()}</button>
             </Show>

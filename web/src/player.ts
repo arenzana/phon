@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { createSignal, batch, createRoot, createEffect, on as on2 } from 'solid-js';
+import { createSignal, createRoot, createEffect, flush } from 'solid-js';
 import { get, post, put, type Episode, type Chapter, type AudioStatus, type Range } from './api';
 import { queue, setState, patchEpisode, me, onSignOut, showToast } from './state';
 import { chapterArt, episodeArt } from './art';
@@ -41,7 +41,7 @@ export const [chaptersHint, setChaptersHint] = createSignal<'' | 'needs_key'>(''
 export const [downloadProgress, setDownloadProgress] = createSignal<number | null>(null);
 /** Bumped when the loaded episode's transcript, speakers or name fixes change: the transcript view refetches. */
 export const [transcriptRev, setTranscriptRev] = createSignal(0);
-const noteStatus = (st: AudioStatus) => { batch(() => { setProtection(st.protection ?? ''); setPending(st.pending ?? []); setChaptersHint(st.chapters_hint ?? ''); }); };
+const noteStatus = (st: AudioStatus) => { setProtection(st.protection ?? ''); setPending(st.pending ?? []); setChaptersHint(st.chapters_hint ?? ''); };
 export const [audioState, setAudioState] = createSignal<'idle' | 'preparing' | 'original' | 'stream' | 'ready' | 'error'>('idle');
 export const [sleepAt, setSleepAt] = createSignal<number | 'chapter' | null>(null); // epoch ms, or end of chapter
 
@@ -164,14 +164,13 @@ export async function load(ep: Episode, opts: { autoplay?: boolean; at?: number;
   if (autoplay) unlock(); else audio.pause();
   spare().pause();
   const start = opts.at ?? (ep.duration && ep.position > ep.duration - 15 ? 0 : ep.position);
-  batch(() => {
-    setCurrent(ep); setPosition(start); setLength(ep.duration); setChapters([]); setBuffering(true);
-    setPending([]); setChaptersHint(''); setDownloadProgress(null); exempt.clear();
-    setAudioState('preparing'); setRateSignal(savedRate(ep));
-  });
+  setCurrent(ep); setPosition(start); setLength(ep.duration); setChapters([]); setBuffering(true);
+  setPending([]); setChaptersHint(''); setDownloadProgress(null); exempt.clear();
+  setAudioState('preparing'); setRateSignal(savedRate(ep));
+  flush(); // what follows (metadata, skips, the element's rate) reads the new episode
   localStorage.setItem('wilco.current', String(ep.id));
   mediaMetadata();
-  get<Chapter[]>(`/api/episodes/${ep.id}/chapters`).then((cs) => { if (token === loadToken) { setChapters(cs); mediaMetadata(); } }, () => {});
+  get<Chapter[]>(`/api/episodes/${ep.id}/chapters`).then((cs) => { if (token === loadToken) { setChapters(cs); flush(); mediaMetadata(); } }, () => {});
 
   // Start inside the tap: iOS and Safari only let audio.play() begin in the
   // gesture itself, before any await. A finished download plays from its
@@ -337,6 +336,7 @@ async function liveChapters(id: number) {
   const before = new Set(chapters().filter((c) => c.skip).map((c) => c.id));
   for (const c of cs) if (c.skip && !before.has(c.id) && c.start <= t && t < c.end) exempt.add(c.id);
   setChapters(stabilize(chapters(), cs, (c) => c.id));
+  flush();
   mediaMetadata();
 }
 
@@ -468,7 +468,7 @@ export function seekTo(sourceSeconds: number) {
   setPosition(t);
   const target = fromSource(t);
   if (audio.readyState >= 1) audio.currentTime = target; else pendingSeek = target;
-  positionState();
+  positionState({ position: t });
 }
 export const seekBy = (delta: number) => seekTo(position() + delta);
 const secs = (v: unknown, d: number) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : d; };
@@ -481,7 +481,7 @@ export const forward30 = () => seekBy(skipForwardSeconds());
 export function setRate(r: number) {
   setRateSignal(r);
   audio.playbackRate = r;
-  positionState();
+  positionState({ rate: r });
 }
 
 // Previous/next chapter (spec): skipped chapters (ads, sponsor reads,
@@ -589,7 +589,7 @@ function on(type: string, fn: (el: HTMLAudioElement) => void) {
 }
 on('loadedmetadata', () => {
   if (pendingSeek !== null) { audio.currentTime = pendingSeek; pendingSeek = null; }
-  if (!length() && isFinite(audio.duration)) setLength(toSource(audio.duration));
+  if (!length() && isFinite(audio.duration)) { setLength(toSource(audio.duration)); flush(); }
   positionState();
 });
 on('durationchange', () => {
@@ -610,6 +610,7 @@ on('timeupdate', () => {
   }
   if (Math.abs(t - position()) > 0.01) moved();
   setPosition(t);
+  flush(); // the sleep timer and the report below read it
   const s = sleepAt();
   if (s === 'chapter') {
     const c = chapterAt(t);
@@ -618,10 +619,11 @@ on('timeupdate', () => {
   report();
 });
 let sleepChapter = 0;
-export function sleepIn(minutes: number | 'chapter' | null) {
-  if (minutes === null) { setSleepAt(null); sleepChapter = 0; return; }
-  if (minutes === 'chapter') { sleepChapter = currentChapter()?.id ?? 0; setSleepAt(sleepChapter ? 'chapter' : null); return; }
-  setSleepAt(Date.now() + minutes * 60000);
+/** Sets the sleep timer; returns what it was set to (the signal reads the new value only after the update). */
+export function sleepIn(minutes: number | 'chapter' | null): number | 'chapter' | null {
+  if (minutes === null) { sleepChapter = 0; return setSleepAt(null); }
+  if (minutes === 'chapter') { sleepChapter = currentChapter()?.id ?? 0; return setSleepAt(sleepChapter ? 'chapter' : null); }
+  return setSleepAt(Date.now() + minutes * 60000);
 }
 on('play', () => { if (audio.src === SILENCE) return; setPlaying(true); if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing'; });
 on('pause', () => { if (audio.src === SILENCE) return; setPlaying(false); report(true); if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused'; });
@@ -686,14 +688,15 @@ on('timeupdate', () => {
   const id = currentChapter()?.id ?? 0;
   if (id !== lastChapterId) { lastChapterId = id; mediaMetadata(); }
 });
-function positionState() {
+/** Values just set are passed in: a signal reads its new value only after the update lands. */
+function positionState(now: { position?: number; rate?: number } = {}) {
   if (!('mediaSession' in navigator) || !navigator.mediaSession.setPositionState) return;
   const d = length();
   if (!d || !isFinite(d)) return;
-  try { navigator.mediaSession.setPositionState({ duration: d, playbackRate: rate(), position: Math.min(position(), d) }); } catch { /* out of range while loading */ }
+  try { navigator.mediaSession.setPositionState({ duration: d, playbackRate: now.rate ?? rate(), position: Math.min(now.position ?? position(), d) }); } catch { /* out of range while loading */ }
 }
-on('seeked', positionState);
-on('playing', positionState);
+on('seeked', () => positionState());
+on('playing', () => positionState());
 if ('mediaSession' in navigator) {
   const on = (action: MediaSessionAction, fn: (d: MediaSessionActionDetails) => void) => { try { navigator.mediaSession.setActionHandler(action, (d) => { mediaAction(action, current()?.id); fn(d); }); } catch { /* unsupported action */ } };
   on('play', () => play());
@@ -711,12 +714,12 @@ if ('mediaSession' in navigator) {
   const set = (action: MediaSessionAction, fn: (() => void) | null) => {
     try { navigator.mediaSession.setActionHandler(action, fn ? () => { mediaAction(action, current()?.id); fn(); } : null); } catch { /* unsupported */ }
   };
-  createRoot(() => createEffect(on2(playing, () => kickMeter())));
-  createRoot(() => createEffect(on2(hasChapters, (ch) => {
+  createRoot(() => createEffect(playing, () => kickMeter()));
+  createRoot(() => createEffect(hasChapters, (ch) => {
     if (ch) { set('nexttrack', () => (canNextChapter() ? nextChapter() : playNextInQueue())); set('previoustrack', previousChapter); }
     else if (!ios) { set('nexttrack', playNextInQueue); set('previoustrack', () => seekTo(0)); }
     else { set('nexttrack', null); set('previoustrack', null); }
-  })));
+  }));
 }
 
 // Keyboard: Shift+Right / Shift+Left move between chapters (not while typing).
@@ -786,7 +789,8 @@ export async function restore() {
     if (ep.state === 'played' || ep.state === 'dismissed') { localStorage.removeItem('wilco.current'); return; }
     const local = JSON.parse(localStorage.getItem('wilco.pos.' + id) ?? 'null');
     if (local && local.at > (ep.position_at ?? 0)) ep.position = local.position;
-    batch(() => { setCurrent(ep); setPosition(ep.position); setLength(ep.duration); setRateSignal(savedRate(ep)); });
+    setCurrent(ep); setPosition(ep.position); setLength(ep.duration); setRateSignal(savedRate(ep));
+    flush();
     get<Chapter[]>(`/api/episodes/${id}/chapters`).then((cs) => { if (token === loadToken && current()?.id === id) setChapters(cs); }, () => {});
     mediaMetadata();
   } catch { /* gone or offline */ }
@@ -805,7 +809,7 @@ export function closePlayer() {
   kind = ''; loadedKey = ''; timeline = []; pendingSeek = null; blind = false; audio.muted = false;
   localStorage.removeItem('wilco.current');
   debug('player.closed', { pos: Math.round(position()) }, ep.id);
-  batch(() => { setCurrent(null); setPlaying(false); setBuffering(false); setAudioState('idle'); setSleepAt(null); });
+  setCurrent(null); setPlaying(false); setBuffering(false); setAudioState('idle'); setSleepAt(null);
   if ('mediaSession' in navigator) { navigator.mediaSession.metadata = null; navigator.mediaSession.playbackState = 'none'; }
 }
 

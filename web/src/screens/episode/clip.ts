@@ -20,8 +20,11 @@ let resumeAt = 0;
 let started = false;
 
 export function playClip(ep: Episode, s: Soundbite) {
-  if (clip()) stopClip();
-  resumeAt = current()?.id === ep.id ? position() : ep.position;
+  const was = clip();
+  // A clip already playing in this episode goes back to resumeAt first (position() reads that only after the update).
+  const back = was && current()?.id === was.id ? resumeAt : position();
+  if (was) stopClip();
+  resumeAt = current()?.id === ep.id ? back : ep.position;
   started = false;
   playAt(ep, s.start);
   setClip({ id: ep.id, start: s.start, end: s.start + (s.duration && s.duration > 0 ? s.duration : 30) });
@@ -41,11 +44,14 @@ export function stopClip() {
 createRoot(() => {
   createEffect(() => {
     const c = clip();
-    if (!c) return;
-    if (current()?.id !== c.id || audioState() === 'error') { setClip(null); return; } // something else was started, or it cannot play
-    const p = position();
-    if (playing()) started = true;
+    if (!c) return null;
+    if (current()?.id !== c.id || audioState() === 'error') return { c, gone: true } as const;
+    return { c, gone: false, p: position(), playing: playing() } as const;
+  }, (s) => {
+    if (!s) return;
+    if (s.gone) { setClip(null); return; } // something else was started, or it cannot play
+    if (s.playing) started = true;
     else if (started) { stopClip(); return; } // paused from the dock or the lock screen
-    if (p >= c.end || p < c.start - 1) stopClip();
+    if (s.p >= s.c.end || s.p < s.c.start - 1) stopClip();
   });
 });

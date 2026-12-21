@@ -12,7 +12,7 @@ export function Chips(p: { chips: Chip[]; value: string; onPick: (id: string) =>
           const on = () => c.id === p.value;
           return (
             // 44 px hit target; the visible chip inside is 36 px.
-            <button aria-pressed={on()} onClick={() => p.onPick(c.id)}
+            <button aria-pressed={on() ? 'true' : 'false'} onClick={() => p.onPick(c.id)}
               style={{ height: '44px', padding: '4px 0', border: 0, background: 'none', display: 'flex', 'align-items': 'center', font: 'inherit', cursor: 'pointer', 'flex-shrink': 0, color: 'inherit' }}>
               <span style={{ height: '36px', padding: c.dot ? '0 7px 0 11px' : '0 7px 0 12px', 'border-radius': '18px', display: 'flex', 'align-items': 'center', gap: '7px',
                 'font-size': '15px', 'font-weight': 600, 'white-space': 'nowrap', 'box-sizing': 'border-box',

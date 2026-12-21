@@ -37,7 +37,11 @@ const saved = (): CardState => {
   try { return { side: 'right', collapsed: false, corner: 'br', pane: 'next', ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { side: 'right', collapsed: false, corner: 'br', pane: 'next' }; }
 };
 const [card, setCardState] = createSignal<CardState>(saved());
-export const setCard = (p: Partial<CardState>) => { const n = { ...card(), ...p }; setCardState(n); try { localStorage.setItem(KEY, JSON.stringify(n)); } catch { /* private mode */ } };
+export const setCard = (p: Partial<CardState>) => {
+  let n = card();
+  setCardState((c) => (n = { ...c, ...p })); // on top of a change still landing
+  try { localStorage.setItem(KEY, JSON.stringify(n)); } catch { /* private mode */ }
+};
 export { card };
 
 /** The card's width, as the content's inset needs it. */
@@ -168,7 +172,7 @@ function Notes() {
   const body = createMemo(() => notes(current()?.description ?? '', current()?.duration ?? 0));
   return (
     <Show when={!body().empty} fallback={<p style="margin: 8px 2px; font-size: 15px; color: var(--sub)">No show notes.</p>}>
-      <div class="ep-notes" classList={{ plain: body().plain }} style="font-size: 15px">{body().nodes}</div>
+      <div class={["ep-notes", { plain: body().plain }]} style="font-size: 15px">{body().nodes}</div>
     </Show>
   );
 }
@@ -221,7 +225,7 @@ export function PlayerCard() {
   const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && cardEl?.contains(document.activeElement)) setCard({ collapsed: true }); };
   window.addEventListener('keydown', onKey);
   onCleanup(() => window.removeEventListener('keydown', onKey));
-  createEffect(() => document.documentElement.toggleAttribute('data-still', still()));
+  createEffect(still, (s) => { document.documentElement.toggleAttribute('data-still', s); });
 
   return (
     <Show when={current()}>
@@ -246,7 +250,7 @@ export function PlayerCard() {
           <section ref={cardEl} aria-label="Player" class={`fp-card fp-${card().side}`} style={`width: ${cardWidth()}px`} {...cardDrag}>
             <span class="fp-grab" aria-hidden="true" />
             <div style="position: absolute; right: 14px; top: 14px; display: flex; gap: 6px">
-              <button aria-label="Share" title="Share" onClick={() => openShareOptions(ep())} style={roundBtn}><Stroke d="M12 15V3M7.5 7.5L12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" size={14} width={2.4} /></button>
+              <button aria-label="Share" title="Share" onClick={() => openShareOptions(ep(), position())} style={roundBtn}><Stroke d="M12 15V3M7.5 7.5L12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" size={14} width={2.4} /></button>
               <button aria-label="Close player" title="Close player" onClick={closePlayer} style={roundBtn}><Stroke d={CROSS} size={12} width={2.6} /></button>
               <button aria-label="Collapse player" title="Collapse player" onClick={() => setCard({ collapsed: true, corner: card().side === 'left' ? 'bl' : 'br' })} style={roundBtn}>
                 <Stroke d="M6 9l6 6 6-6" size={14} width={2.6} />
@@ -276,7 +280,7 @@ export function PlayerCard() {
             <div role="tablist" aria-label="Player panes" class="fp-seg">
               <For each={PANES}>
                 {(p) => (
-                  <button role="tab" aria-selected={card().pane === p.id} onClick={() => setCard({ pane: p.id })}>{p.label}</button>
+                  <button role="tab" aria-selected={card().pane === p.id ? 'true' : 'false'} onClick={() => setCard({ pane: p.id })}>{p.label}</button>
                 )}
               </For>
             </div>

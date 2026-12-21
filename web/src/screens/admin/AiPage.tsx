@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { For, Show, createResource, createSignal } from 'solid-js';
+import { For, Show, createSignal } from 'solid-js';
+import { createRequest } from '../../request';
 import { get, post, put } from '../../api';
 import { link } from '../../router';
 import { showToast } from '../../state';
@@ -84,7 +85,7 @@ export function AiPage(p: { ai: AiState; setAi: (s: AiState) => void; limits: Li
   const daDot = () => (!da().voz_up || da().licence_reachable === false ? RED : !da().server_key ? AMBER : GREEN);
 
   const Switch = (s: { on: boolean }) => (
-    <span classList={{ acc: s.on }} style={{ width: '40px', height: '24px', 'border-radius': '12px', background: s.on ? 'var(--accent)' : 'var(--soft2)', position: 'relative', 'flex-shrink': 0, display: 'inline-block' }}>
+    <span class={{ acc: s.on }} style={{ width: '40px', height: '24px', 'border-radius': '12px', background: s.on ? 'var(--accent)' : 'var(--soft2)', position: 'relative', 'flex-shrink': 0, display: 'inline-block' }}>
       <span style={{ position: 'absolute', top: '2px', left: s.on ? '18px' : '2px', width: '20px', height: '20px', 'border-radius': '10px', background: '#FFFFFF', 'box-shadow': '0 1px 2px rgba(0,0,0,.2)' }} />
     </span>
   );
@@ -155,7 +156,7 @@ export function AiPage(p: { ai: AiState; setAi: (s: AiState) => void; limits: Li
             );
           }}
         </For>
-        <button onClick={() => settings({ batch: !batch() })} role="switch" aria-checked={batch()}
+        <button onClick={() => settings({ batch: !batch() })} role="switch" aria-checked={batch() ? 'true' : 'false'}
           style="display: flex; align-items: center; gap: 12px; width: 100%; border: 0; background: var(--soft); border-radius: 14px; padding: 10px 14px; margin-top: 8px; font: inherit; color: var(--ink); cursor: pointer; text-align: left">
           <span style="flex: 1; font-size: 13px"><b style="font-weight: 600">Batch chapters</b> <span style="color: var(--sub)">· half price; chapters can take a few hours to appear</span></span>
           <Switch on={batch()} />
@@ -197,7 +198,7 @@ export function AiPage(p: { ai: AiState; setAi: (s: AiState) => void; limits: Li
               {(t) => <div style="background: var(--soft); border-radius: 16px; padding: 12px 14px"><div style="font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums">{t.v}</div><div style="font-size: 12px; color: var(--sub); margin-top: 2px">{t.l}</div></div>}
             </For>
           </div>
-          <button onClick={() => settings({ edge: !edge()!.enabled })} role="switch" aria-checked={edge()!.enabled}
+          <button onClick={() => settings({ edge: !edge()!.enabled })} role="switch" aria-checked={edge()!.enabled ? 'true' : 'false'}
             style="display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 0; border: 0; border-top: 1px solid var(--line); margin-top: 14px; background: none; font: inherit; font-size: 14px; color: var(--ink); cursor: pointer; text-align: left">
             <span style="flex: 1">Use people's devices for transcripts<span style="display: block; font-size: 12px; color: var(--faint); margin-top: 2px">Each person can also turn it off in Settings</span></span>
             <Switch on={edge()!.enabled} />
@@ -287,7 +288,7 @@ function ModelChecks(p: { models: AiModels; check: () => void }) {
 // speaker names. Others can use their own key in the app; their results are
 // shared with everyone only when trusted. Admins are always covered.
 function Covered(p: { Switch: (s: { on: boolean }) => any }) {
-  const [users, { mutate }] = createResource(() => get<AdminUser[]>('/api/admin/users'));
+  const [users, { mutate }] = createRequest(() => get<AdminUser[]>('/api/admin/users'));
   const set = async (u: AdminUser, body: { covered: boolean; trusted: boolean }) => {
     try {
       const f = await put<{ covered: boolean; trusted: boolean }>(`/api/admin/users/${u.id}/ai`, body);
@@ -305,9 +306,9 @@ function Covered(p: { Switch: (s: { on: boolean }) => any }) {
           {(u) => (
             <div style={row}>
               <span style="flex: 1; min-width: 0" class="ellipsis">{u.name}{u.is_admin ? <span style="color: var(--faint)"> · admin</span> : ''}</span>
-              <button style={btn} role="switch" aria-checked={!!u.ai_covered} aria-label={`Covered: ${u.name}`} disabled={u.is_admin}
+              <button style={btn} role="switch" aria-checked={!!u.ai_covered ? 'true' : 'false'} aria-label={`Covered: ${u.name}`} disabled={u.is_admin}
                 onClick={() => set(u, { covered: !u.ai_covered, trusted: !!u.ai_trusted })}>Covered <p.Switch on={!!u.ai_covered} /></button>
-              <button style={btn} role="switch" aria-checked={!!u.ai_trusted} aria-label={`Trusted: ${u.name}`} disabled={u.is_admin || !!u.ai_covered}
+              <button style={btn} role="switch" aria-checked={!!u.ai_trusted ? 'true' : 'false'} aria-label={`Trusted: ${u.name}`} disabled={u.is_admin || !!u.ai_covered}
                 onClick={() => set(u, { covered: !!u.ai_covered, trusted: !u.ai_trusted })}>Trusted <p.Switch on={!!u.ai_trusted} /></button>
             </div>
           )}

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { For, Show, createSignal, onMount } from 'solid-js';
+import { For, Show, createSignal, onSettled } from 'solid-js';
 import { del, get, post } from '../../api';
 import { showToast } from '../../state';
 import { ago } from '../../ui/units';
@@ -31,7 +31,7 @@ export function AccessCodesCard(p: { users: AdminUser[]; reloadUsers: () => void
   const [busy, setBusy] = createSignal(false);
 
   const load = () => get<{ access_codes: AccessCode[] }>('/api/auth/access-codes').then((r) => setCodes(r.access_codes), () => {});
-  onMount(load);
+  onSettled(() => { void load(); });
 
   const ready = () => (account() === NEW ? !!newName().trim() : !!account());
   const create = async () => {

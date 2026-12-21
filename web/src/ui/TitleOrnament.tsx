@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { reduceMotion } from '../motion';
-import { createEffect, on, onCleanup, onMount } from 'solid-js';
+import { createEffect, onSettled } from 'solid-js';
 import { playing } from '../player';
 import { motionStill } from '../livelevel';
 
@@ -36,7 +36,7 @@ const SEEDS: Record<string, number> = { inbox: 0.3, queue: 1.1, library: 2.3, se
 export function TitleOrnament(props: { tab: keyof typeof SEEDS }) {
   let svg!: SVGSVGElement, clipRect!: SVGRectElement, veil!: SVGGElement;
   const rings: SVGPathElement[] = [];
-  const seed = SEEDS[props.tab] ?? 0.3;
+  const seed = () => SEEDS[props.tab] ?? 0.3;
   const q = new Array(N).fill(0), v = new Array(N).fill(0);
   let scroller: HTMLElement | null = null, head: HTMLElement | null = null;
   let cx = 0, cy = 0, k = 1, D = 60, base: number[] = [], accOp = 0.6, raf = 0, last = 0, t0 = performance.now();
@@ -95,7 +95,7 @@ export function TitleOrnament(props: { tab: keyof typeof SEEDS }) {
         const r = (R0 + DR * i) * k, pts: string[] = [];
         // The wiggle keeps its size in px as the rings grow.
         for (let a = Math.PI / 2; a <= Math.PI + 0.001; a += STEP) {
-          const rr = r + 1.4 * Math.min(k, 1.4) * nz(a * 90 + i * 7, seed);
+          const rr = r + 1.4 * Math.min(k, 1.4) * nz(a * 90 + i * 7, seed());
           pts.push((cx + rr * Math.cos(a)).toFixed(1) + ' ' + (cy + rr * Math.sin(a)).toFixed(1));
         }
         rings[i].setAttribute('d', 'M' + pts.join('L'));
@@ -139,7 +139,7 @@ export function TitleOrnament(props: { tab: keyof typeof SEEDS }) {
   }
   const kick = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); } };
 
-  onMount(() => {
+  onSettled(() => {
     let el: HTMLElement | null = svg.parentElement;
     while (el && !(el.classList.contains('page'))) el = el.parentElement;
     scroller = el;
@@ -157,21 +157,21 @@ export function TitleOrnament(props: { tab: keyof typeof SEEDS }) {
     let wasPlaying = playing();
     const poll = setInterval(() => { if (playing() !== wasPlaying) { wasPlaying = playing(); kick(); } }, 500);
     kick();
-    createEffect(on(reduceMotion, () => kick(), { defer: true }));
-    onCleanup(() => { scroller?.removeEventListener('scroll', onScroll); ro.disconnect(); mo.disconnect(); clearInterval(poll); if (raf) cancelAnimationFrame(raf); });
+    return () => { scroller?.removeEventListener('scroll', onScroll); ro.disconnect(); mo.disconnect(); clearInterval(poll); if (raf) cancelAnimationFrame(raf); };
   });
+  createEffect(reduceMotion, () => kick(), { defer: true });
 
-  const id = 'orn-' + props.tab;
+  const id = () => 'orn-' + props.tab;
   return (
     <svg ref={svg} class="title-orn" aria-hidden="true">
       <defs>
-        <clipPath id={id}><rect ref={clipRect} x="0" y="0" /></clipPath>
-        <mask id={id + '-veil'} maskUnits="userSpaceOnUse" x="-10000" y="-10000" width="20000" height="20000">
+        <clipPath id={id()}><rect ref={clipRect} x="0" y="0" /></clipPath>
+        <mask id={id() + '-veil'} maskUnits="userSpaceOnUse" x="-10000" y="-10000" width="20000" height="20000">
           <rect x="-10000" y="-10000" width="20000" height="20000" fill="#fff" />
           <g ref={veil} />
         </mask>
       </defs>
-      <g clip-path={`url(#${id})`} mask={`url(#${id}-veil)`} fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <g clip-path={`url(#${id()})`} mask={`url(#${id()}-veil)`} fill="none" stroke-linecap="round" stroke-linejoin="round">
         {Array.from({ length: N }, (_, i) => (
           <path ref={(el) => (rings[i] = el)} vector-effect="non-scaling-stroke"
             style={`stroke: ${i === ACC ? 'var(--accent-line)' : 'var(--ink)'}; stroke-width: ${i === ACC ? 1.1 : 0.8}px; opacity: 0`} />

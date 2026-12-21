@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { For, Show, createEffect, createMemo, createResource, createSignal, on, onCleanup } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, onCleanup } from 'solid-js';
+import { createRequest } from '../request';
 import { get, type Chapter, type DirectoryShow, type Episode, type Show as ShowT } from '../api';
 import { bookmarksFor, removeBookmark } from '../bookmarks';
 import { ShowTiles } from '../ui/ShowTiles';
@@ -28,7 +29,7 @@ const langName = (code: string) => {
 
 export function EpisodeInfo() {
   const id = createMemo(() => Number(match('/episode/:id')?.id) || 0);
-  const [fetched] = createResource(id, (i) => get<Episode>(`/api/episodes/${i}`));
+  const [fetched] = createRequest(id, (i) => get<Episode>(`/api/episodes/${i}`));
   // Until the server answers, what the Inbox or Queue already knows.
   const ep = createMemo<Episode | undefined>(() => {
     const f = fetched.state === 'ready' || fetched.state === 'refreshing' ? fetched() : undefined;
@@ -36,11 +37,11 @@ export function EpisodeInfo() {
     return inbox().find((e) => e.id === id()) ?? queue().find((e) => e.id === id());
   });
   const showId = createMemo(() => ep()?.show_id || undefined);
-  const [show] = createResource(showId, (i) => get<ShowT>(`/api/shows/${i}`).catch(() => undefined));
-  const [recent] = createResource(showId, (i) => get<Episode[]>(`/api/shows/${i}/episodes?limit=200`).catch(() => [] as Episode[]));
-  const [chapters] = createResource(id, (i) => get<Chapter[]>(`/api/episodes/${i}/chapters`).catch(() => [] as Chapter[]));
-  const [comments] = createResource(id, (i) => get<Comment[]>(`/api/episodes/${i}/comments`).catch(() => [] as Comment[]));
-  const [podroll] = createResource(showId, (i) => get<{ podroll: DirectoryShow[] }>(`/api/shows/${i}/podroll`).then((r) => r.podroll ?? [], () => [] as DirectoryShow[]));
+  const [show] = createRequest(showId, (i) => get<ShowT>(`/api/shows/${i}`).catch(() => undefined));
+  const [recent] = createRequest(showId, (i) => get<Episode[]>(`/api/shows/${i}/episodes?limit=200`).catch(() => [] as Episode[]));
+  const [chapters] = createRequest(id, (i) => get<Chapter[]>(`/api/episodes/${i}/chapters`).catch(() => [] as Chapter[]));
+  const [comments] = createRequest(id, (i) => get<Comment[]>(`/api/episodes/${i}/comments`).catch(() => [] as Comment[]));
+  const [podroll] = createRequest(showId, (i) => get<{ podroll: DirectoryShow[] }>(`/api/shows/${i}/podroll`).then((r) => r.podroll ?? [], () => [] as DirectoryShow[]));
   const sh = () => (show.state === 'ready' ? show() : undefined);
 
   // Where the episode is now: the lists are the truth once loaded, so a change made elsewhere shows here.
@@ -78,12 +79,11 @@ export function EpisodeInfo() {
   // Show notes
   const [open, setOpen] = createSignal(false);
   const [overflows, setOverflows] = createSignal(false);
-  createEffect(on(id, () => { setOpen(false); setOverflows(false); }));
+  createEffect(id, () => { setOpen(false); setOverflows(false); });
   const body = createMemo(() => { const n = notes(ep()?.description ?? '', ep()?.duration ?? 0); return { ...n, nodes: Array.from(n.nodes.childNodes) }; });
   let notesEl: HTMLDivElement | undefined;
-  createEffect(() => {
-    body();
-    if (open()) { if (notesEl) notesEl.style.maxHeight = ''; return; }
+  createEffect(() => { body(); return open(); }, (isOpen) => {
+    if (isOpen) { if (notesEl) notesEl.style.maxHeight = ''; return; }
     requestAnimationFrame(() => {
       const el = notesEl;
       if (!el) return;
@@ -111,9 +111,9 @@ export function EpisodeInfo() {
   const clipOn = () => clip()?.id === id();
   const [tick, setTick] = createSignal(0);
   let timer: number | undefined;
-  createEffect(() => {
+  createEffect(clipOn, (on) => {
     clearInterval(timer);
-    if (clipOn()) timer = window.setInterval(() => setTick((t) => t + 1), 220);
+    if (on) timer = window.setInterval(() => setTick((t) => t + 1), 220);
   });
   onCleanup(() => clearInterval(timer));
   const BARS = [['6px', '11px', '8px', '14px', '7px'], ['9px', '15px', '6px', '13px', '10px'], ['12px', '8px', '14px', '7px', '11px'], ['7px', '13px', '10px', '9px', '15px']];
@@ -126,7 +126,7 @@ export function EpisodeInfo() {
   // People
   const people = createMemo(() => (ep() ? persons(ep()!, sh()) : []));
   const [person, setPerson] = createSignal<number | null>(null);
-  createEffect(on(id, () => setPerson(null)));
+  createEffect(id, () => { setPerson(null); });
 
   const placeList = createMemo(() => (ep() ? places(ep()!, sh()) : []));
 
@@ -160,7 +160,7 @@ export function EpisodeInfo() {
     removeBookmark(b).then(() => showToast({ text: 'Bookmark removed' }), () => showToast({ text: 'That did not work' }));
   const queued = () => state() === 'queued';
   const [more, setMore] = createSignal(false);
-  createEffect(on(id, () => setMore(false)));
+  createEffect(id, () => { setMore(false); });
 
   return (
     <div class="screen" style="padding-top: calc(18px + var(--safe-top))">
@@ -205,7 +205,7 @@ export function EpisodeInfo() {
                   {clipOn() ? clock(clipLeft()) : 'Clip'}
                 </button>
               </Show>
-              <button classList={{ acc: !queued() }} onClick={toggleQueue} aria-label={queued() ? 'Remove from Queue' : 'Add to Queue'} aria-pressed={queued()}
+              <button class={{ acc: !queued() }} onClick={toggleQueue} aria-label={queued() ? 'Remove from Queue' : 'Add to Queue'} aria-pressed={queued() ? 'true' : 'false'}
                 style={`height: 40px; padding: 0 14px; border-radius: 20px; border: 0; cursor: pointer; font: inherit; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 6px; background: ${queued() ? 'var(--tint)' : 'var(--accent)'}; color: ${queued() ? 'var(--accent-text)' : 'var(--on-accent)'}`}>
                 <Show when={queued()} fallback={
                   <svg style="width: 16px; height: 16px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
@@ -247,7 +247,7 @@ export function EpisodeInfo() {
             </div>
 
             <Show when={!body().empty}>
-              <div ref={notesEl} class="ep-notes" classList={{ plain: body().plain, clamped: !open() }} onClick={tapNotes}>
+              <div ref={notesEl} class={['ep-notes', { plain: body().plain, clamped: !open() }]} onClick={tapNotes}>
                 {body().nodes}
                 <Show when={!open() && overflows()}>
                   <button class="ep-more" onClick={(ev) => { ev.stopPropagation(); setOpen(true); }}>More</button>

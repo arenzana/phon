@@ -52,10 +52,10 @@ export function SignIn() {
         <Show when={withCode()}>
           <form style="width: 100%; margin-top: 32px; display: flex; flex-direction: column; gap: 12px"
             onSubmit={(e) => { e.preventDefault(); if (codeReady()) run(() => redeemCode(code().trim(), longCode() ? { username: account().trim() } : {})); }}>
-            <input aria-label="Code" placeholder="Code" autocomplete="one-time-code" autocapitalize="characters" spellcheck={false}
+            <input aria-label="Code" placeholder="Code" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false"
               value={code()} onInput={(e) => setCode(e.currentTarget.value)} style={field + '; font-family: ui-monospace, Menlo, monospace; letter-spacing: 1px'} />
             <Show when={longCode()}>
-              <input aria-label="Account name" placeholder="Account name" autocomplete="username" autocapitalize="none" spellcheck={false} maxlength="64"
+              <input aria-label="Account name" placeholder="Account name" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64"
                 value={account()} onInput={(e) => setAccount(e.currentTarget.value)} style={field} />
             </Show>
             <button class="acc" type="submit" disabled={busy() || !codeReady()} style={button + (codeReady() ? '' : '; opacity: 0.5')}>Sign in</button>

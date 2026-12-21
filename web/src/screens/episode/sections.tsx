@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { For, Show, createSignal, type JSX } from 'solid-js';
+import { For, Show, createSignal } from 'solid-js';
+import type { JSX } from '@solidjs/web';
 import type { Bookmark, Episode, Show as ShowT } from '../../api';
 import { clock, fullDate } from '../../format';
 import { link } from '../../router';

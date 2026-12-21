@@ -5,8 +5,9 @@
 // the look, and Share, which makes the /s/ link and hands it to the system
 // share sheet with the image. Phone: a bottom sheet; wide: a centred dialog.
 // Rendered once by App (ShareHost).
-import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount, type JSX } from 'solid-js';
-import { Portal } from 'solid-js/web';
+import { For, Show, createEffect, createMemo, createSignal, onCleanup, onSettled } from 'solid-js';
+import type { JSX } from '@solidjs/web';
+import { Portal } from '@solidjs/web';
 import { me, showToast, themePair } from '../state';
 import { navigate } from '../router';
 import { position } from '../player';
@@ -44,7 +45,7 @@ function Frame(p: { label: string; onClose: () => void; phoneTop?: number; child
     if (e.shiftKey && (at === first || at === panel || !panel.contains(at))) { e.preventDefault(); last.focus(); }
     else if (!e.shiftKey && (at === last || !panel.contains(at))) { e.preventDefault(); first.focus(); }
   };
-  onMount(() => { window.addEventListener('keydown', key, true); panel.focus(); });
+  onSettled(() => { window.addEventListener('keydown', key, true); panel.focus(); });
   onCleanup(() => { window.removeEventListener('keydown', key, true); prev?.focus?.(); });
   const wide = isWide();
   const bg = 'color-mix(in srgb, var(--bg) 45%, var(--card))';
@@ -78,8 +79,8 @@ const Glyph = (p: { d: string; size: number; width?: number }) => (
 
 // ---- step 2: the player's share options ----
 
-function OptionsSheet(p: { ep: Episode }) {
-  const at = Math.floor(position());
+function OptionsSheet(p: { ep: Episode; at: number }) {
+  const at = p.at;
   const [fromHere, setFromHere] = createSignal(at >= 1); // on by default from the player
   const host = location.host;
   const toTranscript = () => {
@@ -96,9 +97,9 @@ function OptionsSheet(p: { ep: Episode }) {
     () => <button style={row(0)} onClick={() => openShare(fromHere() && at >= 1 ? { kind: 'moment', episode: epOf(p.ep), start: at } : { kind: 'episode', episode: epOf(p.ep) }, at >= 1 ? at : undefined)}>{tile(ICON.link)}{text('Link to the episode', `${host}, opens in Phon or on the web`)}{chev()}</button>,
   ];
   if (at >= 1) items.push(() => (
-    <button role="switch" aria-checked={fromHere()} style={row(1)} onClick={() => setFromHere(!fromHere())}>
+    <button role="switch" aria-checked={fromHere() ? 'true' : 'false'} style={row(1)} onClick={() => setFromHere(!fromHere())}>
       {tile(ICON.clock)}{text(`Start at ${clock(at)}`, 'Adds the moment to the link and the card')}
-      <span aria-hidden="true" classList={{ acc: fromHere() }} style={`width: 46px; height: 28px; border-radius: 14px; background: ${fromHere() ? 'var(--accent)' : 'var(--soft2)'}; display: flex; align-items: center; justify-content: ${fromHere() ? 'flex-end' : 'flex-start'}; padding: 2px; box-sizing: border-box; flex-shrink: 0`}><span style={`width: 24px; height: 24px; border-radius: 12px; background: ${fromHere() ? 'var(--knob-on)' : 'var(--card)'}; box-shadow: 0 1px 3px rgba(0,0,0,0.2)`} /></span>
+      <span aria-hidden="true" class={{ acc: fromHere() }} style={`width: 46px; height: 28px; border-radius: 14px; background: ${fromHere() ? 'var(--accent)' : 'var(--soft2)'}; display: flex; align-items: center; justify-content: ${fromHere() ? 'flex-end' : 'flex-start'}; padding: 2px; box-sizing: border-box; flex-shrink: 0`}><span style={`width: 24px; height: 24px; border-radius: 12px; background: ${fromHere() ? 'var(--knob-on)' : 'var(--card)'}; box-shadow: 0 1px 3px rgba(0,0,0,0.2)`} /></span>
     </button>
   ));
   if (p.ep.has_audio) items.push(() => <button style={row(1)} onClick={() => { closeShareOptions(); void openClip(position()); }}>{tile(ICON.scissors)}{text('Make a clip…', '5 s to 1:30, as video or a card')}{chev()}</button>);
@@ -161,14 +162,14 @@ function PreviewSheet(p: { o: ShareOpen }) {
   });
   const url = createMemo(() => previewUrl(req(), format(), theme()));
   const [img, setImg] = createSignal<'loading' | 'ready' | 'failed'>('loading');
-  createEffect(on(url, () => setImg('loading')));
+  createEffect(url, () => { setImg('loading'); });
 
   // Making the share: once per what is shared and its look (a cancelled system sheet reuses it).
   const made = new Map<string, CreatedShare>();
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal('');
   const [ready, setReady] = createSignal<{ s: CreatedShare; file: File | null } | null>(null);
-  createEffect(on([url], () => { setError(''); setReady(null); }, { defer: true }));
+  createEffect(url, () => { setError(''); setReady(null); }, { defer: true });
   const finish = (how: string) => { if (how === 'shared' || how === 'copied') closeShare(); };
   const share = async () => {
     if (busy()) return;
@@ -213,7 +214,7 @@ function PreviewSheet(p: { o: ShareOpen }) {
     </label>
   ));
   if (episodic && at !== undefined) rows.push(() => (
-    <button role="switch" aria-checked={fromAt()} onClick={() => setFromAt(!fromAt())} style={rowStyle(1) + '; cursor: pointer'}>
+    <button role="switch" aria-checked={fromAt() ? 'true' : 'false'} onClick={() => setFromAt(!fromAt())} style={rowStyle(1) + '; cursor: pointer'}>
       <span style="font-size: 15px; font-weight: 600">Link starts at {clock(at)}</span>
       <span style="font-size: 15px; color: var(--sub)">{fromAt() ? 'On' : 'Off'}</span>
     </button>
@@ -222,7 +223,7 @@ function PreviewSheet(p: { o: ShareOpen }) {
     <div style={rowStyle(1)}><span style="font-size: 15px; font-weight: 600">Link starts at</span><span style="font-size: 15px; color: var(--sub); font-variant-numeric: tabular-nums">{clock(base.start!)}</span></div>
   ));
   if (quote) rows.push(() => (
-    <button role="switch" aria-checked={withSpeaker()} disabled={!base.speaker} onClick={() => setWithSpeaker(!withSpeaker())} style={rowStyle(1) + `; cursor: ${base.speaker ? 'pointer' : 'default'}`}>
+    <button role="switch" aria-checked={withSpeaker() ? 'true' : 'false'} disabled={!base.speaker} onClick={() => setWithSpeaker(!withSpeaker())} style={rowStyle(1) + `; cursor: ${base.speaker ? 'pointer' : 'default'}`}>
       <span><span style={`display: block; font-size: 15px; font-weight: 600; color: ${base.speaker ? 'var(--ink)' : 'var(--faint)'}`}>Speaker name</span>
         <span style="display: block; font-size: 12px; color: var(--faint)">{base.speaker ?? 'Not in this transcript'}</span></span>
       <span style="font-size: 15px; color: var(--sub)">{withSpeaker() ? 'On' : 'Off'}</span>
@@ -251,7 +252,7 @@ function PreviewSheet(p: { o: ShareOpen }) {
       </div>
       <div role="radiogroup" aria-label="Format" style="margin-top: 16px; height: 36px; padding: 3px; box-sizing: border-box; border-radius: 12px; background: var(--soft2); display: flex">
         <For each={FORMATS}>{(f) => (
-          <button role="radio" aria-checked={format() === f.id} aria-label={f.name} onClick={() => setFormat(f.id)}
+          <button role="radio" aria-checked={format() === f.id ? 'true' : 'false'} aria-label={f.name} onClick={() => setFormat(f.id)}
             style={`flex: 1; border: 0; border-radius: 9px; padding: 0; display: flex; align-items: center; justify-content: center; font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); cursor: pointer; background: ${format() === f.id ? 'var(--card)' : 'transparent'}; box-shadow: ${format() === f.id ? '0 1px 3px rgba(23,21,26,0.18)' : 'none'}`}>{f.label}</button>
         )}</For>
       </div>
@@ -264,7 +265,7 @@ function PreviewSheet(p: { o: ShareOpen }) {
           <span>{error()}</span>
         </div>
       </Show>
-      <button class="acc" onClick={() => void share()} disabled={busy()} aria-busy={busy()}
+      <button class="acc" onClick={() => void share()} disabled={busy()} aria-busy={busy() ? 'true' : 'false'}
         style={`margin-top: 14px; width: 100%; height: 52px; border-radius: 26px; border: 0; background: var(--accent); color: var(--on-accent); display: flex; align-items: center; justify-content: center; gap: 8px; font: inherit; font-size: 17px; font-weight: 700; cursor: ${busy() ? 'default' : 'pointer'}; opacity: ${busy() ? 0.7 : 1}`}>
         {busy() ? 'Making the link…' : ready() ? <><Glyph d={SHARE_ICON} size={18} />Share</> : 'Share…'}
       </button>
@@ -277,11 +278,11 @@ function PreviewSheet(p: { o: ShareOpen }) {
 export function ShareHost() {
   return (
     <>
-      <Show when={options()} keyed>{(ep) => <OptionsSheet ep={ep} />}</Show>
+      <Show when={options()} keyed>{(o) => <OptionsSheet ep={o.ep} at={o.at} />}</Show>
       <Show when={sheet()} keyed>{(o) => <PreviewSheet o={o} />}</Show>
     </>
   );
 }
 
 // Development only: lets tools/shot.mjs open the sheets (--js "__phonShare.openShare(…)").
-if (import.meta.env.DEV) (window as any).__phonShare = { openShare, openShareOptions: (ep: Episode) => import('../share').then((m) => m.openShareOptions(ep)) };
+if (import.meta.env.DEV) (window as any).__phonShare = { openShare, openShareOptions: (ep: Episode) => import('../share').then((m) => m.openShareOptions(ep, position())) };

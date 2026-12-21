@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { For, Show, createSignal, onMount } from 'solid-js';
+import { For, Show, createSignal, onSettled } from 'solid-js';
 import { get } from '../api';
 import { me } from '../state';
 import { link, route } from '../router';
@@ -48,7 +48,7 @@ function AdminPage() {
     quiet(get<Storage>('/api/admin/storage'), setStorage),
     quiet(get<NativePush>('/api/admin/push'), setPush),
   ]);
-  onMount(() => {
+  onSettled(() => {
     loadUsers();
     loadServer();
     quiet(get<AiState>('/api/admin/ai'), setAi);

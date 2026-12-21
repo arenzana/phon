@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { createRoot, createSignal, createEffect, on } from 'solid-js';
+import { createRoot, createSignal, createEffect } from 'solid-js';
 
 // Reduce motion (Settings › Appearance): keeps the title ornaments, the
 // waveforms and the player's play/pause and skip glyphs still. A
@@ -31,5 +31,5 @@ export function setReduceMotion(on: boolean) {
 
 /** Calls fn whenever reduceMotion() changes (not at first). */
 export function onReduceMotion(fn: (still: boolean) => void) {
-  createRoot(() => createEffect(on(reduceMotion, fn, { defer: true })));
+  createRoot(() => createEffect(reduceMotion, fn, { defer: true }));
 }

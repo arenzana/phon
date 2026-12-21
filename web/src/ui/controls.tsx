@@ -16,7 +16,8 @@
 //
 // Reduce Motion: play/pause is a plain crossfade; skip does not spin.
 import { reduceMotion } from '../motion';
-import { createEffect, on, onCleanup, type JSX } from 'solid-js';
+import { createEffect, onCleanup } from 'solid-js';
+import type { JSX } from '@solidjs/web';
 import { px } from './icons';
 
 const reduced = reduceMotion;
@@ -81,14 +82,14 @@ export const SHAPES = { BARS, TRI, WAVE, FLAT };
 /** The play/pause glyph: shows pause while `playing()`, play otherwise. */
 export function PlayPause(p: { playing: () => boolean; size?: number }): JSX.Element {
   let l!: SVGPathElement, r!: SVGPathElement;
-  let now: Shape = p.playing() ? BARS : TRI;
+  let now: Shape | null = null; // the glyph on screen; its first value comes with the first run below
   let raf = 0;
   const draw = (s: Shape) => { now = s; l.setAttribute('d', d(s[0])); r.setAttribute('d', d(s[1])); };
   onCleanup(() => cancelAnimationFrame(raf));
-  createEffect(on(p.playing, (playing) => {
+  createEffect(() => p.playing(), (playing) => {
     const target = playing ? BARS : TRI;
     cancelAnimationFrame(raf);
-    if (reduced() || document.hidden) {
+    if (!now || reduced() || document.hidden) {
       // Reduce motion: the new glyph, at once (no morph, no fade).
       draw(target);
       return;
@@ -102,12 +103,12 @@ export function PlayPause(p: { playing: () => boolean; size?: number }): JSX.Ele
       if (k < 1) raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
-  }, { defer: true }));
+  });
   const size = () => px(p.size ?? 18);
   const attrs = { fill: 'currentColor', stroke: 'currentColor', 'stroke-width': SW, 'stroke-linejoin': 'round' as const, 'stroke-linecap': 'round' as const };
   return (
     <svg style={{ width: size(), height: size(), overflow: 'visible' }} viewBox="0 0 24 24" aria-hidden="true">
-      <g><path ref={l} d={d(now[0])} {...attrs} /><path ref={r} d={d(now[1])} {...attrs} /></g>
+      <g><path ref={l} {...attrs} /><path ref={r} {...attrs} /></g>
     </svg>
   );
 }

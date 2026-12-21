@@ -1,11 +1,13 @@
 // @vitest-environment happy-dom
 import { describe, it, expect } from 'vitest';
+import { flush } from 'solid-js';
 import { items } from './EpisodeMenu';
 import { setInbox, setQueue } from '../state';
 import type { Episode } from '../api';
 
 const ep = (id: number, p: Partial<Episode> = {}) => ({ id, show_id: 7, show_title: 'S', title: 'T' + id, has_audio: true, state: 'queued', ...p }) as Episode;
-const labels = (e: Episode) => items(e).map((g) => g.map((i) => i.label));
+// Signal writes land at the next update.
+const labels = (e: Episode) => (flush(), items(e)).map((g) => g.map((i) => i.label));
 
 describe('episode menu (as native EpisodeMenuItems)', () => {
   it('a queued episode', () => {

@@ -40,15 +40,15 @@ export const nearBookmark = (episodeId: number, t: number) => bookmarksFor(episo
 export async function addBookmark(ep: Episode, position: number) {
   const client_id = newId(), now = Date.now();
   const local: Bookmark = { id: -now, episode_id: ep.id, client_id, position, note: '', at: now, created_at: now, seq: 0, show_id: ep.show_id, episode_title: ep.title, show_title: ep.show_title };
-  setBookmarks([local, ...bookmarks()]);
+  setBookmarks((list) => [local, ...list]);
   try {
     const b = await send<Bookmark>('POST', `/api/episodes/${ep.id}/bookmarks`, { position, at: now, client_id }, `bookmark:${client_id}`);
     if (b && !bookmarks().some((x) => x.client_id === client_id)) {
       // Removed while the request was on its way: remove the server's copy too.
       void send('DELETE', `/api/bookmarks/${b.id}`).catch(() => {});
-    } else if (b) setBookmarks(bookmarks().map((x) => (x.client_id === client_id ? b : x)));
+    } else if (b) setBookmarks((list) => list.map((x) => (x.client_id === client_id ? b : x)));
   } catch {
-    setBookmarks(bookmarks().filter((x) => x.client_id !== client_id));
+    setBookmarks((list) => list.filter((x) => x.client_id !== client_id));
     throw new Error('not saved');
   }
 }
