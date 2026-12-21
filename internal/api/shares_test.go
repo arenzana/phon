@@ -95,6 +95,9 @@ func TestShares(t *testing.T) {
 	if r.StatusCode != 200 || !strings.Contains(body, `"quote":"…the clip`) || !strings.Contains(body, `"guid":"g1"`) {
 		t.Fatalf("json: %d %s %v", r.StatusCode, body, js)
 	}
+	if cc := r.Header.Get("Cache-Control"); cc != "public, max-age=300" || r.Header.Get("Set-Cookie") != "" {
+		t.Fatalf("json caching: %q", cc)
+	}
 
 	// Revoked: 410 everywhere public.
 	if c := e.do(alice, "DELETE", "/api/admin/shares/"+l.ID, nil, nil); c != 403 {

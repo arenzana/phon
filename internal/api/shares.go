@@ -312,8 +312,12 @@ func (s *Server) ShareJSON(w http.ResponseWriter, r *http.Request) {
 			out["speaker"] = sh.Speaker
 		}
 	}
-	w.Header().Set("Cache-Control", "public, max-age=300, stale-while-revalidate=86400")
-	writeJSON(w, http.StatusOK, out)
+	// Not writeJSON: it sets no-store, and this answer is public and the
+	// same for everyone.
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "public, max-age=300")
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(out)
 }
 
 // loadShare returns a share and its public data, or the status to answer:
