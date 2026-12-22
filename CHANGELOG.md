@@ -14,6 +14,7 @@ raise `api_level` in `GET /api/server`.
 
 ### Fixed
 
+- **Web**: on iPhone and iPad, playback that starts after a short wait (resuming, or the server preparing the file) is no longer refused: the Content-Security-Policy now allows the moment of silence the player plays inside the tap to unlock audio (`media-src 'self' data:`).
 - **Chapters**: chapters made by AI (and a last embedded chapter without an end time) now come with an end, where the next chapter begins or at the episode's end, like publisher chapters. Before, their `end` was `0`, so unticking one did not skip it, and the web player named the first chapter for the whole episode. `end` is now `0` only for a last chapter while the episode's length is unknown; see "Times" under `GET /api/episodes/{id}/chapters`.
 - **Share links**: `GET /api/shares/{id}` is cached for 5 minutes, as documented (`Cache-Control: public, max-age=300`). It was sent `no-store`. Unknown and revoked links are still never cached.
 
