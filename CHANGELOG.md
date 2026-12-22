@@ -8,10 +8,12 @@ raise `api_level` in `GET /api/server`.
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-22
+
 ### Changed
 
 - **Processing off means the original.** When every audio processing setting is off, the server serves the original file byte for byte: no render, no re-encode. `/audio/status` says `processing: "off"` (and `key: "original"`), and web downloads take the original at once. The web player's clean-up tiles now own every processing field (Voice: noise reduction, voice EQ, de-esser and the 80 Hz high-pass; Level: loudness and the compressor), so all six off is really off. The tile mapping is in docs/api.md "Player tiles".
-- **Processed audio is AAC 96 kbps** (was 64 kbps, which cut everything above 12 kHz and left audible holes above 4 kHz). Renditions are about 50% larger (about 44 MB per hour). A stored `aac` + `64k`, which clients had copied from the old defaults, is removed by a migration so the new default applies; 64k can still be picked in Settings › Audio. Renditions are made again at the new rate when next played.
+- **Processed audio is AAC 96 kbps** (was 64 kbps, which cut everything above 12 kHz and left audible holes above 4 kHz). Renditions are about 50% larger (about 44 MB per hour). A stored `aac` + `64k`, which clients had copied from the old defaults, is removed by a migration (`0024_aac_96k`, runs on start) so the new default applies; 64k can still be picked in Settings › Audio. Renditions are made again at the new rate when next played.
 - **Web**: the selected tab (phone dock, desktop top tabs) no longer has a bright ring on dark themes with Burgundy; a quiet hairline (paper at 14%, as in the native app) keeps its shape, and the selected icon is drawn heavier.
 
 ### Fixed
