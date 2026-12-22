@@ -8,6 +8,10 @@ raise `api_level` in `GET /api/server`.
 
 ## [Unreleased]
 
+### Added
+
+- **Worker counts are settings**: `PHON_AUDIO_WORKERS` (renders) and `PHON_ANALYSIS_WORKERS` (downloads and their analysis). The default is half the CPUs, from 1 to 4 (was a fixed 2): 2 on a 4-vCPU server, 4 on 8 or more cores. See docs/CONFIGURATION.md.
+
 ### Changed
 
 - **Share pages**: the footer says Phon is for iPhone, iPad, Mac and the web, as the landing page does.
@@ -16,6 +20,9 @@ raise `api_level` in `GET /api/server`.
 - **Downloads start while the server fetches.** A download of the original (`download=1` with the native marker or `v=original`) for an episode the server has not fetched yet is sent from Phon's copy as it arrives, when the publisher gives its length: the same bytes the server keeps, so one timeline. It no longer waits for the copy and its analysis (on a 2-hour episode from a slow publisher, about 75 s sooner). The copy's `ETag` is the same while it grows and once stored, and `Range` + `If-Range` resume works on the growing copy. New copies get an `ETag` from a token picked when the fetch starts (`"o-<episode>-<token>"`, migration `0025_asset_token`); older copies keep theirs. A `202` now says `Retry-After: 3`. See "Downloads while the server fetches" in docs/api.md.
 - **The analysis runs during the fetch**, reading the copy as it arrives, so `/analysis` is ready seconds after the download ends instead of tens of seconds later.
 - **`/audio/status` has `fetch`** (`{"bytes", "total"}`) while the server fetches the episode.
+- **Plays never wait behind background renders.** One render worker and one analysis worker are kept for play-priority work (someone pressed play) on top of the configured ones. Before, a play could wait minutes behind renders already running for queued episodes.
+- **Settings changes no longer pile up renders.** Each change used to queue a render of every queued episode, and renders for settings already replaced still ran. A render is now skipped when it starts if neither the user who asked nor anyone else with the episode queued or prepared still resolves to those settings.
+- **Downloads ahead render at background priority.** A render started by `GET /api/episodes/{id}/audio/status?background=1` is queued as background work, not as a play (docs/api.md). A status call with the native marker still starts no render.
 
 ## [0.1.4] - 2026-12-22
 

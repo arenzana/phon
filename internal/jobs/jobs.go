@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"runtime/debug"
 	"sync"
 	"time"
@@ -60,6 +61,9 @@ type kind struct {
 	handler Handler
 	workers int
 	timeout time.Duration
+	// reserved workers take only jobs at minPriority or above (Reserve).
+	reserved    int
+	minPriority int
 }
 
 // Runner owns the workers.
@@ -83,7 +87,27 @@ func New(st *store.Store, log *slog.Logger) *Runner {
 
 // Handle registers a kind of job with its number of workers and a time limit per attempt.
 func (r *Runner) Handle(name string, workers int, timeout time.Duration, h Handler) {
-	r.kinds[name] = kind{h, workers, timeout}
+	r.kinds[name] = kind{handler: h, workers: workers, timeout: timeout}
+}
+
+// Reserve adds n workers to a registered kind that take only jobs at
+// minPriority or above, so urgent work never waits behind a backlog that
+// keeps the other workers busy. When nothing urgent is queued they idle. A
+// second call replaces the first; n <= 0 removes them.
+func (r *Runner) Reserve(name string, n, minPriority int) {
+	k, ok := r.kinds[name]
+	if !ok {
+		panic(fmt.Sprintf("jobs: Reserve before Handle for %q", name))
+	}
+	k.reserved, k.minPriority = max(n, 0), minPriority
+	r.kinds[name] = k
+}
+
+// Workers reports a kind's workers: all of them, and how many of those are
+// reserved for urgent jobs.
+func (r *Runner) Workers(name string) (total, reserved int) {
+	k := r.kinds[name]
+	return k.workers + k.reserved, k.reserved
 }
 
 // Enqueue adds a job and wakes the workers.
@@ -132,28 +156,33 @@ func (r *Runner) Run(ctx context.Context) {
 	listen := func() chan struct{} { mu.Lock(); defer mu.Unlock(); return bell }
 
 	var wg sync.WaitGroup
+	worker := func(name string, k kind, minPriority int64) {
+		defer wg.Done()
+		for ctx.Err() == nil {
+			ch := listen()
+			job, err := r.Store.ClaimAt([]string{name}, minPriority)
+			if err != nil {
+				r.Log.Error("jobs: claim", "kind", name, "err", err)
+			}
+			if job != nil {
+				r.run(ctx, k, job)
+				continue
+			}
+			select {
+			case <-ctx.Done():
+			case <-ch:
+			case <-time.After(r.Idle):
+			}
+		}
+	}
 	for name, k := range r.kinds {
 		for i := 0; i < k.workers; i++ {
 			wg.Add(1)
-			go func() {
-				defer wg.Done()
-				for ctx.Err() == nil {
-					ch := listen()
-					job, err := r.Store.Claim([]string{name})
-					if err != nil {
-						r.Log.Error("jobs: claim", "kind", name, "err", err)
-					}
-					if job != nil {
-						r.run(ctx, k, job)
-						continue
-					}
-					select {
-					case <-ctx.Done():
-					case <-ch:
-					case <-time.After(r.Idle):
-					}
-				}
-			}()
+			go worker(name, k, math.MinInt64)
+		}
+		for i := 0; i < k.reserved; i++ {
+			wg.Add(1)
+			go worker(name, k, int64(k.minPriority))
 		}
 	}
 	wg.Wait()

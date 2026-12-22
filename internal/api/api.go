@@ -76,7 +76,9 @@ type Server struct {
 	Audio func(w http.ResponseWriter, r *http.Request, userID, episodeID int64)
 	// AudioStatus says whether an episode's audio is ready, with its timeline map.
 	// onDevice is set for clients that apply effects themselves (no render).
-	AudioStatus func(userID, episodeID int64, onDevice bool, device string) (any, error)
+	// background is true for a download ahead of time (?background=1): a
+	// render it starts is backlog, not a play.
+	AudioStatus func(userID, episodeID int64, onDevice bool, device string, background bool) (any, error)
 	// Analysis is an episode's measured analysis (loudness, silence map);
 	// nil while it is not ready yet.
 	// playing: the episode is being played (or the player asked), so missing
@@ -942,10 +944,11 @@ func (s *Server) audioStatus(w http.ResponseWriter, r *http.Request, user int64)
 		return apiError{http.StatusServiceUnavailable, "audio is not available"}
 	}
 	device := requestDevice(r)
-	if r.URL.Query().Get("background") == "1" {
+	background := r.URL.Query().Get("background") == "1"
+	if background {
 		device = "" // a download ahead, not a play: Voz work goes to the user's primary device
 	}
-	st, err := s.AudioStatus(user, id, deviceEffects(r), device)
+	st, err := s.AudioStatus(user, id, deviceEffects(r), device, background)
 	if err != nil {
 		return err
 	}
