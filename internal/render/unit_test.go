@@ -100,7 +100,7 @@ func TestKeys(t *testing.T) {
 		"trim":     func(s *Settings) { s.Trim = !s.Trim },
 		"loudness": func(s *Settings) { s.Loudness = -19 },
 		"codec":    func(s *Settings) { s.Codec = "opus" },
-		"bitrate":  func(s *Settings) { s.Bitrate = "96k" },
+		"bitrate":  func(s *Settings) { s.Bitrate = "128k" },
 	}
 	for name, change := range editOnly {
 		s := base
@@ -169,7 +169,7 @@ func TestKeys(t *testing.T) {
 func TestDefaultSettings(t *testing.T) {
 	s := DefaultSettings()
 	want := Settings{Hum: "auto", Rumble: 80, Denoise: "afftdn", Clarity: true, DeEss: true,
-		Loudness: -16, Codec: "aac", Bitrate: "64k", Wake: false, WakeMode: "restore", Bleep: "off"}
+		Loudness: -16, Codec: "aac", Bitrate: "96k", Wake: false, WakeMode: "restore", Bleep: "off"}
 	if !reflect.DeepEqual(s, want) {
 		t.Fatalf("got %+v", s)
 	}
@@ -531,5 +531,33 @@ func TestPartPathUnique(t *testing.T) {
 	a, b := partPath("/x/ep-k.m4a"), partPath("/x/ep-k.m4a")
 	if a == b || !strings.HasSuffix(a, partSuffix) || !strings.HasPrefix(a, "/x/ep-k.m4a.") {
 		t.Fatalf("%q %q", a, b)
+	}
+}
+
+func TestUnprocessed(t *testing.T) {
+	off := Settings{Hum: "off", Denoise: "off", Bleep: "off", Codec: "aac", Bitrate: "64k"}
+	if !off.Unprocessed() || !(Settings{}).Unprocessed() {
+		t.Fatal("all off should be unprocessed")
+	}
+	if DefaultSettings().Unprocessed() {
+		t.Fatal("the defaults process")
+	}
+	for name, f := range map[string]func(*Settings){
+		"hum": func(s *Settings) { s.Hum = "auto" }, "rumble": func(s *Settings) { s.Rumble = 80 },
+		"denoise": func(s *Settings) { s.Denoise = "afftdn" }, "clarity": func(s *Settings) { s.Clarity = true },
+		"deess": func(s *Settings) { s.DeEss = true }, "compress": func(s *Settings) { s.Compress = true },
+		"mono": func(s *Settings) { s.Mono = true }, "trim": func(s *Settings) { s.Trim = true },
+		"loudness": func(s *Settings) { s.Loudness = -16 }, "bleep": func(s *Settings) { s.Bleep = "mute" },
+	} {
+		s := off
+		f(&s)
+		if s.Unprocessed() {
+			t.Errorf("%s on still counts as unprocessed", name)
+		}
+	}
+	w := off
+	w.Wake = true // postponed: renders ignore it
+	if !w.Unprocessed() {
+		t.Error("wake alone (postponed) should not force a render")
 	}
 }

@@ -91,7 +91,7 @@ Send `Phon-Device: <id>` on every `/api/` request: a random id made once per ins
 
 ### Clients that apply audio effects themselves: `X-Phon-Client: native`
 
-The native app plays the original and applies audio settings live on the device (docs/ARCHITECTURE.md). It says so with `X-Phon-Client: native` on every request. `Phon-Effects: device` means the same, and so does `?effects=device` on an audio URL, for players that cannot set headers. Then:
+The native app plays the original and applies audio settings live on the device (docs/ARCHITECTURE.md). It says so with `X-Phon-Client: native` on every request. `Phon-Effects: device` means the same, and so does `?effects=device` on an audio URL, for players that cannot set headers. **Send it on `/audio/status` and on every `/audio` request, streams included, not only downloads.** `AVPlayer`/`AVURLAsset` cannot set request headers through public API, so put `?effects=device` (or `v=original`) in the URL it plays: `/api/episodes/{id}/audio?effects=device`. A stream without either gets the user's rendition, the processed file the web app plays. Then:
 
 - the server never renders for that request: [`/audio/status`](#get-apiepisodesidaudiostatus) answers `original` or `preparing`, never `ready`, and starts no render;
 - [`/audio?download=1`](#get-apiepisodesidaudio-also-head) sends the original once its [analysis](#get-apiepisodesidanalysis) exists, and `202` until then;
@@ -918,6 +918,7 @@ Every status also says which settings the user's rendition is, or will be, made 
 |---|---|
 | `settings` | The [audio settings](#audio-settings) in effect for this user and episode |
 | `key` | Their rendition key: equal to `rendition.key` once it is ready. When it changes (settings edited), reload the audio |
+| `processing` | `"off"` when the settings ask for no processing at all (see [Processing off](#processing-off)); absent otherwise |
 | `settings_from` | `show` (the subscription's `audio` override: the Sound panel should edit that, with `PATCH /api/shows/{id}`), `user` (the user's default in `settings.audio`, edited with `PATCH /api/me`) or `default` (the server's) |
 | `pending` | Preparation steps not done yet, in order: `download`, `analysis`, `transcript`, `speakers`, `chapters`, `ads`; `[]` when nothing waits. See [live preparation](#get-apievents) |
 | `protection` | Wake-word protection and bleeping in this rendition: `off` (neither asked for), `waiting` (asked for, but there is no word-timed transcript yet: the web player says "Wake-word protection starts when the transcript is ready") or `on`. When the transcript lands, the key changes and the rendition is made again for users who have the episode queued or prepared |
@@ -936,6 +937,8 @@ Changing either layer queues new renditions for the user's Queue (only episodes 
 `analysis` is `true` once the original's [analysis](#get-apiepisodesidanalysis) exists (left out until then).
 
 With [`X-Phon-Client: native`](#clients-that-apply-audio-effects-themselves-x-phon-client-native) the status is `original` (the server has the copy) or `preparing`, never `ready`, and no render is started.
+
+With `processing: "off"` the same holds for every client: `original` or `preparing`, never `ready`, no render, and `key` is `"original"`. The original is the final audio, so an automatic download takes it at once instead of waiting through `original` for a rendition.
 
 Calling this endpoint also **queues the render at high priority** when it is not ready (not for `X-Phon-Client: native`). That is how a client asks for an episode to be prepared. A `change` event arrives when the original is downloaded and again when the rendition is ready.
 
@@ -1063,13 +1066,32 @@ This is every audio setting there is; a new one will be added here first. "On th
 | `trim` | bool | `false` | | Cut each silence in the analysis `silences`, keeping `keep` (0.30 s) split across both edges; gives a non-identity `timeline` | Skip the same spans, keeping 0.15 s at each edge |
 | `loudness` | number (LUFS) | `-16` | 0 (leave alone), or −40 to −5 | One static gain `target − integrated` (measured after cleaning, at most ±30 dB, none below −69.5 LUFS), then a look-ahead limiter at −1.5 dBFS | Gain from `analysis.loudness.integrated_lufs` (measured on the original, so slightly different from the server's) plus a limiter |
 | `codec` | string | `"aac"` | `aac` (`audio/mp4`, `.m4a`) or `opus` (`audio/ogg; codecs=opus`) | Encoder | Ignored |
-| `bitrate` | string | `"64k"` | Such as `"48k"`. Empty means the codec default (aac 64k, opus 40k) | Encoder bitrate | Ignored |
+| `bitrate` | string | `"96k"` | Such as `"48k"`. Empty means the codec default (aac 96k, opus 40k). Until 0.1.4 the AAC default was 64k, which cut everything above 12 kHz; a stored `aac` + `64k` was removed by migration 0024, since clients had copied it from the defaults | Encoder bitrate | Ignored |
 | `wake` | bool | `false` | | **Postponed: renders ignore it and the apps hide it; stored values were set to `false`.** Was "Don't wake assistants": treat each `wake` [word span](#get-apiepisodesidanalysis) as `wake_mode` says. Never changes the timeline | Treat the analysis `word_spans` of kind `wake` |
 | `wake_mode` | string | `"restore"` | `restore`, `duck` | `restore`: inside the span the word is chopped at 10 Hz (50 ms word, 50 ms pink noise at the span's speech level +3 dB, 5 ms raised-cosine ramps) with 12 ms crossfades inside the span edges. `word_spans` are already padded 80 ms, so `PAD_S` is 0. The +3 dB is one constant on the server. `duck`: 30 dB down (×0.0316) with 10 ms linear fades outside the span | Same treatment, same constants |
 | `bleep` | string | `"off"` | `off`, `mute`, `bleep` | "Bleep swearing": each `profanity` span muted, or replaced by a 1 kHz sine 6 dB under the measured loudness, with 10 ms fades. Spans closer than 20 ms are joined; mute or bleep wins over a duck. Never changes the timeline, and is not a skip | The same on `profanity` spans. Per show through the show's `audio` override |
 | `bleep_words` | string[] | `[]` | At most 200, each at most 40 characters | Extra words treated as swearing, whole words, case and accents ignored | Already merged into the analysis `word_spans` |
 
 Playback settings that are not audio processing (speed, skip intervals, skipping ads and sponsor reads) are in [`settings`](#me-and-settings).
+
+#### Processing off
+
+The settings ask for **no processing** when all of these hold: `hum` is `off`, `rumble` is `0`, `denoise` is `off`, `clarity`, `deess`, `compress`, `mono` and `trim` are `false`, `loudness` is `0`, and `bleep` is `off` (`wake` is ignored while postponed; `codec` and `bitrate` do not count). Then the user gets the **original file, byte for byte**: no render runs, nothing is re-encoded, `/audio/status` says `processing: "off"`, and `/audio` serves the original whatever `v` says. One field left on (the de-esser alone, say) is processing, and the user gets a rendition as before.
+
+#### Player tiles
+
+The six clean-up tiles in the player (both clients) own every processing field, so that **all six off is [processing off](#processing-off)**. A tile reads as on when any field it owns is on.
+
+| Tile | On when | Turning it on sets | Turning it off sets |
+|---|---|---|---|
+| Voice | `denoise` ≠ `off`, or `clarity`, or `deess` | `denoise: "afftdn"`, `clarity: true`, `deess: true`, `rumble`: at least 80 | `denoise: "off"`, `clarity: false`, `deess: false`, `rumble: 0` unless Bass is on (`rumble` ≥ 120) |
+| Hum | `hum` ≠ `off` | `hum: "auto"` | `hum: "off"` |
+| Bass | `rumble` ≥ 120 | `rumble: 150` | `rumble: 80` if Voice is on, else `0` |
+| Level | `loudness` ≠ 0, or `compress` | `loudness: -16` | `loudness: 0`, `compress: false` |
+| Silence | `trim` | `trim: true` | `trim: false` |
+| Mono | `mono` | `mono: true` | `mono: false` |
+
+The defaults show Voice, Hum and Level on. A tile writes only the fields in its row; never fill in the other defaults (`codec`, `bitrate` included) when saving. Settings › Audio still sets each field on its own. Bleeping swear words is separate ("Bleep swearing") and is processing when on.
 
 ---
 

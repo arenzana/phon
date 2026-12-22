@@ -915,3 +915,33 @@ func TestBackupTo(t *testing.T) {
 		t.Fatal("overwrote an existing file")
 	}
 }
+
+// 0024: a stored aac/64k (the old default, copied by clients) is dropped so
+// the new default applies; any other format choice stays.
+func TestAAC96Migration(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "w.db")
+	st, err := Open(path, make([]byte, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, _ := st.CreateUser("a", false)
+	b, _ := st.CreateUser("b", false)
+	show, _, _ := st.EnsureShow("https://example.com/feed")
+	st.Subscribe(a, show, false)
+	st.db.Exec(`UPDATE users SET settings = '{"audio":{"codec":"aac","bitrate":"64k","trim":true},"speeds":{"1":1.1}}' WHERE id = ?`, a)
+	st.db.Exec(`UPDATE users SET settings = '{"audio":{"codec":"opus","bitrate":"64k"}}' WHERE id = ?`, b)
+	st.db.Exec(`UPDATE subscriptions SET audio = '{"codec":"aac","bitrate":"64k","mono":true}' WHERE user_id = ?`, a)
+	st.db.Exec(`DELETE FROM schema_migrations WHERE name LIKE '%0024_aac_96k.sql'`)
+	st.Close()
+	if st, err = Open(path, make([]byte, 32)); err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	var sa, sb, sub string
+	st.db.QueryRow(`SELECT settings FROM users WHERE id = ?`, a).Scan(&sa)
+	st.db.QueryRow(`SELECT settings FROM users WHERE id = ?`, b).Scan(&sb)
+	st.db.QueryRow(`SELECT audio FROM subscriptions WHERE user_id = ?`, a).Scan(&sub)
+	if sa != `{"audio":{"trim":true},"speeds":{"1":1.1}}` || sb != `{"audio":{"codec":"opus","bitrate":"64k"}}` || sub != `{"mono":true}` {
+		t.Fatalf("after 0024: %s | %s | %s", sa, sb, sub)
+	}
+}

@@ -148,6 +148,9 @@ func (m *Manager) prepareRender(userID, episodeID int64, prio int) error {
 	if err != nil {
 		return err
 	}
+	if s.Unprocessed() {
+		return nil // the original is what they hear: nothing to render
+	}
 	if _, err := m.Store.Rendition(episodeID, m.key(episodeID, s)); err == nil {
 		return nil
 	}
@@ -169,6 +172,9 @@ func (m *Manager) Retry(userID, episodeID int64, onDevice bool) (Status, error) 
 	s, err := m.Settings(userID, episodeID)
 	if err != nil {
 		return Status{}, err
+	}
+	if s.Unprocessed() {
+		return m.InfoFor(userID, episodeID, false)
 	}
 	if _, err := m.Store.Rendition(episodeID, m.key(episodeID, s)); err != nil {
 		if err := m.enqueue(userID, episodeID, s, fmt.Sprintf("audio:%d:%s", episodeID, m.key(episodeID, s)), PrioPlay); err != nil {
@@ -245,6 +251,10 @@ type Status struct {
 	// Analysis is true once the original's analysis exists
 	// (GET /api/episodes/{id}/analysis).
 	Analysis bool `json:"analysis,omitempty"`
+	// Processing is "off" when the user's settings ask for no processing
+	// at all (render.Settings.Unprocessed): the original is the final audio,
+	// no rendition will come, and Key is "original".
+	Processing string `json:"processing,omitempty"`
 }
 
 // Info reports the audio state for a client that plays renders (the web
@@ -275,6 +285,9 @@ func (m *Manager) InfoFor(userID, episodeID int64, onDevice bool) (Status, error
 		if s, from, e := m.settingsFrom(userID, episodeID); e == nil {
 			st.Settings, st.Key, st.SettingsFrom = &s, m.key(episodeID, s), from
 			st.Protection = m.protection(episodeID, s)
+			if s.Unprocessed() {
+				st.Key, st.Processing = "original", "off"
+			}
 		}
 	}
 	return st, err
@@ -303,6 +316,11 @@ func (m *Manager) info(userID, episodeID int64) (Status, error) {
 	s, err := m.Settings(userID, episodeID)
 	if err != nil {
 		return Status{}, err
+	}
+	if s.Unprocessed() {
+		// Nothing to apply: the original, exactly as for a client that
+		// applies effects itself (it gets the download going too).
+		return m.deviceInfo(userID, episodeID)
 	}
 	if r, err := m.Store.Rendition(episodeID, m.key(episodeID, s)); err == nil {
 		return Status{State: "ready", Rendition: &r, ETag: renditionETag(r)}, nil
@@ -391,6 +409,9 @@ func (m *Manager) runAudio(ctx context.Context, payload json.RawMessage) error {
 	}
 	if err := j.Settings.Validate(); err != nil {
 		return jobs.Permanent(err)
+	}
+	if j.Settings.Unprocessed() {
+		return nil // queued before; the original needs no render
 	}
 	ducks := m.ducks(j.Episode, j.Settings)
 	k := j.Settings.CleanKey() + "-" + j.Settings.EditKeyWith(nil, ducks)

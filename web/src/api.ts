@@ -72,6 +72,8 @@ export interface AudioStatus {
   /** 'needs_key': chapters are missing only because nobody's AI key pays for this episode. */
   chapters_hint?: 'needs_key';
   rendition?: { key: string; bytes: number; content_type: string; duration: number; timeline?: Range[]; settings: Record<string, any> };
+  /** 'off': the settings ask for no processing; the original is the final audio and no rendition will come. */
+  processing?: 'off';
 }
 
 export interface SearchResult {

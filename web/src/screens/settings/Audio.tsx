@@ -4,7 +4,7 @@ import { Group, Page, SelectRow, SubHeader, SwitchRow, setSettings, settings } f
 
 // Settings › audio clean-up: the user's default render settings (settings.audio,
 // see internal/render/settings.go). Shows can still override them.
-export const AUDIO_DEFAULTS = { hum: 'auto', rumble: 80, denoise: 'afftdn', clarity: true, deess: true, compress: false, mono: false, trim: false, loudness: -16, codec: 'aac', bitrate: '64k' };
+export const AUDIO_DEFAULTS = { hum: 'auto', rumble: 80, denoise: 'afftdn', clarity: true, deess: true, compress: false, mono: false, trim: false, loudness: -16, codec: 'aac', bitrate: '96k' };
 type Audio = typeof AUDIO_DEFAULTS;
 
 const FORMATS = ['aac/64k', 'aac/96k', 'aac/128k', 'opus/32k', 'opus/48k', 'opus/64k'];
