@@ -8,6 +8,10 @@ raise `api_level` in `GET /api/server`.
 
 ## [Unreleased]
 
+### Changed
+
+- **Share pages**: the footer says Phon is for iPhone, iPad, Mac and the web, as the landing page does.
+
 ## [0.1.4] - 2026-12-22
 
 ### Changed
