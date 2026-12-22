@@ -26,6 +26,7 @@ import (
 	"phon/internal/push/relayclient"
 	"phon/internal/sharecard"
 	"phon/internal/ua"
+	"runtime"
 	"runtime/debug"
 	"strconv"
 	"strings"
@@ -103,6 +104,27 @@ type config struct {
 	// The push relay, used when there is no APNs key.
 	PushRelay                                  bool
 	PushRelayURL, PushRelayID, PushRelaySecret string
+	// AudioWorkers and AnalysisWorkers: renders and analyses run at once for
+	// backlog work (one more of each is kept for plays).
+	AudioWorkers, AnalysisWorkers int
+}
+
+// defaultWorkers is the backlog workers for renders and for analyses when
+// not configured: half the CPUs, at least 1 and at most 4 (each ffmpeg run
+// uses about one core). A 4-vCPU VPS gets 2, a 24-core server 4.
+func defaultWorkers(cpus int) int { return min(4, max(1, cpus/2)) }
+
+// workersEnv reads a worker count: a whole number from 1 to 64, or the default.
+func workersEnv(name string, def int) (int, error) {
+	v := strings.TrimSpace(envx.Get(name))
+	if v == "" {
+		return def, nil
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 1 || n > 64 {
+		return 0, fmt.Errorf("%s must be a whole number from 1 to 64, not %q", name, v)
+	}
+	return n, nil
 }
 
 func env(k, def string) string {
@@ -186,6 +208,12 @@ func loadConfig() (config, error) {
 		return c, err
 	}
 	auth.SetTrustedProxies(proxies)
+	if c.AudioWorkers, err = workersEnv("PHON_AUDIO_WORKERS", defaultWorkers(runtime.NumCPU())); err != nil {
+		return c, err
+	}
+	if c.AnalysisWorkers, err = workersEnv("PHON_ANALYSIS_WORKERS", defaultWorkers(runtime.NumCPU())); err != nil {
+		return c, err
+	}
 	if c.RPID != u.Hostname() && !strings.HasSuffix(u.Hostname(), "."+c.RPID) && !containsHost(c.RelatedOrigins, c.RPID) {
 		return c, fmt.Errorf("PHON_RP_ID %q is not %s or a parent of it: add https://%s to PHON_RELATED_ORIGINS (the passkeys' original address must still reach this server)", c.RPID, u.Hostname(), c.RPID)
 	}
@@ -308,6 +336,7 @@ func run(log *slog.Logger) error {
 
 	med := &media.Manager{Store: st, Jobs: runner, Renderer: &render.Renderer{RNNoiseModel: cfg.RNNoiseModel, Log: log},
 		Client: downloadClient, Dir: filepath.Join(cfg.DataDir, "media"), Log: log, Changed: hub.Notify,
+		AudioWorkers: cfg.AudioWorkers, AnalysisWorkers: cfg.AnalysisWorkers,
 		AudioReady: func(u, e int64, state, key string) {
 			hub.NotifyAudio(u, events.Audio{EpisodeID: e, State: state, Key: key})
 		}}
@@ -315,6 +344,11 @@ func run(log *slog.Logger) error {
 		return err
 	}
 	med.Register()
+	{
+		audio, _ := runner.Workers(media.JobAudio)
+		analysis, _ := runner.Workers(media.JobAnalysis)
+		log.Info("media workers", "audio", audio, "analysis", analysis, "kept_for_play", 1)
+	}
 	st.EpisodeChanged = hub.Notify
 	st.TranscriptSaved = med.TranscriptChanged
 	// Live player updates: every stored piece of an episode, download
@@ -548,9 +582,9 @@ func run(log *slog.Logger) error {
 		PushTest: func(user int64) int {
 			return notifier.Send(context.Background(), user, push.Message{Title: "Phon", Body: "Notifications are on", URL: "/", Tag: "test", Kind: "test"})
 		},
-		AudioStatus: func(u, e int64, onDevice bool, device string) (any, error) {
+		AudioStatus: func(u, e int64, onDevice bool, device string, background bool) (any, error) {
 			aiJobs.QueueFor(u, e, ai.PrioPlay, device, store.DevicePlayed) // being played: older episodes get AI now
-			return med.InfoFor(u, e, onDevice)
+			return med.InfoAt(u, e, onDevice, background)
 		},
 		AudioRetry: func(u, e int64, onDevice bool) (any, error) { return med.Retry(u, e, onDevice) },
 		Analysis: func(u, e int64, playing bool) (any, error) {

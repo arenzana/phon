@@ -3,6 +3,7 @@
 package main
 
 import (
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -42,5 +43,28 @@ func TestOriginConfig(t *testing.T) {
 	}
 	if c, err := set("https://app.phon.example", "phon.example", ""); err != nil || c.RPID != "phon.example" {
 		t.Fatalf("parent domain as RP ID: %v", err)
+	}
+}
+
+// Worker counts: half the CPUs between 1 and 4 by default, or the setting.
+func TestWorkerConfig(t *testing.T) {
+	for cpus, want := range map[int]int{1: 1, 2: 1, 4: 2, 8: 4, 24: 4} {
+		if got := defaultWorkers(cpus); got != want {
+			t.Errorf("%d CPUs: %d workers, want %d", cpus, got, want)
+		}
+	}
+	t.Setenv("PHON_MASTER_KEY", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
+	t.Setenv("PHON_ORIGIN", "https://phon.example.org")
+	t.Setenv("PHON_AUDIO_WORKERS", "3")
+	t.Setenv("PHON_ANALYSIS_WORKERS", "")
+	c, err := loadConfig()
+	if err != nil || c.AudioWorkers != 3 || c.AnalysisWorkers != defaultWorkers(runtime.NumCPU()) {
+		t.Fatalf("workers: audio %d analysis %d %v", c.AudioWorkers, c.AnalysisWorkers, err)
+	}
+	for _, bad := range []string{"0", "-1", "two", "65"} {
+		t.Setenv("PHON_AUDIO_WORKERS", bad)
+		if _, err := loadConfig(); err == nil || !strings.Contains(err.Error(), "PHON_AUDIO_WORKERS") {
+			t.Errorf("PHON_AUDIO_WORKERS=%q: %v", bad, err)
+		}
 	}
 }

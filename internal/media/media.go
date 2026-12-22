@@ -63,6 +63,10 @@ type Manager struct {
 	// AssetReady, when set, is called once Phon's copy of an episode is
 	// stored (ad detection runs on it).
 	AssetReady func(episode int64)
+	// AudioWorkers and AnalysisWorkers are how many renders and analyses
+	// (downloads included) run at once for backlog work; 0 means 2. Register
+	// adds one more worker of each, kept for play-priority jobs (PrioPlay).
+	AudioWorkers, AnalysisWorkers int
 }
 
 type audioJob struct {
@@ -76,10 +80,20 @@ type paletteJob struct {
 	Episode int64 `json:"episode,omitempty"`
 }
 
-// Register installs the job handlers.
+// Register installs the job handlers. Renders and analyses each get one
+// worker that takes only play-priority jobs, so someone pressing play never
+// waits behind a running backlog.
 func (m *Manager) Register() {
-	m.Jobs.Handle(JobAudio, 2, 45*time.Minute, m.runAudio)
-	m.Jobs.Handle(JobAnalysis, 2, 20*time.Minute, m.runAnalysis)
+	workers := func(n int) int {
+		if n <= 0 {
+			return 2
+		}
+		return n
+	}
+	m.Jobs.Handle(JobAudio, workers(m.AudioWorkers), 45*time.Minute, m.runAudio)
+	m.Jobs.Reserve(JobAudio, 1, PrioPlay)
+	m.Jobs.Handle(JobAnalysis, workers(m.AnalysisWorkers), 20*time.Minute, m.runAnalysis)
+	m.Jobs.Reserve(JobAnalysis, 1, PrioPlay)
 	m.Jobs.Handle(JobPalette, 2, 2*time.Minute, m.runPalette)
 }
 
@@ -294,12 +308,23 @@ func (m *Manager) Info(userID, episodeID int64) (Status, error) {
 // (onDevice) never starts a render: it gets the original ("original" once
 // the server has it, else "preparing") and the analysis state.
 func (m *Manager) InfoFor(userID, episodeID int64, onDevice bool) (Status, error) {
+	return m.InfoAt(userID, episodeID, onDevice, false)
+}
+
+// InfoAt is InfoFor for a download ahead of time when background is set
+// (`/audio/status?background=1`): a render it starts is queued as backlog
+// (PrioBacklog), not as a play.
+func (m *Manager) InfoAt(userID, episodeID int64, onDevice, background bool) (Status, error) {
 	var st Status
 	var err error
+	prio := PrioPlay
+	if background {
+		prio = PrioBacklog
+	}
 	if onDevice {
 		st, err = m.deviceInfo(userID, episodeID)
 	} else {
-		st, err = m.info(userID, episodeID)
+		st, err = m.info(userID, episodeID, prio)
 	}
 	if err == nil {
 		_, _, st.Analysis = m.analysisFor(episodeID)
@@ -340,7 +365,9 @@ func (m *Manager) deviceInfo(userID, episodeID int64) (Status, error) {
 	return st, nil
 }
 
-func (m *Manager) info(userID, episodeID int64) (Status, error) {
+// info reports the state for a client that plays renders, and queues the
+// render at prio when it is missing.
+func (m *Manager) info(userID, episodeID int64, prio int) (Status, error) {
 	s, err := m.Settings(userID, episodeID)
 	if err != nil {
 		return Status{}, err
@@ -353,7 +380,7 @@ func (m *Manager) info(userID, episodeID int64) (Status, error) {
 	if r, err := m.Store.Rendition(episodeID, m.key(episodeID, s)); err == nil {
 		return Status{State: "ready", Rendition: &r, ETag: renditionETag(r)}, nil
 	}
-	if err := m.prepareRender(userID, episodeID, PrioPlay); err != nil {
+	if err := m.prepareRender(userID, episodeID, prio); err != nil {
 		var f *FailedError
 		if !errors.As(err, &f) {
 			return Status{}, err
@@ -488,6 +515,10 @@ func (m *Manager) runAudio(ctx context.Context, payload json.RawMessage) error {
 		return nil
 	}
 	log := m.Log.With("episode", j.Episode)
+	if m.obsolete(j, k) {
+		log.Info("render skipped: no one wants these settings any more", "key", k, "user", j.User)
+		return nil
+	}
 	asset, err := m.Store.Asset(j.Episode)
 	if _, statErr := os.Stat(asset.Path); err != nil || statErr != nil {
 		if err := m.checkStorage(j.User); err != nil {
@@ -535,6 +566,38 @@ func (m *Manager) runAudio(ctx context.Context, payload json.RawMessage) error {
 	m.ready(j.User, j.Episode, "ready", k)
 	m.Prune()
 	return nil
+}
+
+// obsolete reports whether nobody wants the rendition k an audio job would
+// make any more: the user who asked now resolves to other settings (or to
+// no processing: the original), and nobody else who has the episode queued
+// or prepared resolves to k. Settings changes queue a new job per change, so
+// this drops the ones a later change replaced. A job for nobody in
+// particular is always kept, and so is one when a lookup fails.
+//
+// Someone who played the episode without queueing it and whose request was
+// merged into this job (same key) is not seen here; their player asks for
+// the status again while it waits, which queues the render anew.
+func (m *Manager) obsolete(j audioJob, k string) bool {
+	if j.User == 0 || m.wantsKey(j.User, j.Episode, k) {
+		return false
+	}
+	for _, u := range m.Store.WantingRender(j.Episode) {
+		if u != j.User && m.wantsKey(u, j.Episode, k) {
+			return false
+		}
+	}
+	return true
+}
+
+// wantsKey reports whether a user's current settings for an episode make
+// the rendition k (true when they cannot be read).
+func (m *Manager) wantsKey(user, episode int64, k string) bool {
+	s, err := m.Settings(user, episode)
+	if err != nil {
+		return true
+	}
+	return !s.Unprocessed() && m.key(episode, s) == k
 }
 
 // errKind describes a network error without its URL.

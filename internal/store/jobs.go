@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"math"
 	"strings"
 	"time"
 )
@@ -74,6 +75,12 @@ func (s *Store) Enqueue(kind string, payload any, o JobOptions) error {
 
 // Claim takes the best ready job of one of the given kinds, or returns nil.
 func (s *Store) Claim(kinds []string) (*Job, error) {
+	return s.ClaimAt(kinds, math.MinInt64)
+}
+
+// ClaimAt is Claim limited to jobs whose priority is at least minPriority
+// (a worker kept for urgent work: jobs.Runner.Reserve).
+func (s *Store) ClaimAt(kinds []string, minPriority int64) (*Job, error) {
 	if len(kinds) == 0 {
 		return nil, nil
 	}
@@ -82,12 +89,12 @@ func (s *Store) Claim(kinds []string) (*Job, error) {
 		args = append(args, k)
 	}
 	now := s.now()
-	args = append(args, now)
+	args = append(args, now, minPriority)
 	var j Job
 	var payload string
 	var created int64
 	err := s.db.QueryRow(`UPDATE jobs SET status = 'running', attempts = attempts + 1, locked_at = ?
-		WHERE id = (SELECT id FROM jobs q WHERE status = 'queued' AND kind IN (?`+strings.Repeat(", ?", len(kinds)-1)+`) AND run_after <= ?
+		WHERE id = (SELECT id FROM jobs q WHERE status = 'queued' AND kind IN (?`+strings.Repeat(", ?", len(kinds)-1)+`) AND run_after <= ? AND priority >= ?
 			AND (q.dedupe IS NULL OR NOT EXISTS (SELECT 1 FROM jobs r WHERE r.dedupe = q.dedupe AND r.status = 'running'))
 			ORDER BY priority DESC, run_after, id LIMIT 1)
 		RETURNING id, kind, payload, attempts, max_attempts, created_at`, args...).Scan(&j.ID, &j.Kind, &payload, &j.Attempts, &j.MaxAttempts, &created)
