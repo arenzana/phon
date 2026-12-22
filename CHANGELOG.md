@@ -11,6 +11,7 @@ raise `api_level` in `GET /api/server`.
 ### Changed
 
 - **Share pages**: the footer says Phon is for iPhone, iPad, Mac and the web, as the landing page does.
+- **Privacy page**: says that the native apps' on-device transcripts use Desert Ant Labs speech models, which send Desert Ant Labs a random install ID and the model and app versions when a model loads, for licensing (not linked to the account; no audio or transcripts).
 
 ## [0.1.4] - 2026-12-22
 
