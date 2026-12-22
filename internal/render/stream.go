@@ -48,8 +48,6 @@ type pcmStream struct {
 	err      error // a read error other than the end
 }
 
-func (s *pcmStream) frameSize() int { return s.fs }
-
 // end is one past the last frame read so far.
 func (s *pcmStream) end() int64 { return s.base + int64(len(s.buf)/s.fs) }
 
