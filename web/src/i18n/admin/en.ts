@@ -32,10 +32,10 @@ export default {
   'admin.users.role.admin': 'Admin',
   'admin.users.role.normal': 'Normal',
   'admin.users.a11y.role': 'Change role for {name}',
-  // After the passkey count: devices with the native app. Both forms read "app" today.
-  'admin.users.apps': { one: '{n} app', other: '{n} app' },
-  // Narrow layout: the passkey count. English keeps "passkeys" for 1 as well.
-  'admin.users.passkeys': { one: '{n} passkeys', other: '{n} passkeys' },
+  // After the passkey count: devices with the native app.
+  'admin.users.apps': { one: '{n} app', other: '{n} apps' },
+  // Narrow layout: the passkey count.
+  'admin.users.passkeys': { one: '{n} passkey', other: '{n} passkeys' },
   'admin.users.recovery': 'Recovery code',
   'admin.users.a11y.recovery': 'Recovery code for {name}',
   'admin.users.a11y.recoveryCode': 'Recovery code',
@@ -71,7 +71,7 @@ export default {
   'admin.codes.labelHint': 'Label (App Review)',
   'admin.codes.expires': 'Expires',
   'admin.codes.expires.never': 'Never expires',
-  'admin.codes.expires.in': { one: 'Expires in {n} days', other: 'Expires in {n} days' },
+  'admin.codes.expires.in': { one: 'Expires in {n} day', other: 'Expires in {n} days' },
   'admin.codes.create': 'Create',
   'admin.codes.a11y.shown': 'New access code, shown once',
   'admin.codes.a11y.hide': 'Hide access code',
@@ -83,7 +83,7 @@ export default {
   'admin.codes.status.expired': 'Expired',
   'admin.codes.status.revoked': 'Revoked',
   // After "last used": how many times the code was used (shown from 2).
-  'admin.codes.uses': { one: '{n} times', other: '{n} times' },
+  'admin.codes.uses': { one: '{n} time', other: '{n} times' },
   'admin.codes.revoke': 'Revoke',
   'admin.codes.revokeConfirm': 'Confirm revoke',
 
@@ -128,7 +128,7 @@ export default {
   'admin.server.debug.everyone': 'Everyone',
   'admin.server.debug.download': 'Last 24 hours (JSONL)',
   'admin.server.cache': 'Audio cache {size}',
-  'admin.server.freed': { one: 'audio freed {size} ({n} episodes)', other: 'audio freed {size} ({n} episodes)' },
+  'admin.server.freed': { one: 'audio freed {size} ({n} episode)', other: 'audio freed {size} ({n} episodes)' },
   'admin.server.version': 'Phon {version}',
   'admin.server.prune': 'Prune cache',
   'admin.server.prune.hint': 'Not available yet',
@@ -167,7 +167,7 @@ export default {
   'admin.ai.note.noCap': 'No hard stop. The AI jobs cost about {amount} a month.',
   'admin.ai.note.over': 'Over the limit: jobs would pause before the month ends. Raise the limit or turn Batch on.',
   'admin.ai.note.headroom': '{pct} headroom.',
-  'admin.ai.note.reachedAt': { one: 'The limit is reached at about {n} hours a month that get AI.', other: 'The limit is reached at about {n} hours a month that get AI.' },
+  'admin.ai.note.reachedAt': { one: 'The limit is reached at about {n} hour a month that gets AI.', other: 'The limit is reached at about {n} hours a month that get AI.' },
   'admin.ai.note.noPrefetch': 'Near the limit: new episodes are no longer prepared ahead.',
   // The monthly spending cap.
   'admin.ai.cap': 'Hard stop',
@@ -177,7 +177,7 @@ export default {
   'admin.ai.cap.note': 'AI jobs pause at the limit. Feed transcripts and publisher chapters still work.',
   // Jobs list.
   'admin.ai.jobs': 'Jobs',
-  'admin.ai.jobs.basis': { one: 'At about {n} hours a month that get AI', other: 'At about {n} hours a month that get AI' },
+  'admin.ai.jobs.basis': { one: 'At about {n} hour a month that gets AI', other: 'At about {n} hours a month that get AI' },
   'admin.ai.row.transcribe': 'Transcripts',
   'admin.ai.row.transcribe.how': 'Desert Ant Voz, with the names from the feed',
   'admin.ai.row.transcribe.when': 'Your devices first, then this server · only when the feed has none',
@@ -203,7 +203,7 @@ export default {
   // Deadline choices.
   'admin.ai.wait.now': 'At once',
   'admin.ai.wait.hours': { one: '{n} hour', other: '{n} hours' },
-  'admin.ai.wait.minutes': { one: '{n} minutes', other: '{n} minutes' },
+  'admin.ai.wait.minutes': { one: '{n} minute', other: '{n} minutes' },
   // Transcription on people's Apple devices.
   'admin.ai.edge': 'On your devices',
   'admin.ai.edge.intro': 'iPhones and iPads transcribe while charging, Macs when idle, and send the result here for everyone. The server takes over after the deadline.',
@@ -218,7 +218,7 @@ export default {
   'admin.ai.edge.always': 'Deadline for "Always" shows',
   'admin.ai.edge.always.a11y': 'Deadline for Always shows',
   'admin.ai.edge.always.note': 'Pressing play hands it to the server at once',
-  'admin.ai.edge.suspended': { one: '{engine} {version} suspended after {n} failed spot checks', other: '{engine} {version} suspended after {n} failed spot checks' },
+  'admin.ai.edge.suspended': { one: '{engine} {version} suspended after {n} failed spot check', other: '{engine} {version} suspended after {n} failed spot checks' },
   'admin.ai.noKey': 'no key',
   'admin.ai.manage': 'Manage',
   'admin.ai.da.notRunning': 'voz is not running',
@@ -299,7 +299,7 @@ export default {
   'admin.keys.models': 'Models available',
   'admin.keys.testNow': 'Test now',
   'admin.keys.removeConfirm': 'Remove the key?',
-  'admin.keys.lastChecked': { one: 'Last checked {n} minutes ago.', other: 'Last checked {n} minutes ago.' },
+  'admin.keys.lastChecked': { one: 'Last checked {n} minute ago.', other: 'Last checked {n} minutes ago.' },
   'admin.keys.noKeyNote': 'Chapters and sponsor reads stop without a key.',
   'admin.keys.da.sub': 'Server key · the apps use their own',
   'admin.keys.da.free': 'Free',

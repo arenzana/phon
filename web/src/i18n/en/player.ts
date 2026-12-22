@@ -109,8 +109,8 @@ export default {
   // Long press or the C key on the progress bar makes a clip.
   'player.a11y.clipHint': 'Hold, or press C, to share a clip',
   // Skip buttons; {n} is the number of seconds.
-  'player.a11y.skipBack': { one: 'Back {n} seconds', other: 'Back {n} seconds' },
-  'player.a11y.skipForward': { one: 'Forward {n} seconds', other: 'Forward {n} seconds' },
+  'player.a11y.skipBack': { one: 'Back {n} second', other: 'Back {n} seconds' },
+  'player.a11y.skipForward': { one: 'Forward {n} second', other: 'Forward {n} seconds' },
   // The sound button. Parts are joined with commas: "Sound, speed and sleep, speed 1.5×, sleep timer on".
   'player.a11y.sound': 'Sound, speed and sleep',
   'player.a11y.soundSpeed': 'speed {speed}',

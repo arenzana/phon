@@ -87,6 +87,13 @@ describe('fmt details', () => {
       expect(n(f.duration(72 * 60))).toBe('1h 12min');
     } finally { (Intl as any).DurationFormat = D; }
   });
+  it('drops the leading zero of a slow speed only where the decimal point is "."', async () => {
+    const want: [Locale, string, string][] = [['en-US', '.8×', '1.5×'], ['ja', '.8×', '1.5×'], ['zh-Hans', '.75×', '1.25×'], ['de', '0,8×', '1,5×'], ['fr', '0,8×', '1,5×']];
+    for (const [l, slow, fast] of want) {
+      await at(l);
+      expect([l, f.speedNote(l === 'zh-Hans' ? 0.75 : 0.8), f.speedNote(l === 'zh-Hans' ? 1.25 : 1.5)]).toEqual([l, slow, fast]);
+    }
+  });
   it('formats speed and sizes per second', async () => {
     await at('en-US');
     expect(f.speed(1)).toBe('1×');

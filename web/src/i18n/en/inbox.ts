@@ -4,7 +4,7 @@ export default {
   // Screen title and tab name.
   'inbox.title': 'Inbox',
   // Spoken after the title; the number is shown on its own.
-  'inbox.a11y.newCount': { one: '{n} new episodes', other: '{n} new episodes' },
+  'inbox.a11y.newCount': { one: '{n} new episode', other: '{n} new episodes' },
   // Group headings by publication date (shown in capitals by CSS).
   'inbox.group.today': 'Today',
   'inbox.group.week': 'This week',

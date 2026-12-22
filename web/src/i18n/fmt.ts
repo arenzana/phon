@@ -155,6 +155,16 @@ export const pct = (n: number, digits = 0) => nf({ style: 'percent', maximumFrac
 /** A playback speed: "1.5×" ("1,5×" in de). */
 export const speed = (n: number) => t('fmt.speed', { n: nf({ maximumFractionDigits: 2 }).format(n) });
 
+/** The compact speed on the sound button: ".8×" where the locale's decimal
+ * separator is "." (en, ja, zh), "0,8×" elsewhere (de, fr, es, ru, pt), as the native app does. */
+export function speedNote(n: number): string {
+  const f = nf({ maximumFractionDigits: 2 });
+  const dot = f.formatToParts(1.5).find((p) => p.type === 'decimal')?.value === '.';
+  let s = f.format(n);
+  if (dot && n > 0 && n < 1) s = s.replace(/^0(?=\.)/, '');
+  return t('fmt.speed', { n: s });
+}
+
 /** "A, B and C" ("A, B y C"). */
 export const list = (items: string[], type: 'conjunction' | 'disjunction' = 'conjunction') =>
   cached('l', locale(), { type }, () => new Intl.ListFormat(locale(), { type })).format(items);

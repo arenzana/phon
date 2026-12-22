@@ -16,8 +16,8 @@ import { phoneWidth } from '../../phone';
 import { PlayPause, SkipButton } from '../../ui/controls';
 import { Waveform } from '../../ui/Waveform';
 import { peaks } from '../../waveform';
-import { t, locale } from '../../i18n';
-import { num } from '../../i18n/fmt';
+import { t } from '../../i18n';
+import { speedNote } from '../../i18n/fmt';
 
 /** Which player page is showing. */
 export const view = () => {
@@ -135,8 +135,8 @@ export function PlayerControls() {
   const tr = side('transcript'), sn = side('audio');
   // As native SideButton: a speed other than 1× ("1.5×") and a moon while a sleep timer runs, under the icon.
   // English drops the leading zero (".8×") to fit under the icon; other locales keep it.
-  const speedNote = () => { const r = rate(); if (Math.abs(r - 1) < 0.001) return ''; let f = num(Math.round(r * 100) / 100, { maximumFractionDigits: 2 }); if (locale().startsWith('en') && /^0\D/.test(f)) f = f.slice(1); return t('fmt.speed', { n: f }); };
-  const soundLabel = () => [t('player.a11y.sound'), speedNote() && t('player.a11y.soundSpeed', { speed: speedNote() }), sleepAt() !== null && t('player.a11y.soundSleep')].filter(Boolean).join(', ');
+  const speedBadge = () => { const r = rate(); if (Math.abs(r - 1) < 0.001) return ''; return speedNote(Math.round(r * 100) / 100); };
+  const soundLabel = () => [t('player.a11y.sound'), speedBadge() && t('player.a11y.soundSpeed', { speed: speedBadge() }), sleepAt() !== null && t('player.a11y.soundSleep')].filter(Boolean).join(', ');
 
   // The upward hit area ends where the chapter arrows' 44 px taps begin: 14 px,
   // less only when a short screen has taken some of the chapter spacing.
@@ -181,7 +181,7 @@ export function PlayerControls() {
       <SkipButton dir="ahead" seconds={skipForwardSeconds} onClick={forward30} label={`Forward ${skipForwardSeconds()} seconds`} size={30} style="width: 44px; height: 44px; border: 0; background: none; color: var(--p-ink); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0" />
       <a href={sn.href()} onClick={swap} aria-label={soundLabel()} aria-current={sn.cur()} style={sn.style() + '; position: relative'}><svg style="width: 22px; height: 22px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20v-6M5 10V4M12 20v-8M12 8V4M19 20v-4M19 12V4M3 14h4M10 8h4M17 16h4"></path></svg><Show when={view() !== 'audio' && (speedNote() || sleepAt() !== null)}>
         <span aria-hidden="true" class="fx-fade" style="position: absolute; left: 0; right: 0; bottom: -7px; display: flex; justify-content: center; align-items: center; gap: 2px; font-size: 9px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--p-sub); white-space: nowrap">
-          {speedNote()}<Show when={sleepAt() !== null}><svg style="width: 8px; height: 8px" viewBox="0 0 24 24" fill="currentColor"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" /></svg></Show>
+          {speedBadge()}<Show when={sleepAt() !== null}><svg style="width: 8px; height: 8px" viewBox="0 0 24 24" fill="currentColor"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" /></svg></Show>
         </span>
       </Show></a>
     </div>
