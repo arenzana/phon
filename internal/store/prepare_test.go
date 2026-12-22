@@ -147,3 +147,124 @@ func TestAIHours(t *testing.T) {
 		t.Fatalf("with Always: %.2f h", h)
 	}
 }
+
+// A new follower (no history) gets every delivered episode downloaded and
+// analysed; someone the learner knows skips the show gets only its newest;
+// Never gets nothing.
+func TestPrepareAhead(t *testing.T) {
+	s := testStore(t)
+	show, _, err := s.EnsureShow("https://feeds.example/ahead")
+	must(t, err)
+	now := s.Now()
+	addEp := func(guid string, ago time.Duration) int64 {
+		at := now.Add(-ago).UnixMilli()
+		res, err := s.db.Exec(`INSERT INTO episodes (show_id, guid, title, published_at, first_seen_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)`,
+			show, guid, guid, at, at, at)
+		must(t, err)
+		id, _ := res.LastInsertId()
+		return id
+	}
+	setState := func(uid, ep int64, state string, ago time.Duration) {
+		at := now.Add(-ago).UnixMilli()
+		_, err := s.db.Exec(`INSERT INTO user_episodes (user_id, episode_id, state, state_at) VALUES (?, ?, ?, ?)
+			ON CONFLICT (user_id, episode_id) DO UPDATE SET state = excluded.state, state_at = excluded.state_at`, uid, ep, state, at)
+		must(t, err)
+	}
+	week := 7 * 24 * time.Hour
+	var old []int64
+	for i := range 6 {
+		old = append(old, addEp(fmt.Sprintf("old%d", i), time.Duration(i+2)*week))
+	}
+	older := addEp("older-new", 2*time.Hour) // two new episodes from one fetch
+	newest := addEp("newest", time.Hour)
+
+	fresh, err := s.CreateUser("fresh", false)
+	must(t, err)
+	must(t, s.Subscribe(fresh, show, false))
+	skipper, err := s.CreateUser("skipper", false)
+	must(t, err)
+	must(t, s.Subscribe(skipper, show, false))
+	for _, ep := range old {
+		setState(skipper, ep, "dismissed", 0)
+	}
+	never, err := s.CreateUser("never", false)
+	must(t, err)
+	must(t, s.Subscribe(never, show, false))
+	nv := PrepareNever
+	must(t, s.UpdateSubscription(never, show, SubscriptionPatch{Prepare: &nv}))
+	always, err := s.CreateUser("always", false)
+	must(t, err)
+	must(t, s.Subscribe(always, show, false))
+	al := PrepareAlways
+	must(t, s.UpdateSubscription(always, show, SubscriptionPatch{Prepare: &al}))
+	for _, u := range []int64{fresh, skipper, never, always} {
+		setState(u, older, "inbox", time.Hour)
+		setState(u, newest, "inbox", time.Hour)
+	}
+
+	cases := []struct {
+		name string
+		user int64
+		ep   int64
+		want Ahead
+	}{
+		{"no history, newest", fresh, newest, Ahead{LevelUsually, ReasonLearning}},
+		{"no history, older one of the batch", fresh, older, Ahead{LevelUsually, ReasonLearning}},
+		{"learned skip, newest", skipper, newest, Ahead{LevelUsually, ReasonNewest}},
+		{"learned skip, older one", skipper, older, Ahead{LevelNone, ReasonLearned}},
+		{"never, newest", never, newest, Ahead{LevelNone, ReasonSetting}},
+		{"always", always, older, Ahead{LevelAlways, ReasonSetting}},
+	}
+	for _, c := range cases {
+		got, err := s.PrepareAhead(c.user, c.ep)
+		must(t, err)
+		if got != c.want {
+			t.Errorf("%s: %+v, want %+v", c.name, got, c.want)
+		}
+	}
+
+	// Three dismissed episodes are still too few to judge: learning.
+	few, err := s.CreateUser("few", false)
+	must(t, err)
+	must(t, s.Subscribe(few, show, false))
+	for _, ep := range old[:3] {
+		setState(few, ep, "dismissed", 0)
+	}
+	setState(few, older, "inbox", time.Hour)
+	if got, _ := s.PrepareAhead(few, older); got != (Ahead{LevelUsually, ReasonLearning}) {
+		t.Errorf("three decided episodes: %+v", got)
+	}
+	// A fourth makes it a learned skip.
+	setState(few, old[3], "dismissed", 0)
+	if got, _ := s.PrepareAhead(few, older); got != (Ahead{LevelNone, ReasonLearned}) {
+		t.Errorf("four dismissed: %+v", got)
+	}
+
+	// On subscribe: the newest episode, unless Never; nothing for a stranger.
+	if ep, ok, err := s.NewestToPrepare(fresh, show); err != nil || !ok || ep != newest {
+		t.Errorf("subscribe, auto: %d %v %v", ep, ok, err)
+	}
+	if _, ok, _ := s.NewestToPrepare(never, show); ok {
+		t.Error("subscribe, never: prepared")
+	}
+	stranger, err := s.CreateUser("stranger", false)
+	must(t, err)
+	if _, ok, _ := s.NewestToPrepare(stranger, show); ok {
+		t.Error("no subscription: prepared")
+	}
+	empty, _, err := s.EnsureShow("https://feeds.example/empty")
+	must(t, err)
+	must(t, s.Subscribe(fresh, empty, false))
+	if _, ok, _ := s.NewestToPrepare(fresh, empty); ok {
+		t.Error("show without episodes: prepared")
+	}
+
+	// SetPrepared only raises.
+	must(t, s.SetPrepared(fresh, newest, LevelAlways))
+	must(t, s.SetPrepared(fresh, newest, LevelUsually))
+	var lvl int
+	must(t, s.db.QueryRow(`SELECT prepared FROM user_episodes WHERE user_id = ? AND episode_id = ?`, fresh, newest).Scan(&lvl))
+	if lvl != LevelAlways {
+		t.Errorf("SetPrepared lowered the level to %d", lvl)
+	}
+}

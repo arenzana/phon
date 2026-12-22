@@ -419,17 +419,21 @@ func run(log *slog.Logger) error {
 	// depends on how often this person plays the show (design notes: Learned
 	// listening): "always" (or sent to the Queue) gets the full pipeline at
 	// once, so it is done before they open the app; "usually" gets download
-	// and render only, with AI once it is queued; otherwise nothing until it
-	// is queued or played. The publisher's own transcript and chapters are
+	// and render only, with AI once it is queued. With too few episodes to
+	// judge (a new person or a new follow) and for the show's newest episode
+	// it is downloaded and analysed anyway, so the first tap plays at once;
+	// only "never" (or a learned skip of an older episode) waits until it is
+	// queued or played. The publisher's own transcript and chapters are
 	// fetched for every new episode: that is cheap.
 	pol.Delivered = func(d store.Delivered) {
 		notifier.NewEpisode(d.UserID, d.EpisodeID)
 		med.PaletteFor(0, d.EpisodeID)
 		det.EnsureAt(d.EpisodeID, details.PrioNew)
-		level, err := st.PrepareLevel(d.UserID, d.EpisodeID)
+		ahead, err := st.PrepareAhead(d.UserID, d.EpisodeID)
 		if err != nil {
 			log.Error("prepare level", "episode", d.EpisodeID, "err", err)
 		}
+		level := ahead.Level
 		if d.State == "queued" && level < store.LevelAlways {
 			level = store.LevelAlways // queued: it will be played
 		}
@@ -437,11 +441,7 @@ func run(log *slog.Logger) error {
 			return
 		}
 		st.SetPrepared(d.UserID, d.EpisodeID, level)
-		prio := media.PrioNew
-		if level == store.LevelUsually {
-			prio = media.PrioBacklog
-		}
-		if err := med.PrepareAt(d.UserID, d.EpisodeID, prio); err != nil {
+		if err := med.PrepareAt(d.UserID, d.EpisodeID, aheadPrio(level, ahead.Reason)); err != nil {
 			log.Error("prepare audio", "episode", d.EpisodeID, "err", err)
 		}
 		if level == store.LevelAlways {
@@ -452,7 +452,7 @@ func run(log *slog.Logger) error {
 	pol.NewEpisodes = func(showID int64, _ []int64) { med.PaletteFor(showID, 0) }
 	demo.FetchNow = pol.FetchNow
 	demo.Queued = func(userID, episodeID int64) {
-		if err := med.Prepare(userID, episodeID, false); err != nil {
+		if err := med.PrepareAt(userID, episodeID, media.PrioNew); err != nil {
 			log.Error("prepare audio", "episode", episodeID, "err", err)
 		}
 	}
@@ -489,8 +489,25 @@ func run(log *slog.Logger) error {
 			med.PaletteFor(0, episodeID)
 			det.Ensure(episodeID)
 			aiJobs.QueueFor(userID, episodeID, ai.PrioQueued, device, store.DeviceQueued) // older episodes get AI only once someone queues them
-			if err := med.Prepare(userID, episodeID, false); err != nil {
+			// Queued means it will be played soon: ahead of backlog work.
+			if err := med.PrepareAt(userID, episodeID, media.PrioNew); err != nil {
 				log.Error("prepare audio", "episode", episodeID, "err", err)
+			}
+		},
+		// A new follow: its newest episode is downloaded and analysed now
+		// (unless the show is on Never), so the first tap plays at once. A
+		// show not fetched yet gets it from its first fetch (Delivered).
+		Subscribed: func(userID, showID int64) {
+			ep, ok, err := st.NewestToPrepare(userID, showID)
+			if err != nil {
+				log.Error("prepare newest on subscribe", "show", showID, "err", err)
+			}
+			if !ok {
+				return
+			}
+			st.SetPrepared(userID, ep, store.LevelUsually) // raises only: an episode prepared in full stays so
+			if err := med.PrepareAt(userID, ep, media.PrioNew); err != nil {
+				log.Error("prepare audio", "episode", ep, "err", err)
 			}
 		},
 		AudioChanged: func(userID, showID int64) {
@@ -804,4 +821,19 @@ func renderShareCard(c api.ShareCard, format string, dark bool) ([]byte, error) 
 		}
 	}
 	return sharecard.Render(card, f, dark)
+}
+
+// aheadPrio is the job priority of audio prepared ahead for a delivered
+// episode. Everything that will be played (queued, Always, a learned share of
+// 80% or more) and the first episodes of a new follow (no history yet: the
+// person just chose the show and is most likely to try it now) run at
+// PrioNew. A learned "usually" and the newest episode of a show the person
+// mostly skips run at PrioBacklog: likely enough to fetch, not enough to
+// make sure things wait behind them. Either way it runs within minutes of
+// the poll, long before a tap hours later, which jumps to PrioPlay.
+func aheadPrio(level int, reason string) int {
+	if level >= store.LevelAlways || reason == store.ReasonLearning {
+		return media.PrioNew
+	}
+	return media.PrioBacklog
 }

@@ -98,35 +98,116 @@ func LevelFor(mode string, share float64, n int) int {
 	return LevelNone
 }
 
-// PrepareLevel decides the level for an episode just delivered to a person.
-func (s *Store) PrepareLevel(userID, episodeID int64) (int, error) {
+// Why a level was chosen for a delivered episode (Ahead.Reason).
+const (
+	ReasonSetting  = "setting"  // the show's prepare setting (always or never)
+	ReasonLearned  = "learned"  // the learned share decided
+	ReasonLearning = "learning" // too few episodes to judge yet: a new person or a new follow
+	ReasonNewest   = "newest"   // the learned share says skip, but it is the show's newest episode
+)
+
+// Ahead is what to prepare ahead for an episode just delivered to a person.
+type Ahead struct {
+	Level  int
+	Reason string
+}
+
+// PrepareAhead decides what to prepare for an episode just delivered to a
+// person. On top of LevelFor, with the setting on Automatic:
+//
+//   - while the share has too few episodes to judge (fewer than four decided
+//     ones: no history yet, not a learned "they skip it"), the episode is
+//     downloaded and analysed (LevelUsually, ReasonLearning);
+//   - the show's newest episode is always downloaded and analysed
+//     (LevelUsually, ReasonNewest), even when the share says they skip it.
+//
+// Never prepares nothing, Always everything; the AI roles still wait for a
+// queue or a learned share of 80% or more.
+func (s *Store) PrepareAhead(userID, episodeID int64) (Ahead, error) {
 	var showID int64
 	var mode string
 	err := s.db.QueryRow(`SELECT e.show_id, coalesce(sub.prepare, 'auto') FROM episodes e
 		LEFT JOIN subscriptions sub ON sub.show_id = e.show_id AND sub.user_id = ?
 		WHERE e.id = ?`, userID, episodeID).Scan(&showID, &mode)
 	if errors.Is(err, sql.ErrNoRows) {
-		return LevelNone, ErrNotFound
+		return Ahead{LevelNone, ReasonSetting}, ErrNotFound
 	}
 	if err != nil {
-		return LevelNone, err
+		return Ahead{LevelNone, ReasonSetting}, err
+	}
+	if mode != PrepareAuto {
+		return Ahead{LevelFor(mode, 0, 0), ReasonSetting}, nil
 	}
 	share, n, err := s.PlayShare(userID, showID, episodeID)
 	if err != nil {
-		return LevelNone, err
+		return Ahead{LevelNone, ReasonLearned}, err
 	}
-	return LevelFor(mode, share, n), nil
+	if n < shareMin {
+		return Ahead{LevelUsually, ReasonLearning}, nil
+	}
+	if level := LevelFor(mode, share, n); level > LevelNone {
+		return Ahead{level, ReasonLearned}, nil
+	}
+	newest, err := s.newestEpisode(showID)
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		return Ahead{LevelNone, ReasonLearned}, err
+	}
+	if newest == episodeID {
+		return Ahead{LevelUsually, ReasonNewest}, nil
+	}
+	return Ahead{LevelNone, ReasonLearned}, nil
 }
 
-// SetPrepared records what was prepared ahead for a person's episode.
-// It bumps the sync sequence, so devices see it and can download the file.
+// PrepareLevel is PrepareAhead's level.
+func (s *Store) PrepareLevel(userID, episodeID int64) (int, error) {
+	a, err := s.PrepareAhead(userID, episodeID)
+	return a.Level, err
+}
+
+// newestEpisode is a show's newest episode still in its feed.
+func (s *Store) newestEpisode(showID int64) (int64, error) {
+	var id int64
+	err := s.db.QueryRow(`SELECT id FROM episodes WHERE show_id = ? AND gone = 0
+		ORDER BY published_at DESC, id DESC LIMIT 1`, showID).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, ErrNotFound
+	}
+	return id, err
+}
+
+// NewestToPrepare is the episode to prepare when a person follows a show:
+// its newest one, unless their "Prepare new episodes" is Never. ok is false
+// when there is nothing to prepare (Never, no subscription, or a show not
+// fetched yet: its first fetch delivers the newest episode instead).
+func (s *Store) NewestToPrepare(userID, showID int64) (episodeID int64, ok bool, err error) {
+	var mode string
+	err = s.db.QueryRow(`SELECT prepare FROM subscriptions WHERE user_id = ? AND show_id = ?`, userID, showID).Scan(&mode)
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && mode == PrepareNever) {
+		return 0, false, nil
+	}
+	if err != nil {
+		return 0, false, err
+	}
+	id, err := s.newestEpisode(showID)
+	if errors.Is(err, ErrNotFound) {
+		return 0, false, nil
+	}
+	if err != nil {
+		return 0, false, err
+	}
+	return id, true, nil
+}
+
+// SetPrepared records what was prepared ahead for a person's episode. It only
+// raises the level, never lowers it, and bumps the sync sequence, so devices
+// see it and can download the file.
 func (s *Store) SetPrepared(userID, episodeID int64, level int) error {
 	return s.tx(func(tx *sql.Tx) error {
 		seq, err := bumpSeq(tx, userID)
 		if err != nil {
 			return err
 		}
-		_, err = tx.Exec(`UPDATE user_episodes SET prepared = ?, seq = ? WHERE user_id = ? AND episode_id = ?`, level, seq, userID, episodeID)
+		_, err = tx.Exec(`UPDATE user_episodes SET prepared = ?, seq = ? WHERE user_id = ? AND episode_id = ? AND prepared < ?`, level, seq, userID, episodeID, level)
 		return err
 	})
 }

@@ -68,8 +68,12 @@ of it they use.
    notification if they asked for one.
 3. How much is prepared ahead depends on how often that person plays the
    show: everything (download, render, AI) for shows they nearly always
-   play; download and render only for shows they usually play; nothing
-   until they queue or play it otherwise. The publisher's own transcript
+   play; download and render only for shows they usually play. While
+   there is too little history to judge (a new person or a new follow),
+   every new episode is downloaded and analysed; otherwise the show's
+   newest episode still is, so the first tap rarely waits. Only a show set
+   to "never" gets nothing until it is queued or played. Following a show
+   prepares its newest episode at once. The publisher's own transcript
    and chapters are fetched for every new episode.
 4. **media** downloads the enclosure once and runs the **analysis** (one
    ffmpeg decoding pass: loudness, silences, waveform peaks). It renders a
