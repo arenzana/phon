@@ -77,7 +77,10 @@ of it they use.
    and chapters are fetched for every new episode.
 4. **media** downloads the enclosure once and runs the **analysis** (one
    ffmpeg decoding pass: loudness, silences, waveform peaks). It renders a
-   per-user file only for clients that need one.
+   per-user file only for clients that need one, in one more pass that
+   streams the cleaned audio through the cutter into the encoder; the
+   analysis gives it the silences to cut, the hum to notch and the loudness
+   its gain is predicted from.
 5. **dai** finds dynamically inserted ads by comparing Phon's copy with a
    second download and with ads already seen on the show.
 6. **ai** fills the gaps the publisher left: a transcript (devices first,

@@ -427,6 +427,21 @@ func TestCancelLeavesNothing(t *testing.T) {
 			return err
 		})
 	})
+	oa := &OriginalAnalysis{Duration: 900, Loudness: OriginalLoudness{I: -20}, Silences: []Range{{30, 31}}}
+	t.Run("render", func(t *testing.T) {
+		s := s
+		s.Loudness = 0 // straight into the pass
+		cancelAfter(400*time.Millisecond, func(ctx context.Context) error {
+			_, err := r.Render(ctx, in, filepath.Join(dir, "r.m4a"), s, []Range{{60, 120}}, oa)
+			return err
+		})
+	})
+	t.Run("render during prediction", func(t *testing.T) {
+		cancelAfter(30*time.Millisecond, func(ctx context.Context) error {
+			_, err := r.Render(ctx, in, filepath.Join(dir, "r2.m4a"), s, nil, oa)
+			return err
+		})
+	})
 	t.Run("already cancelled", func(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()

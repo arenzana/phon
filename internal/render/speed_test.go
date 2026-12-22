@@ -9,8 +9,9 @@ import (
 	"testing"
 )
 
-// TestSpeed reports how fast both stages run on a real episode. It only runs
-// when PHON_RENDER_SAMPLE names an audio file:
+// TestSpeed reports how fast the one-pass render and the two separate
+// stages run on a real episode. It only runs when PHON_RENDER_SAMPLE names
+// an audio file:
 //
 //	PHON_RENDER_SAMPLE=episode.mp3 go test ./internal/render -run TestSpeed -v
 func TestSpeed(t *testing.T) {
@@ -22,6 +23,10 @@ func TestSpeed(t *testing.T) {
 	r.RNNoiseModel = os.Getenv("PHON_RNNOISE_MODEL")
 	ctx := context.Background()
 	dir := t.TempDir()
+	oa, err := r.AnalyzeOriginal(ctx, sample)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, denoise := range []string{"afftdn", "rnnoise"} {
 		if denoise == "rnnoise" && r.RNNoiseModel == "" {
 			continue
@@ -29,6 +34,16 @@ func TestSpeed(t *testing.T) {
 		s := DefaultSettings()
 		s.Denoise = denoise
 		s.Trim = true
+		res, err := r.Render(ctx, sample, filepath.Join(dir, "one"+s.Ext()), s, nil, oa)
+		if err != nil {
+			t.Fatal(err)
+		}
+		loud, err := r.Measure(ctx, filepath.Join(dir, "one"+s.Ext()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("render %-7s %6.1f s of audio in %5.2f s: %4.0fx real time (predicted %.1f LUFS, measured %.1f, %d pass(es), result %.1f LUFS)",
+			denoise, res.SourceDuration, res.Wall, res.SourceDuration/res.Wall, res.Predicted, res.Loudness.I, res.Passes, loud.I)
 		clean := filepath.Join(dir, denoise+".w64")
 		c, err := r.Clean(ctx, sample, clean, s)
 		if err != nil {

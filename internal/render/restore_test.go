@@ -80,15 +80,16 @@ func TestRestoreVectors(t *testing.T) {
 		for i, x := range in {
 			binary.LittleEndian.PutUint32(buf[i*4:], math.Float32bits(float32(x)))
 		}
-		read := func(b []byte, at int64) error { copy(b, buf[at*int64(ch)*4:]); return nil }
-		r := newRestorer(spans, v.SR, ch, frames, read)
-		if math.Abs(r.regions[0].amp/math.Pow(10, RestoreNoiseDB/20)-v.Level[0]) > 1e-6 {
-			t.Errorf("%s: level %v, want %v", sr, r.regions[0].amp, v.Level[0])
-		}
+		// The restorer reads a region when the first block reaches it,
+		// before it changes any of its frames.
+		r := newRestorer(spans, v.SR, ch, frames, bytesReader{buf, ch})
 		// Odd block sizes, to cross region edges mid-block.
 		for at := int64(0); at < frames; at += 777 {
 			n := min(777, frames-at)
 			r.apply(buf[at*int64(ch)*4:(at+n)*int64(ch)*4], at, n)
+		}
+		if math.Abs(r.regions[0].amp/math.Pow(10, RestoreNoiseDB/20)-v.Level[0]) > 1e-6 {
+			t.Errorf("%s: level %v, want %v", sr, r.regions[0].amp, v.Level[0])
 		}
 		worst := 0.0
 		for i := range want {
@@ -99,4 +100,22 @@ func TestRestoreVectors(t *testing.T) {
 		}
 		t.Logf("%s Hz: max error %g", sr, worst)
 	}
+}
+
+// bytesReader serves float frames from memory.
+type bytesReader struct {
+	b  []byte
+	ch int
+}
+
+func (r bytesReader) readFrames(buf []byte, at int64) error {
+	copy(buf, r.b[at*int64(r.ch)*4:])
+	return nil
+}
+
+func (r bytesReader) readAvail(buf []byte, at int64) (int64, error) {
+	if at*int64(r.ch)*4 >= int64(len(r.b)) {
+		return 0, nil
+	}
+	return int64(copy(buf, r.b[at*int64(r.ch)*4:]) / (r.ch * 4)), nil
 }

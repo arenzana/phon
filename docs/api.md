@@ -907,10 +907,12 @@ Response `200`:
     "duration": 2875.43,
     "timeline": [{"start": 0, "end": 812.204}, {"start": 813.9, "end": 2877.1}],
     "settings": {"hum": "auto", "rumble": 80, "denoise": "afftdn", "clarity": true, "deess": true, "compress": false, "mono": false, "trim": true, "loudness": -16, "codec": "aac", "bitrate": "64k"},
-    "loudness": {"integrated_lufs": -18.2, "range_lu": 6.1, "true_peak_dbfs": -3.4}
+    "loudness": {"integrated_lufs": -18.2, "range_lu": 6.1}
   }
 }
 ```
+
+`rendition.loudness` is the EBU R128 loudness of the cleaned audio before the gain, measured while rendering. Renditions made before 0.1.5 also have `true_peak_dbfs`; newer ones do not measure it (it was never used, and cost more than the rest of the measurement).
 
 `etag` (when `ready` or `original`) is the strong validator `/audio` sends for that file.
 
@@ -1079,7 +1081,7 @@ This is every audio setting there is; a new one will be added here first. "On th
 | `compress` | bool | `false` | | 3:1 above −24 dB, attack 8 ms, release 160 ms, 6 dB knee, makeup ×1.6 | Compressor |
 | `mono` | bool | `false` | | Downmix to mono before everything else | Downmix |
 | `trim` | bool | `false` | | Cut each silence in the analysis `silences`, keeping `keep` (0.30 s) split across both edges; gives a non-identity `timeline` | Skip the same spans, keeping 0.15 s at each edge |
-| `loudness` | number (LUFS) | `-16` | 0 (leave alone), or −40 to −5 | One static gain `target − integrated` (measured after cleaning, at most ±30 dB, none below −69.5 LUFS), then a look-ahead limiter at −1.5 dBFS | Gain from `analysis.loudness.integrated_lufs` (measured on the original, so slightly different from the server's) plus a limiter |
+| `loudness` | number (LUFS) | `-16` | 0 (leave alone), or −40 to −5 | One static gain `target − integrated` (at most ±30 dB, none below −69.5 LUFS), then a look-ahead limiter at −1.5 dBFS. `integrated` is the loudness after cleaning, predicted before the render (the analysis `integrated_lufs` plus the change the cleaning makes on excerpts) and measured during it; if the measurement asks for a gain more than 1 dB away, the render runs again with it | Gain from `analysis.loudness.integrated_lufs` (measured on the original, so slightly different from the server's) plus a limiter |
 | `codec` | string | `"aac"` | `aac` (`audio/mp4`, `.m4a`) or `opus` (`audio/ogg; codecs=opus`) | Encoder | Ignored |
 | `bitrate` | string | `"96k"` | Such as `"48k"`. Empty means the codec default (aac 96k, opus 40k). Until 0.1.4 the AAC default was 64k, which cut everything above 12 kHz; a stored `aac` + `64k` was removed by migration 0024, since clients had copied it from the defaults | Encoder bitrate | Ignored |
 | `wake` | bool | `false` | | **Postponed: renders ignore it and the apps hide it; stored values were set to `false`.** Was "Don't wake assistants": treat each `wake` [word span](#get-apiepisodesidanalysis) as `wake_mode` says. Never changes the timeline | Treat the analysis `word_spans` of kind `wake` |

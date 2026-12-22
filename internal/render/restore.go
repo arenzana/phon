@@ -159,52 +159,62 @@ func restoreK(i, L, f int64, rate int) float64 {
 	return w * (1 - g)
 }
 
-// restorer applies the treatment to blocks of float frames. Noise is made
-// per region up front (regions are short), so blocks can come in any size.
+// restorer applies the treatment to blocks of float frames. A region is
+// measured and its noise made when the first block reaches it (regions are
+// short), so the restorer works on a stream as well as on a file, and blocks
+// can come in any size.
 type restorer struct {
 	regions []restoreRegion
-	k       [][]float32 // per region: K(i)
+	ready   []bool
+	k       [][]float32 // per region: K(i); nil when it could not be read
 	noise   [][]float32 // per region: amp·noise(i)
 	ch      int
+	rate    int
+	read    frameReader
 }
 
-// newRestorer measures each region's speech level through read (which
-// fills buf with frames from at) and prepares its noise.
-func newRestorer(spans []Duck, rate, ch int, frames int64, read func(buf []byte, at int64) error) *restorer {
+// newRestorer prepares the regions of spans in a source of `frames` frames
+// (for a stream, a bound it will not reach) whose samples src serves.
+func newRestorer(spans []Duck, rate, ch int, frames int64, src frameReader) *restorer {
 	rs := restoreRegions(spans, rate, frames)
 	if len(rs) == 0 {
 		return nil
 	}
-	F := pyRound(restoreFade * float64(rate))
-	r := &restorer{ch: ch}
-	for _, g := range rs {
-		L := g.b - g.a
-		buf := make([]byte, int(L)*ch*4)
-		if read(buf, g.a) != nil {
-			continue
-		}
-		mono := make([]float64, L)
-		for i := range mono {
-			s := 0.0
-			for c := range ch {
-				s += float64(math.Float32frombits(binary.LittleEndian.Uint32(buf[(i*ch+c)*4:])))
-			}
-			mono[i] = s / float64(ch)
-		}
-		g.amp = restoreLevel(mono, rate) * math.Pow(10, RestoreNoiseDB/20)
-		f := min(F, L/2)
-		ks, ns := make([]float32, L), make([]float32, L)
-		pn := newPinkNoise(g.a)
-		for i := range L {
-			k := restoreK(i, L, f, rate)
-			ks[i] = float32(k)
-			ns[i] = float32(g.amp * pn.next() * k)
-		}
-		r.regions = append(r.regions, g)
-		r.k = append(r.k, ks)
-		r.noise = append(r.noise, ns)
+	return &restorer{regions: rs, ready: make([]bool, len(rs)), k: make([][]float32, len(rs)),
+		noise: make([][]float32, len(rs)), ch: ch, rate: rate, read: src}
+}
+
+// prepare measures region i's speech level and makes its noise. A region
+// that runs past the end of the audio is cut short there.
+func (r *restorer) prepare(i int) {
+	r.ready[i] = true
+	g := &r.regions[i]
+	ch := r.ch
+	buf := make([]byte, int(g.b-g.a)*ch*4)
+	n, err := r.read.readAvail(buf, g.a)
+	if err != nil || n <= 0 {
+		return
 	}
-	return r
+	g.b = g.a + n
+	L := n
+	mono := make([]float64, L)
+	for i := range mono {
+		s := 0.0
+		for c := range ch {
+			s += float64(math.Float32frombits(binary.LittleEndian.Uint32(buf[(i*ch+c)*4:])))
+		}
+		mono[i] = s / float64(ch)
+	}
+	g.amp = restoreLevel(mono, r.rate) * math.Pow(10, RestoreNoiseDB/20)
+	f := min(pyRound(restoreFade*float64(r.rate)), L/2)
+	ks, ns := make([]float32, L), make([]float32, L)
+	pn := newPinkNoise(g.a)
+	for i := range L {
+		k := restoreK(i, L, f, r.rate)
+		ks[i] = float32(k)
+		ns[i] = float32(g.amp * pn.next() * k)
+	}
+	r.k[i], r.noise[i] = ks, ns
 }
 
 // apply treats the frames of buf, which hold source frames [at, at+n).
@@ -215,7 +225,13 @@ func (r *restorer) apply(buf []byte, at, n int64) {
 	fs := r.ch * 4
 	i := sort.Search(len(r.regions), func(i int) bool { return r.regions[i].b > at })
 	for ; i < len(r.regions) && r.regions[i].a < at+n; i++ {
+		if !r.ready[i] {
+			r.prepare(i)
+		}
 		g := r.regions[i]
+		if r.k[i] == nil {
+			continue
+		}
 		for f := max(g.a, at); f < min(g.b, at+n); f++ {
 			k, nz := float64(r.k[i][f-g.a]), float64(r.noise[i][f-g.a])
 			o := int(f-at) * fs

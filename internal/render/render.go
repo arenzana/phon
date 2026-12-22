@@ -34,7 +34,7 @@ type Renderer struct {
 type Loudness struct {
 	I        float64 `json:"integrated_lufs"`
 	LRA      float64 `json:"range_lu"`
-	TruePeak float64 `json:"true_peak_dbfs"`
+	TruePeak float64 `json:"true_peak_dbfs,omitempty"` // only from Measure: renders do not measure it
 }
 
 // CleanResult describes a finished stage 1.
@@ -208,7 +208,14 @@ func filterPath(path string) string {
 	return "'" + path + "'"
 }
 
-const measureFilter = "ebur128=framelog=quiet:peak=true"
+// measureFilter measures a finished file, with its true peak. cleanMeasure
+// is what the cleaning pass measures: the integrated loudness the gain comes
+// from and the range. The true peak is left out: it needs 4x oversampling,
+// which cost more than the rest of the measurement, and nothing used it.
+const (
+	measureFilter = "ebur128=framelog=quiet:peak=true"
+	cleanMeasure  = "ebur128=framelog=quiet"
+)
 
 var (
 	reI    = regexp.MustCompile(`(?m)^\s+I:\s+(-?[\d.]+) LUFS`)
@@ -281,31 +288,21 @@ func (r *Renderer) Clean(ctx context.Context, in, outW64 string, s Settings) (*C
 	if err := s.Validate(); err != nil {
 		return nil, err
 	}
-	if s.Denoise == "rnnoise" {
-		if r.RNNoiseModel == "" {
-			return nil, ErrRNNoiseModel
-		}
-		if st, err := os.Stat(r.RNNoiseModel); err != nil || st.IsDir() {
-			return nil, fmt.Errorf("%w: %q not found", ErrRNNoiseModel, r.RNNoiseModel)
-		}
-		if strings.ContainsAny(r.RNNoiseModel, "'") {
-			return nil, fmt.Errorf("%w: path %q contains a quote", ErrRNNoiseModel, r.RNNoiseModel)
-		}
+	if err := r.checkModel(s); err != nil {
+		return nil, err
 	}
 	res := &CleanResult{}
-	switch s.Hum {
-	case "auto":
+	if s.Hum == "auto" {
 		a, err := r.Analyze(ctx, in)
 		if err != nil {
 			return nil, err
 		}
 		res.Analysis = a
-		res.HumNotched = a.HumToNotch
-	case "50", "60":
-		base, _ := strconv.Atoi(s.Hum)
-		for k := 1; k <= humHarmonics; k++ {
-			res.HumNotched = append(res.HumNotched, base*k)
-		}
+	}
+	if res.Analysis != nil {
+		res.HumNotched = humFor(s, res.Analysis.HumToNotch)
+	} else {
+		res.HumNotched = humFor(s, nil)
 	}
 
 	part := partPath(outW64)
@@ -316,7 +313,7 @@ func (r *Renderer) Clean(ctx context.Context, in, outW64 string, s Settings) (*C
 		}
 	}()
 	log, err := r.run(ctx, "clean", "-i", fileArg(in), "-vn", "-map", "0:a:0",
-		"-af", cleanChain(s, res.HumNotched, r.RNNoiseModel)+","+measureFilter,
+		"-af", cleanChain(s, res.HumNotched, r.RNNoiseModel)+","+cleanMeasure,
 		"-c:a", "pcm_f32le", "-f", "w64", fileArg(part))
 	if err != nil {
 		return nil, err
@@ -454,7 +451,7 @@ func (r *Renderer) EditWith(ctx context.Context, cleanW64, out string, s Setting
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("render: start ffmpeg: %w", err)
 	}
-	frames, cutErr := cut(ctx, stdin, src, kept, newDucker(ducks, src.rate, src.channels, loud.I, src.frames, src.readFrames))
+	frames, cutErr := cut(ctx, stdin, src, kept, newDucker(ducks, src.rate, src.channels, loud.I, src.frames, src))
 	var sinkErr *sinkError
 	if cutErr != nil && !errors.As(cutErr, &sinkErr) {
 		stop() // the source failed or ctx ended: do not let the encoder finish a short file
