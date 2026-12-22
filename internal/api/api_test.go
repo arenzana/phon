@@ -28,6 +28,7 @@ type env struct {
 	srv     *httptest.Server
 	fetched []int64
 	queued  []int64
+	subbed  []int64 // shows passed to Subscribed
 	admin   int64
 	api     *Server
 }
@@ -46,10 +47,11 @@ func newEnv(t *testing.T) *env {
 	}
 	s := &Server{
 		Store: st, Hub: events.NewHub(), Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
-		UserID:   uid,
-		IsAdmin:  func(r *http.Request) bool { id, _ := uid(r); return id == e.admin },
-		FetchNow: func(id int64) { e.fetched = append(e.fetched, id) },
-		Queued:   func(_, ep int64, _ string) { e.queued = append(e.queued, ep) },
+		UserID:     uid,
+		IsAdmin:    func(r *http.Request) bool { id, _ := uid(r); return id == e.admin },
+		FetchNow:   func(id int64) { e.fetched = append(e.fetched, id) },
+		Queued:     func(_, ep int64, _ string) { e.queued = append(e.queued, ep) },
+		Subscribed: func(_, show int64) { e.subbed = append(e.subbed, show) },
 		ParseOPML: func(r io.Reader) ([]Outline, error) {
 			b, _ := io.ReadAll(r)
 			var out []Outline
@@ -111,6 +113,9 @@ func TestAPIFlow(t *testing.T) {
 	}
 	if len(e.fetched) != 1 || e.fetched[0] != show.ID || !show.Private {
 		t.Fatalf("subscribe side effects: fetched %v show %+v", e.fetched, show)
+	}
+	if len(e.subbed) != 1 || e.subbed[0] != show.ID {
+		t.Fatalf("subscribe did not ask to prepare the newest episode: %v", e.subbed)
 	}
 	for _, badURL := range []string{"", "not a url", "ftp://x.example/feed", "http://localhost"} {
 		if code := e.do(alice, "POST", "/api/subscriptions", map[string]string{"feed_url": badURL}, nil); code != 400 {

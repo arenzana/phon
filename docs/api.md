@@ -674,7 +674,7 @@ Request body: `{"feed_url": "https://example.com/feed.xml"}`
 
 The server accepts what people paste: surrounding spaces, no scheme (`https://` is added), and `feed://`, `pcast://`, `itpc://` and `podcast://` links. The host must contain a dot.
 
-The server creates the show if it is new, subscribes the user and fetches the feed right away. When the show has already been fetched, its newest episode lands in the user's Inbox at once. Otherwise it lands there after the first fetch. Subscribing twice changes nothing.
+The server creates the show if it is new, subscribes the user and fetches the feed right away. When the show has already been fetched, its newest episode lands in the user's Inbox at once, and it is downloaded and analysed right away (rendered too for someone with a client that plays renders), unless the subscription's `prepare` is `never`; its `prepared` becomes `1`. Otherwise it lands there after the first fetch and is prepared then ([Learned listening](#learned-listening)). Subscribing twice changes nothing. OPML import does not prepare anything ahead.
 
 Response `201`: the [Show](#show). For a show that has never been fetched, `title`, `author` and `image_url` are empty until the first fetch finishes, so refetch the library when the next `change` event arrives.
 
@@ -762,6 +762,8 @@ Response `200`: an array of [Episode](#episode) objects in list form, newest fir
 | `played` | Finished (`played_at` is set) |
 
 New episodes arrive in `inbox`, or in `queued` when the subscription has `sends_to_queue`. A show's first fetch delivers only its newest episode. After that, an episode is delivered when it is new and no more than a day older than the newest one already known. One fetch delivers at most 5.
+
+Setting `queued` starts the download and analysis (and the render, for clients that play renders) at once, ahead of background work such as settings changes and episodes prepared on a guess; only an episode someone is waiting to hear comes first.
 
 ### `GET /api/inbox`, `GET /api/queue`, `GET /api/snoozed`
 
@@ -1143,9 +1145,11 @@ For each person and show the server learns how likely a new episode is to be pla
 - **Share:** of the show's last 10 episodes delivered to that person, the ones they queued, started or finished, newer ones weighing more (each older one counts 0.85 of the next). Dismissing or never touching an episode counts against; one delivered in the last three days and not yet touched is not counted. A show needs 4 such episodes before it counts. It is the Show's `play_share`.
 - **80% or more:** a new episode gets everything at once: download, render with the person's audio settings, ad detection, transcript, chapters and sponsor reads. Its `prepared` is `2`, and devices should download it in the background like a queued episode (the web app does when "Download queued episodes" is on; a silent push follows the render).
 - **50% to 80%:** download and render only (`prepared` `1`); the AI roles wait until it is queued or played.
-- **Below 50%, or too few episodes:** nothing until it is queued or played.
+- **Too few episodes to judge** (fewer than 4 counted: a new person, or a show they just followed): every new episode is downloaded and analysed (`prepared` `1`), soon after it is published, so the first tap plays at once. This is "no history yet", not a learned skip: it ends as soon as 4 episodes count, whatever they were.
+- **Below 50%:** only the show's newest episode is downloaded and analysed (`prepared` `1`), at background priority; an older episode delivered in the same fetch waits until it is queued or played.
+- **Following a show:** its newest episode is downloaded and analysed right away ([`POST /api/subscriptions`](#post-apisubscriptions)).
 - A new episode sent straight to the Queue (`sends_to_queue`) always gets everything.
-- The show's `prepare` setting overrides the share: `always` (everything for every new episode) or `never`.
+- The show's `prepare` setting overrides the share: `always` (everything for every new episode) or `never` (nothing ahead at all, not even the newest episode or while learning).
 - "Render" above means: for people with a client that plays renders (the web app). Every prepared episode is downloaded and [analysed](#get-apiepisodesidanalysis); someone whose clients all send [`Phon-Effects: device`](#clients-that-apply-audio-effects-themselves-x-phon-client-native) gets the original and analysis only.
 - **Budget:** AI for episodes nobody has queued yet stops when this month's AI spend reaches four fifths of `ai_month_micros`, or when the month's projection (spend so far carried to the end of the month; the first week counts as a week) reaches nine tenths of it. Those episodes are then downloaded and rendered only. Queued and played episodes keep their AI up to the limit.
 - Prepared but unplayed audio is cleaned up by the storage limit like any other.

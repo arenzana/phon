@@ -12,6 +12,7 @@ raise `api_level` in `GET /api/server`.
 
 - **Share pages**: the footer says Phon is for iPhone, iPad, Mac and the web, as the landing page does.
 - **Privacy page**: says that the native apps' on-device transcripts use Desert Ant Labs speech models, which send Desert Ant Labs a random install ID and the model and app versions when a model loads, for licensing (not linked to the account; no audio or transcripts).
+- **New episodes are ready before the first tap.** A person with no listening history for a show yet (a new user, or a show just followed) gets every new episode downloaded and analysed as soon as it is published, at new-episode priority; before, nothing was fetched until they tapped it. For everyone else the show's newest episode is downloaded and analysed even when the learned share says they usually skip it (at background priority). Following a show prepares its newest episode at once, and an episode put in the Queue is now prepared at new-episode priority instead of background. Only "Prepare new episodes: Never" turns all of this off. AI still runs only for queued episodes and shows prepared in full. See docs/api.md "Learned listening".
 
 ## [0.1.4] - 2026-12-22
 

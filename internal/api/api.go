@@ -69,6 +69,9 @@ type Server struct {
 	// Queued is called when an episode enters a user's Queue, so its audio can be prepared.
 	// device is the Phon-Device the request came from ("" when none).
 	Queued func(userID, episodeID int64, device string)
+	// Subscribed is called after a person follows a show (POST
+	// /api/subscriptions), so its newest episode can be prepared.
+	Subscribed func(userID, showID int64)
 	// Audio serves an episode's audio to a user (the media pipeline).
 	Audio func(w http.ResponseWriter, r *http.Request, userID, episodeID int64)
 	// AudioStatus says whether an episode's audio is ready, with its timeline map.
@@ -423,6 +426,9 @@ func (s *Server) subscribe(w http.ResponseWriter, r *http.Request, user int64) e
 	}
 	if err := s.Store.Subscribe(user, id, true); err != nil {
 		return err
+	}
+	if s.Subscribed != nil {
+		s.Subscribed(user, id)
 	}
 	if s.FetchNow != nil {
 		s.FetchNow(id)
