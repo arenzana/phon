@@ -283,7 +283,7 @@ func TestPipeline(t *testing.T) {
 	for _, c := range chs {
 		got = append(got, fmt.Sprintf("%s/%s/%s/%.0f-%.0f/skip=%v", c.Source, c.Kind, c.Title, c.Start, c.End, c.Skip))
 	}
-	want := "generated/content/Cold Open/0-0/skip=false sponsor/sponsor/Sponsor: Squarespace/9-19/skip=true generated/content/macOS Tahoe/19-0/skip=false"
+	want := "generated/content/Cold Open/0-19/skip=false sponsor/sponsor/Sponsor: Squarespace/9-19/skip=true generated/content/macOS Tahoe/19-40/skip=false"
 	if strings.Join(got, " ") != want {
 		t.Errorf("chapters\n got %s\nwant %s", strings.Join(got, " "), want)
 	}

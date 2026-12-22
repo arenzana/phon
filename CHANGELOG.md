@@ -12,6 +12,10 @@ raise `api_level` in `GET /api/server`.
 
 - **Web**: the selected tab (phone dock, desktop top tabs) no longer has a bright ring on dark themes with Burgundy; a quiet hairline (paper at 14%, as in the native app) keeps its shape, and the selected icon is drawn heavier.
 
+### Fixed
+
+- **Chapters**: chapters made by AI (and a last embedded chapter without an end time) now come with an end, where the next chapter begins or at the episode's end, like publisher chapters. Before, their `end` was `0`, so unticking one did not skip it, and the web player named the first chapter for the whole episode. `end` is now `0` only for a last chapter while the episode's length is unknown; see "Times" under `GET /api/episodes/{id}/chapters`.
+
 ## [0.1.3] - 2026-12-21
 
 ### Added

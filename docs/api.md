@@ -1091,6 +1091,13 @@ The list combines two things:
 - **Detected segments:** ads, sponsor reads and jingles, from source `detected`. These are always included.
 - **Sponsor reads found in the transcript:** source `sponsor`, kind `sponsor`, title `Sponsor: <brand>` (or `Sponsor`), with `start` and `end`. Always included, like `detected`; skipped by default (`skip_sponsor_reads`).
 
+**Times.** `start` and `end` are source seconds, and `end` is after `start`:
+
+- Table-of-contents chapters never overlap. Each ends where the next one of its source begins, or earlier when the publisher's file gives an earlier end time (the gap then belongs to no chapter). The last one ends at the episode's end: the length of the server's copy, else the feed's duration.
+- `end` is `0` in one case only: the last table-of-contents chapter while the episode's length is still unknown (no server copy and no duration in the feed). Treat it as running to the end of the audio.
+- Detected segments and sponsor reads always have their own `start` and `end`, and lie inside table-of-contents chapters. Skip them by their span; to name the chapter at a time `t`, use the table-of-contents chapter with `start <= t < end` (or `end` `0`).
+- Hidden chapters in a Podcasting 2.0 file (`toc: false`) are not listed.
+
 Chapters are fetched in the background the first time someone opens the episode, so the list can be `[]` at first.
 
 **Inserted ads (DAI).** Once the server has its copy of an episode, it looks for dynamically inserted ads and adds them as `{"source": "detected", "kind": "ad", "title": "Inserted ad"}` chapters (kind `ad` is the inserted-ad kind that `skip_inserted_ads` controls; there is no separate `inserted_ad` kind). The ads stay in the audio: the player skips them, so a listener can unskip one and positions never move. Two methods:
@@ -2286,7 +2293,7 @@ Colours taken from the artwork, for tinting the player. Every palette guarantees
 | `source` | string | `feed`, `id3`, `notes`, `generated`, `detected` or `sponsor` |
 | `kind` | string | `content`, `intro`, `outro`, `jingle`, `ad` or `sponsor` |
 | `title` | string | |
-| `start`, `end` | number (s) | Source seconds |
+| `start`, `end` | number (s) | Source seconds. `end` is after `start`, except `0` for a last table-of-contents chapter while the episode's length is unknown ([times](#get-apiepisodesidchapters)) |
 | `url` | string | Optional. A chapter link. |
 | `image_url` | string | Optional. Display it through [`/api/art/chapter/{id}`](#artwork). For `id3` chapters it is `embedded:<sha256>`: a picture taken from the file and kept on the server, never an address to fetch. Only show that it exists |
 | `fingerprint_id` | int | Optional. Recurring-audio fingerprint. |

@@ -449,6 +449,47 @@ func TestChapterLocationAndSkipDefaults(t *testing.T) {
 	}
 }
 
+// Chapters stored without an end (generated ones, a last embedded chapter)
+// are listed ending where the next one of their source begins, the last at
+// the episode's end; ads and sponsor reads keep their own.
+func TestChapterEndsClosed(t *testing.T) {
+	s, alice, ep := chapterFixture(t)
+	_, err := s.db.Exec(`UPDATE episodes SET duration = 600 WHERE id = ?`, ep)
+	must(t, err)
+	must(t, s.ReplaceChapters(ep, "generated", []NewChapter{
+		{Title: "One", Start: 0}, {Title: "Two", Start: 200}, {Title: "Three", Start: 400},
+	}))
+	must(t, s.ReplaceChapters(ep, ChapterSourceSponsor, []NewChapter{{Title: "Sponsor", Kind: "sponsor", Start: 250, End: 300}}))
+	cs, err := s.Chapters(alice, ep)
+	must(t, err)
+	want := map[string][2]float64{"One": {0, 200}, "Two": {200, 400}, "Sponsor": {250, 300}, "Three": {400, 600}}
+	if len(cs) != len(want) {
+		t.Fatalf("chapters: %+v", cs)
+	}
+	for _, c := range cs {
+		if w := want[c.Title]; c.Start != w[0] || c.End != w[1] {
+			t.Errorf("%s: %v-%v, want %v-%v", c.Title, c.Start, c.End, w[0], w[1])
+		}
+	}
+	// An unknown length leaves the last open; a stored copy's length wins over the feed's.
+	_, err = s.db.Exec(`UPDATE episodes SET duration = 0 WHERE id = ?`, ep)
+	must(t, err)
+	if cs, _ = s.Chapters(alice, ep); cs[len(cs)-1].End != 0 {
+		t.Fatalf("last end without a length: %v", cs[len(cs)-1].End)
+	}
+	_, err = s.db.Exec(`INSERT INTO assets (episode_id, path, bytes, sha256, content_type, duration, fetched_at, last_used_at) VALUES (?, 'a.mp3', 1, 'x', 'audio/mpeg', 612.5, 1, 1)`, ep)
+	must(t, err)
+	if cs, _ = s.Chapters(alice, ep); cs[len(cs)-1].End != 612.5 {
+		t.Fatalf("last end with a stored copy: %v", cs[len(cs)-1].End)
+	}
+	// Publisher chapters with their own ends are unchanged.
+	must(t, s.ReplaceChapters(ep, "id3", []NewChapter{{Title: "A", Start: 0, End: 90}, {Title: "B", Start: 100}}))
+	cs, _ = s.Chapters(alice, ep)
+	if cs[0].End != 90 || cs[1].Title != "B" || cs[1].End != 612.5 {
+		t.Fatalf("id3: %+v", cs)
+	}
+}
+
 func chapterFixture(t *testing.T) (*Store, int64, int64) {
 	s := testStore(t)
 	u, _ := s.CreateUser("u", true)
