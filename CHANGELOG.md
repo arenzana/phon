@@ -8,6 +8,10 @@ raise `api_level` in `GET /api/server`.
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-22
+
+Migration: `0025_asset_token` (adds `assets.token`), runs on start.
+
 ### Added
 
 - **Worker counts are settings**: `PHON_AUDIO_WORKERS` (renders) and `PHON_ANALYSIS_WORKERS` (downloads and their analysis). The default is half the CPUs, from 1 to 4 (was a fixed 2): 2 on a 4-vCPU server, 4 on 8 or more cores. See docs/CONFIGURATION.md.
