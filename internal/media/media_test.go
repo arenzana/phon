@@ -5,6 +5,7 @@ package media
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
@@ -416,5 +417,61 @@ func TestWordSpansInRenders(t *testing.T) {
 	}
 	if sp := m.WordSpans(u, ep); len(sp) != 2 {
 		t.Fatalf("word spans: %+v", sp)
+	}
+}
+
+// Every processing setting off means the original: no render is queued or
+// served, and the status says so (processing "off", key "original").
+func TestNoRenderWhenProcessingOff(t *testing.T) {
+	dir := t.TempDir()
+	st, err := store.Open(filepath.Join(dir, "w.db"), make([]byte, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	off, _ := st.CreateUser("off", false)
+	on, _ := st.CreateUser("on", false)
+	allOff := json.RawMessage(`{"audio":{"hum":"off","rumble":0,"denoise":"off","clarity":false,"deess":false,"compress":false,"mono":false,"trim":false,"loudness":0,"bleep":"off","codec":"aac","bitrate":"64k"}}`)
+	if err := st.UpdateUser(off, store.UserPatch{Settings: &allOff}); err != nil {
+		t.Fatal(err)
+	}
+	show, _, _ := st.EnsureShow("https://example.com/feed")
+	st.Subscribe(off, show, true)
+	st.Subscribe(on, show, true)
+	res, _ := st.ApplyFetch(show, store.ShowUpdate{Title: "S", Next: time.Now(), Episodes: []store.EpisodeUpdate{
+		{GUID: "1", Title: "One", PublishedAt: time.Now(), EnclosureURL: "https://example.com/a.mp3", EnclosureType: "audio/mpeg"}}})
+	ep := res.NewEpisodes[0]
+	m := &Manager{Store: st, Jobs: jobs.New(st, slog.New(slog.NewTextHandler(io.Discard, nil))), Renderer: &render.Renderer{},
+		Client: http.DefaultClient, Dir: filepath.Join(dir, "media"), Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	m.Register()
+	renders := func() int {
+		_, js, _ := st.JobOverview(50)
+		n := 0
+		for _, j := range js {
+			if j.Kind == JobAudio {
+				n++
+			}
+		}
+		return n
+	}
+	if err := m.PrepareAt(off, ep, PrioNew); err != nil {
+		t.Fatal(err)
+	}
+	s, err := m.Info(off, ep)
+	if err != nil || s.State != "preparing" || s.Processing != "off" || s.Key != "original" || s.Rendition != nil {
+		t.Fatalf("status with processing off: %+v %v", s, err)
+	}
+	if _, err := m.Retry(off, ep, false); err != nil {
+		t.Fatal(err)
+	}
+	if n := renders(); n != 0 {
+		t.Fatalf("processing off queued %d renders", n)
+	}
+	// One filter left on (here the de-esser) is processing: rendered as before.
+	if s, _ := m.Info(on, ep); s.Processing != "" || s.Key == "original" {
+		t.Fatalf("status with processing on: %+v", s)
+	}
+	if n := renders(); n != 1 {
+		t.Fatalf("processing on: %d renders", n)
 	}
 }

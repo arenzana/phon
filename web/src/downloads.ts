@@ -293,7 +293,8 @@ async function run(d: Download) {
   // Automatic downloads wait for the rendition (dashed "Preparing" bar) and
   // take the original only when rendering failed; a download asked for by
   // hand starts on the original and is upgraded when the rendition is ready.
-  if (st.state === 'preparing' || (st.state === 'original' && !st.error && !d.manual)) {
+  // With processing off the original is final: nothing to wait for.
+  if (st.state === 'preparing' || (st.state === 'original' && !st.error && !d.manual && st.processing !== 'off')) {
     // The status call has queued the render; check again shortly.
     await set({ ...mem[id], state: 'preparing' });
     return;
@@ -591,7 +592,7 @@ export async function autoDownload(queue: Episode[], played: Set<number>, on: bo
     if (!d) await download(ep);
     // A downloaded original: is its rendition ready yet? (The SSE event covers
     // an open app; this catches what happened while it was closed.)
-    else if (d.state === 'done' && d.status?.state === 'original' && now - (upgradeChecked.get(ep.id) ?? 0) > 30 * 60_000) {
+    else if (d.state === 'done' && d.status?.state === 'original' && d.status?.processing !== 'off' && now - (upgradeChecked.get(ep.id) ?? 0) > 30 * 60_000) {
       upgradeChecked.set(ep.id, now);
       const st = await get<AudioStatus>(`/api/episodes/${ep.id}/audio/status?background=1`).catch(() => null);
       if (st?.state === 'ready' && mem[ep.id]?.state === 'done') await upgrade(mem[ep.id]);

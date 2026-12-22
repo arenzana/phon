@@ -79,7 +79,7 @@ func DefaultSettings() Settings {
 		DeEss:    true,
 		Loudness: -16,
 		Codec:    "aac",
-		Bitrate:  "64k",
+		Bitrate:  "96k", // 64k (until 0.1.4) cut at 12 kHz and left audible holes above 4 kHz
 		Wake:     false, // postponed: see WakeEnabled
 		WakeMode: DuckRestore,
 		Bleep:    "off",
@@ -135,6 +135,17 @@ func (s Settings) Validate() error {
 	return nil
 }
 
+// Unprocessed reports whether s asks for no processing at all: every filter,
+// silence trimming, the loudness target and bleeping are off. Such a user
+// gets the original file: no render runs and nothing is re-encoded (codec
+// and bitrate do not matter then). Wake is ignored while WakeEnabled is
+// false, as renders ignore it.
+func (s Settings) Unprocessed() bool {
+	return orOff(s.Hum) == "off" && s.Rumble == 0 && orOff(s.Denoise) == "off" &&
+		!s.Clarity && !s.DeEss && !s.Compress && !s.Mono && !s.Trim && s.Loudness == 0 &&
+		orOff(s.Bleep) == "off" && !(s.Wake && WakeEnabled)
+}
+
 func (s Settings) codec() string {
 	if s.Codec == "opus" {
 		return "opus"
@@ -149,7 +160,7 @@ func (s Settings) bitrate() string {
 	if s.codec() == "opus" {
 		return "40k"
 	}
-	return "64k"
+	return "96k"
 }
 
 func orOff(v string) string {

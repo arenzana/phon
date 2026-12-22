@@ -16,11 +16,23 @@ const DEFAULTS: Settings = { hum: 'auto', rumble: 80, denoise: 'afftdn', clarity
 
 const obj = (v: unknown): Settings => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Settings) : {});
 
-export const FX: Record<Fx, { on: (s: Settings) => boolean; set: (on: boolean) => Settings }> = {
-  voice: { on: (s) => !!s.clarity, set: (on) => ({ clarity: on }) },
+// Off means off (docs/api.md "Player tiles"): with all six off nothing is
+// processed and the server serves the original. The tiles own every field:
+// voice the de-noiser, voice EQ, de-esser and the gentle 80 Hz high-pass;
+// bass the stronger 150 Hz cut; level the loudness target and the compressor.
+export const FX: Record<Fx, { on: (s: Settings) => boolean; set: (on: boolean, s: Settings) => Settings }> = {
+  voice: {
+    on: (s) => (!!s.denoise && s.denoise !== 'off') || !!s.clarity || !!s.deess,
+    set: (on, s) => on
+      ? { denoise: 'afftdn', clarity: true, deess: true, rumble: Math.max(Number(s.rumble) || 0, 80) }
+      : { denoise: 'off', clarity: false, deess: false, rumble: Number(s.rumble) >= 120 ? Number(s.rumble) : 0 },
+  },
   hum: { on: (s) => !!s.hum && s.hum !== 'off', set: (on) => ({ hum: on ? 'auto' : 'off' }) },
-  bass: { on: (s) => Number(s.rumble) >= 120, set: (on) => ({ rumble: on ? 150 : 80 }) },
-  level: { on: (s) => Number(s.loudness) !== 0, set: (on) => ({ loudness: on ? -16 : 0 }) },
+  bass: {
+    on: (s) => Number(s.rumble) >= 120,
+    set: (on, s) => ({ rumble: on ? 150 : FX.voice.on(s) ? 80 : 0 }),
+  },
+  level: { on: (s) => Number(s.loudness) !== 0 || !!s.compress, set: (on) => (on ? { loudness: -16 } : { loudness: 0, compress: false }) },
   silence: { on: (s) => !!s.trim, set: (on) => ({ trim: on }) },
   mono: { on: (s) => !!s.mono, set: (on) => ({ mono: on }) },
 };
@@ -36,7 +48,7 @@ export const effective = (showId: number): Settings => ({ ...DEFAULTS, ...obj(me
  * it goes to the user's default instead.
  */
 export async function setFx(showId: number, fx: Fx, on: boolean) {
-  const change = FX[fx].set(on);
+  const change = FX[fx].set(on, effective(showId));
   const sh = showOf(showId);
   if (sh) {
     const before = sh.audio ?? null;
