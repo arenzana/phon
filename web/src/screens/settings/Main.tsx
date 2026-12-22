@@ -17,6 +17,7 @@ import { setDebugEnabled } from '../../debuglog';
 import { TitleOrnament } from '../../ui/TitleOrnament';
 import { Switch } from '../../ui/Switch';
 import { reduceMotion, setReduceMotion, systemReducesMotion } from '../../motion';
+import { t, LOCALES, AUTONYMS, langChoice, setLangChoice, type LangChoice } from '../../i18n';
 
 // Settings: design canvas Settings, plus the account, notification and
 // storage rows the brief asks for, in the same row vocabulary.
@@ -197,6 +198,13 @@ export function Main() {
           </div>
           <span aria-hidden="true" style="font-size: 20px; font-weight: 600; color: var(--sub)">A</span>
         </div>
+      </div>
+
+      {/* Per device, like the size. Languages are written in themselves. */}
+      <div class="box" style="margin-top: 10px">
+        <SelectRow<LangChoice> label={t('settings.appearance.language')} value={langChoice()}
+          options={[{ value: 'auto', label: t('settings.appearance.language.auto') }, ...LOCALES.map((l) => ({ value: l, label: AUTONYMS[l] }))]}
+          onChange={(v) => { void setLangChoice(v); }} />
       </div>
 
       <Group>Accent</Group>

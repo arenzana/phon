@@ -8,10 +8,12 @@ import { restore, flushOfflinePositions } from './player';
 import { applySize } from './size';
 import { navigate } from './router';
 import { watchForUpdates } from './update';
+import { initLocale } from './i18n';
 
 applySize();
 
-render(() => <App />, document.getElementById('app')!);
+// The language first (en is inlined, so this does not wait on the network), then the first paint.
+void initLocale().then(() => render(() => <App />, document.getElementById('app')!));
 watchForUpdates();
 start().then(() => { if (me()) { restore(); flushOfflinePositions(); } });
 if ('serviceWorker' in navigator && import.meta.env.PROD) {

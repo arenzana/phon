@@ -7,9 +7,9 @@ import { initials } from './screens/episode/people';
 describe('when', () => {
   it('counts six calendar days back, whatever the clock change', () => {
     const now = new Date(2026, 2, 31, 9, 0); // after the March DST change in Europe
-    expect(when(new Date(2026, 2, 25, 0, 30).getTime(), now)).toBe('This week');
-    expect(when(new Date(2026, 2, 24, 23, 30).getTime(), now)).toBe('Earlier');
-    expect(when(new Date(2026, 2, 31, 0, 1).getTime(), now)).toBe('Today');
+    expect(when(new Date(2026, 2, 25, 0, 30).getTime(), now)).toBe('week');
+    expect(when(new Date(2026, 2, 24, 23, 30).getTime(), now)).toBe('earlier');
+    expect(when(new Date(2026, 2, 31, 0, 1).getTime(), now)).toBe('today');
   });
 });
 

@@ -53,6 +53,13 @@ export function Transcript() {
   const [editing, setEditing] = createSignal<{ i: number; id: string; name: string } | null>(null);
   const others = () => (data.latest?.speakers ?? []).filter((x) => x.id !== editing()?.id);
   // Speakers named by a voice the user taught on this show (voice matching).
+  // A server-numbered speaker ("Speaker 2"): by its source flag, not its English name.
+  // Publisher transcripts have no ids, so their own "Speaker 2" labels are matched as data.
+  const defaultNo = (s: TranscriptSegment): string | null => {
+    const sp = s.speaker_id ? (data.latest?.speakers ?? []).find((x) => x.id === s.speaker_id) : undefined;
+    const numbered = sp ? sp.by === 'default' : /^Speaker \d+$/.test(s.speaker ?? '');
+    return numbered ? (s.speaker ?? '').match(/\d+$/)?.[0] ?? '' : null;
+  };
   const byVoice = (id?: string) => !!id && (data.latest?.speakers ?? []).some((x) => x.id === id && x.by === 'voice');
   const forgetVoice = async () => {
     const ep = current(), ed = editing();
@@ -124,14 +131,14 @@ export function Transcript() {
                     <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px; -webkit-user-select: none; user-select: none">
                       <Show when={s.speaker}>
                         <Show when={who()?.image} fallback={
-                          <span aria-hidden="true" style={`width: 22px; height: 22px; border-radius: 11px; font-size: 10px; font-weight: 800; display: flex; align-items: center; justify-content: center; background: ${speakers().get(key(s))}; color: #1B2540`}>{s.speaker!.startsWith('Speaker ') ? s.speaker!.slice(8) : initials(s.speaker!)}</span>
+                          <span aria-hidden="true" style={`width: 22px; height: 22px; border-radius: 11px; font-size: 10px; font-weight: 800; display: flex; align-items: center; justify-content: center; background: ${speakers().get(key(s))}; color: #1B2540`}>{defaultNo(s) ?? initials(s.speaker!)}</span>
                         }>
                           <img src={who()!.image} alt="" loading="lazy" style={`width: 22px; height: 22px; border-radius: 11px; object-fit: cover; flex-shrink: 0; box-shadow: 0 0 0 2px ${speakers().get(key(s))}`} />
                         </Show>
                         <Show when={s.speaker_id} fallback={<span style="font-size: 13px; font-weight: 600; color: var(--p-sub)">{s.speaker}</span>}>
                           <span role="button" tabindex="0" aria-label={`Rename ${s.speaker}`}
-                            onClick={(e) => { e.stopPropagation(); setEditing({ i, id: s.speaker_id!, name: s.speaker!.startsWith('Speaker ') ? '' : s.speaker! }); }}
-                            onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); e.preventDefault(); setEditing({ i, id: s.speaker_id!, name: s.speaker!.startsWith('Speaker ') ? '' : s.speaker! }); } }}
+                            onClick={(e) => { e.stopPropagation(); setEditing({ i, id: s.speaker_id!, name: defaultNo(s) !== null ? '' : s.speaker! }); }}
+                            onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); e.preventDefault(); setEditing({ i, id: s.speaker_id!, name: defaultNo(s) !== null ? '' : s.speaker! }); } }}
                             style="font-size: 13px; font-weight: 600; color: var(--p-sub); cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px">{s.speaker}</span>
                         </Show>
                       </Show>
