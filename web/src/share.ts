@@ -8,6 +8,7 @@ import { createSignal } from 'solid-js';
 import { ApiError, post, type Episode, type TranscriptSegment } from './api';
 import { showToast } from './state';
 import { clock } from './format';
+import { t } from './i18n';
 
 export type ShareKind = 'episode' | 'moment' | 'show' | 'clip' | 'quote';
 export type CardFormat = 'og' | 'square' | 'story';
@@ -124,22 +125,28 @@ export function quoteFrom(segs: Pick<TranscriptSegment, 'start' | 'end' | 'text'
   return { text: trimQuote(full, max), full, start: segs[p.i].start, end: segs[q.i].end, speaker: isName(only) ? only.trim() : undefined };
 }
 
-const epName = (e?: ShareEpisode) => !e ? 'an episode' : e.number ? `Episode ${e.number}` : `“${e.title}”`;
+const epName = (e?: ShareEpisode) => !e ? t('share.alt.anEpisode') : e.number ? t('share.alt.episodeNumber', { n: e.number }) : t('share.alt.episodeTitle', { title: e.title });
 
 /** The preview's alt text, written out as the card reads: "Episode 280 of Podcasting 2.0, from 6:17". */
 export function altText(r: ShareRequest): string {
   const show = r.episode?.show_title ?? r.show?.title ?? '';
-  const of = show ? ` of ${show}` : '';
+  const ofShow = show ? t('share.alt.ofShow', { show }) : '';
+  const episode = epName(r.episode);
   switch (r.kind) {
-    case 'episode': return `${epName(r.episode)}${of}`;
-    case 'moment': return `${epName(r.episode)}${of}, from ${clock(r.start ?? 0)}`;
-    case 'show': return `${show || 'The show'}, the show`;
-    case 'clip': return `Clip from ${epName(r.episode)}${of}, ${clock(r.start ?? 0)} to ${clock(r.end ?? 0)}`;
-    case 'quote': return `Quote from ${epName(r.episode)}${of}${r.speaker ? `, ${r.speaker}` : ''}${r.start !== undefined ? ` at ${clock(r.start)}` : ''}: “${r.quote ?? ''}”`;
+    case 'episode': return t('share.alt.episode', { episode, ofShow });
+    case 'moment': return t('share.alt.moment', { episode, ofShow, time: clock(r.start ?? 0) });
+    case 'show': return t('share.alt.show', { show: show || t('share.alt.theShow') });
+    case 'clip': return t('share.alt.clip', { episode, ofShow, from: clock(r.start ?? 0), to: clock(r.end ?? 0) });
+    case 'quote': return t('share.alt.quote', {
+      episode, ofShow, quote: r.quote ?? '',
+      bySpeaker: r.speaker ? t('share.alt.bySpeaker', { speaker: r.speaker }) : '',
+      atTime: r.start !== undefined ? t('share.alt.atTime', { time: clock(r.start) }) : '',
+    });
   }
 }
 
-export const sheetTitle = (k: ShareKind) => ({ episode: 'Share episode', moment: 'Share episode', show: 'Share show', clip: 'Share clip', quote: 'Share quote' })[k];
+const TITLES = { episode: 'share.title.episode', moment: 'share.title.episode', show: 'share.title.show', clip: 'share.title.clip', quote: 'share.title.quote' } as const;
+export const sheetTitle = (k: ShareKind) => t(TITLES[k]);
 
 /** The share's title for the system sheet. */
 export const shareTitle = (r: ShareRequest) => r.kind === 'show' ? (r.show?.title ?? r.episode?.show_title ?? 'Phon') : (r.episode?.title ?? 'Phon');
@@ -205,17 +212,18 @@ export async function handOff(s: CreatedShare, file: File | null, title: string)
     // the browser refused this data: copy the link instead
   }
   await navigator.clipboard.writeText(s.url);
-  showToast({ text: 'Link copied' });
+  showToast({ text: t('share.toast.linkCopied') });
   return 'copied';
 }
 
 /** The create call's error as a sentence for the sheet. */
 export function shareError(e: unknown): string {
   if (e instanceof ApiError) {
-    if (e.status === 0) return 'You are offline. Connect to the internet and try again.';
-    if (e.status === 404) return 'This is no longer available to share.';
-    const m = e.message || 'something went wrong';
+    if (e.status === 0) return t('share.error.offline');
+    if (e.status === 404) return t('share.error.gone');
+    // The server's own message, in English until the API sends error codes.
+    const m = e.message || t('share.error.unknown');
     return m.charAt(0).toUpperCase() + m.slice(1) + (/[.!?]$/.test(m) ? '' : '.');
   }
-  return 'That did not work. Try again.';
+  return t('share.error.failed');
 }

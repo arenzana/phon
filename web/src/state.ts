@@ -9,6 +9,7 @@ import { setDebugEnabled, debug } from './debuglog';
 import { emitAudioEvent, emitEpisodeEvent } from './audioevents';
 import { platform } from './platform';
 import { wipeLocal } from './signout';
+import { t } from './i18n';
 
 // App-wide data: who is signed in, the Inbox, the Queue and the Library.
 // Lists are kept in memory, mirrored to IndexedDB so the app opens
@@ -257,7 +258,7 @@ export async function setState(ep: Episode, state: EpisodeState, snoozeUntil = 0
     saveCache();
   } catch (e) {
     setInbox(before.inbox); setQueue(before.queue);
-    showToast({ text: online() ? 'That did not work' : 'You are offline' });
+    showToast({ text: online() ? t('common.error.failed') : t('common.error.offline') });
     throw e;
   }
 }
@@ -266,9 +267,9 @@ const tomorrowMorning = () => { const d = new Date(); d.setDate(d.getDate() + 1)
 
 /** The three Inbox actions, each with Undo. */
 export const triage = {
-  queue: (ep: Episode) => setState(ep, 'queued').then(() => showToast({ text: 'Added to Queue', undo: () => setState(ep, 'inbox') }), () => {}),
-  hold: (ep: Episode) => setState(ep, 'snoozed', tomorrowMorning()).then(() => showToast({ text: 'On hold until tomorrow', undo: () => setState(ep, 'inbox') }), () => {}),
-  unable: (ep: Episode) => setState(ep, 'dismissed').then(() => showToast({ text: 'Dismissed', undo: () => setState(ep, 'inbox') }), () => {}),
+  queue: (ep: Episode) => setState(ep, 'queued').then(() => showToast({ text: t('app.toast.queued'), undo: () => setState(ep, 'inbox') }), () => {}),
+  hold: (ep: Episode) => setState(ep, 'snoozed', tomorrowMorning()).then(() => showToast({ text: t('app.toast.held'), undo: () => setState(ep, 'inbox') }), () => {}),
+  unable: (ep: Episode) => setState(ep, 'dismissed').then(() => showToast({ text: t('app.toast.dismissed'), undo: () => setState(ep, 'inbox') }), () => {}),
 };
 
 /** Puts an episode after another one (0 = first), here at once and then on the server. */
@@ -282,7 +283,7 @@ export async function moveAfter(id: number, after: number) {
     setQueue(await post<Episode[]>('/api/queue/move', { episode_id: id, after }));
   } catch {
     setQueue(before);
-    showToast({ text: online() ? 'That did not work' : 'You are offline' });
+    showToast({ text: online() ? t('common.error.failed') : t('common.error.offline') });
   }
 }
 

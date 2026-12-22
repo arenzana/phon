@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { Show } from 'solid-js';
 import { canNextChapter, currentChapter, hasChapters, nextChapter, previousChapter } from '../player';
+import { t } from '../i18n';
 
 const Chevron = (p: { d: string; small?: boolean }) => (
   <svg style={p.small ? 'width: 14px; height: 14px' : 'width: 16px; height: 16px'} viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d={p.d} /></svg>

@@ -169,7 +169,7 @@ export function Artwork() {
 
       <div style="padding: 0 36px">
         <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
-          <a href={ep() ? '/episode/' + ep()!.id : '/'} onClick={info} title="Episode info" style="min-width: 0; min-height: 44px; flex: 1; text-decoration: none; color: inherit">
+          <a href={ep() ? '/episode/' + ep()!.id : '/'} onClick={info} title={t('player.episodeInfo')} style="min-width: 0; min-height: 44px; flex: 1; text-decoration: none; color: inherit">
             <div style="font-size: 15px; color: var(--p-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{ep()?.show_title}</div>
             <div style="font-family: var(--serif); font-size: 24px; font-weight: 600; line-height: 1.2; margin-top: 6px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden">{ep()?.title}</div>
           </a>

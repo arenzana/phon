@@ -8,6 +8,8 @@ import { post, type Episode } from '../api';
 import { library, moveAfter, online, queue, ready, setQueue, setState, showToast } from '../state';
 import { current, length, load, playNow, position, remaining } from '../player';
 import { duration, metaLine } from '../format';
+import { t } from '../i18n';
+import { mins } from '../i18n/fmt';
 import { link } from '../router';
 import { Chips, type Chip } from '../ui/Chips';
 import { art } from '../ui/shows';
@@ -40,13 +42,13 @@ export function Queue() {
     for (const e of queue()) for (const t of tagsOf(e)) tags.set(t, (tags.get(t) ?? 0) + 1);
     const names = [...new Set(library().flatMap((s) => s.tags ?? []))].sort((a, b) => a.localeCompare(b));
     return [
-      { id: 'all', label: 'All', count: queue().length, dot: 'var(--accent-line)' },
-      { id: 'progress', label: 'Started', count: queue().filter(started).length, dot: '#E08A2B' },
+      { id: 'all', label: t('queue.chip.all'), count: queue().length, dot: 'var(--accent-line)' },
+      { id: 'progress', label: t('queue.chip.started'), count: queue().filter(started).length, dot: '#E08A2B' },
       ...names.filter((t) => tags.has(t)).map((t) => ({ id: 'tag:' + t, label: t, count: tags.get(t)!, dot: TAG_DOTS[names.indexOf(t) % TAG_DOTS.length] })),
     ];
   });
   const total = () => queue().reduce((n, e) => n + Math.max(0, (e.duration || 0) - (e.id === current()?.id ? position() : e.position || 0)), 0);
-  const summary = () => [queue().length + (queue().length === 1 ? ' episode' : ' episodes'), duration(total())].filter(Boolean).join(' · ');
+  const summary = () => [t('queue.summary.count', { n: queue().length }), duration(total())].filter(Boolean).join(' · ');
 
   // Reordering: the handle drags a row; the rows between its old and new place make room.
   const [drag, setDrag] = createSignal<{ id: number; from: number; dy: number; step: number } | null>(null);
@@ -103,7 +105,7 @@ export function Queue() {
     if (to < 0 || to >= items().length) return;
     ev.preventDefault();
     const handle = ev.currentTarget as HTMLElement;
-    place(e.id, to)?.then(() => (document.querySelector(`[data-row="${e.id}"] [aria-label="Reorder"]`) as HTMLElement | null ?? handle).focus());
+    place(e.id, to)?.then(() => (document.querySelector(`[data-row="${e.id}"] [data-reorder]`) as HTMLElement | null ?? handle).focus());
   };
   onCleanup(() => cancelAnimationFrame(frame));
 
@@ -118,7 +120,7 @@ export function Queue() {
   };
   const scale = () => parseFloat(getComputedStyle(document.documentElement).fontSize) / 16;
   const press = (ev: PointerEvent, e: Episode) => {
-    if (ev.button !== 0 || drag() || (ev.target as HTMLElement).closest('[aria-label="Reorder"]')) return;
+    if (ev.button !== 0 || drag() || (ev.target as HTMLElement).closest('[data-reorder]')) return;
     sx = ev.clientX; sy = ev.clientY; sliding = false; swallow = false; pid = ev.pointerId;
     if (openRow() && openRow() !== e.id) setOpenRow(0);
   };
@@ -156,32 +158,32 @@ export function Queue() {
       <TitleOrnament tab="queue" />
       <div style="display: flex; align-items: flex-end; justify-content: space-between; min-height: 52px; padding: 8px 4px 0">
         <div>
-          <h1 class="serif" style="font-size: 26px; letter-spacing: -0.3px; line-height: 1.1">Queue</h1>
+          <h1 class="serif" style="font-size: 26px; letter-spacing: -0.3px; line-height: 1.1">{t('queue.title')}</h1>
           <Show when={queue().length}><div style="font-size: 14px; color: var(--sub); margin-top: 3px">{summary()}</div></Show>
         </div>
       </div>
 
-      <Chips label="Filter" chips={chips()} value={chips().some((c) => c.id === tag()) ? tag() : 'all'} onPick={setTag} />
+      <Chips label={t('queue.a11y.filter')} chips={chips()} value={chips().some((c) => c.id === tag()) ? tag() : 'all'} onPick={setTag} />
 
       <Show when={current()}>
         {(ep) => {
-          const t = () => tones(ep().palette);
+          const tone = () => tones(ep().palette);
           const pct = () => (length() > 0 ? Math.min(100, (position() / length()) * 100) : 0);
           return (
             <Show when={ep().id} keyed>{(_id) => (
             <a {...link('/player')} class="fx-fade" style={{ margin: '18px 0 0', position: 'relative', overflow: 'hidden', display: 'flex', gap: '14px', 'align-items': 'center', 'border-radius': '26px', padding: '12px 16px 12px 12px', 'text-decoration': 'none',
-              background: t().bg, color: t().ink }}>
+              background: tone().bg, color: tone().ink }}>
               {/* Waveform A, faded in from the left (design canvas WaveA). */}
               <div aria-hidden="true" style="position: absolute; inset: 0; display: flex; align-items: center; pointer-events: none; -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 42%); mask-image: linear-gradient(90deg, transparent 0%, #000 42%)">
-                <Waveform peaks={peaks} progress={() => pct() / 100} w={358} h={108} lines={6} gap={2.6} ink={t().ink} head={t().accent} headLen={0.6} played={0.24} unplayed={0.11} />
+                <Waveform peaks={peaks} progress={() => pct() / 100} w={358} h={108} lines={6} gap={2.6} ink={tone().ink} head={tone().accent} headLen={0.6} played={0.24} unplayed={0.11} />
               </div>
               <img src={art(ep().id, 168)} alt="" style="position: relative; width: 84px; height: 84px; border-radius: 18px; object-fit: cover; flex-shrink: 0" />
               <div style="position: relative; flex: 1; min-width: 0">
-                <div style={{ 'font-size': '12px', 'font-weight': 700, 'letter-spacing': '1px', 'text-transform': 'uppercase', color: t().accent }}>Now playing</div>
+                <div style={{ 'font-size': '12px', 'font-weight': 700, 'letter-spacing': '1px', 'text-transform': 'uppercase', color: tone().accent }}>{t('queue.nowPlaying')}</div>
                 <div class="clamp2" style="font-size: 17px; font-weight: 600; margin: 4px 0 8px; line-height: 1.2">{ep().title}<Swearing e={ep()} /></div>
                 <div style="display: flex; align-items: center; gap: 8px">
                   <div style="flex: 1; height: 4px; border-radius: 2px; background: color-mix(in srgb, currentColor 20%, transparent)"><div style={{ width: pct() + '%', height: '4px', 'border-radius': '2px', background: 'currentColor' }} /></div>
-                  <Show when={length() > 0}><span style={{ 'font-size': '12px', color: t().sub }}>−{duration(remaining()) || '0 m'}</span></Show>
+                  <Show when={length() > 0}><span style={{ 'font-size': '12px', color: tone().sub }}>{t('queue.remaining', { duration: duration(remaining()) || mins(0) })}</span></Show>
                 </div>
               </div>
             </a>
@@ -190,7 +192,7 @@ export function Queue() {
         }}
       </Show>
 
-      <div data-orn-pass style="font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--sub); margin: 26px 12px 10px">Up next</div>
+      <div data-orn-pass style="font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--sub); margin: 26px 12px 10px">{t('queue.upNext')}</div>
       <div style="display: flex; flex-direction: column; gap: 8px">
         <For each={items()}>
           {(e, i) => {
@@ -200,11 +202,11 @@ export function Queue() {
               <div data-row={e.id} data-anchor class={arrive(e.id)} style={{ position: 'relative', overflow: held() ? 'visible' : 'hidden', 'border-radius': '22px', transform: `translateY(${shift(i(), e.id)}px)`, 'z-index': held() ? 2 : 0,
                 transition: held() || !drag() ? 'none' : 'transform 0.18s ease' }}>
                 <div style={{ position: 'absolute', right: '6px', top: 0, bottom: 0, display: 'flex', 'align-items': 'center', gap: '6px', visibility: shown() ? 'visible' : 'hidden' }}>
-                  <button class="acc" aria-label="Mark as played" onClick={() => leave(e, 'played', 'Marked as played')}
+                  <button class="acc" aria-label={t('queue.action.played')} onClick={() => leave(e, 'played', t('queue.toast.played'))}
                     style="width: 44px; height: 44px; border-radius: 22px; border: 0; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; background: var(--accent); color: var(--on-accent)">
                     <Stroke d={CHECK} size={20} width={2.4} />
                   </button>
-                  <button aria-label="Remove from Queue" onClick={() => leave(e, 'none', 'Removed from Queue')}
+                  <button aria-label={t('queue.action.remove')} onClick={() => leave(e, 'none', t('queue.toast.removed'))}
                     style="width: 44px; height: 44px; border-radius: 22px; border: 0; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; background: var(--soft2); color: var(--icon)">
                     <Stroke d={CROSS} size={18} width={2.2} join={false} />
                   </button>
@@ -216,7 +218,7 @@ export function Queue() {
                     'box-shadow': held() ? '0 12px 28px rgba(23,21,26,0.18)' : 'none',
                     opacity: !online() && !platform.downloads.isDownloaded(e.id) ? 0.5 : 1 }}>
                   <CardBar id={e.id} />
-                  <button aria-label={'Play ' + e.title} onClick={() => playNow(e)} style="display: flex; flex-shrink: 0; border-radius: 14px; border: 0; padding: 0; background: var(--soft); cursor: pointer">
+                  <button aria-label={t('queue.a11y.play', { title: e.title })} onClick={() => playNow(e)} style="display: flex; flex-shrink: 0; border-radius: 14px; border: 0; padding: 0; background: var(--soft); cursor: pointer">
                     <img src={art(e.id, 120)} alt="" loading="lazy" draggable="false" style="width: 60px; height: 60px; border-radius: 14px; object-fit: cover; flex-shrink: 0" />
                   </button>
                   <div style="flex: 1; min-width: 0">
@@ -226,7 +228,7 @@ export function Queue() {
                     </a>
                     <div style="font-size: 13px; color: var(--sub); display: flex; align-items: center; gap: 6px"><DownloadGlyph id={e.id} size={14} /><span class="ellipsis">{withNote(e.id, metaLine(e.published_at, e.duration))}</span></div>
                   </div>
-                  <button aria-label="Reorder" onPointerDown={(ev) => grab(ev, e, i())} onPointerMove={(ev) => { if (held()) lastY = ev.clientY; }} onPointerUp={() => drop(true)} onPointerCancel={() => drop(false)}
+                  <button data-reorder aria-label={t('queue.a11y.reorder')} onPointerDown={(ev) => grab(ev, e, i())} onPointerMove={(ev) => { if (held()) lastY = ev.clientY; }} onPointerUp={() => drop(true)} onPointerCancel={() => drop(false)}
                     onKeyDown={(ev) => nudge(ev, e, i())} onFocus={() => setOpenRow(0)}
                     style={{ width: '44px', height: '44px', border: 0, background: 'none', color: 'var(--faint)', cursor: held() ? 'grabbing' : 'grab', display: 'flex', 'align-items': 'center', 'justify-content': 'center', padding: 0, 'touch-action': 'none' }}>
                     <svg style="width: 20px; height: 20px" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="9" cy="7" r="1.6" /><circle cx="15" cy="7" r="1.6" /><circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" /><circle cx="9" cy="17" r="1.6" /><circle cx="15" cy="17" r="1.6" /></svg>
@@ -237,7 +239,7 @@ export function Queue() {
           }}
         </For>
         <Show when={ready() && items().length === 0}>
-          <div style="text-align: center; color: var(--sub); font-size: 15px; padding: 24px">Nothing here yet.</div>
+          <div style="text-align: center; color: var(--sub); font-size: 15px; padding: 24px">{t('queue.empty')}</div>
         </Show>
       </div>
     </div>

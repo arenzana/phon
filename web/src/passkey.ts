@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { api } from './api';
+import { t } from './i18n';
 
 // Passkey ceremonies against /api/auth. The server sends standard WebAuthn
 // JSON; newer browsers parse it natively, older ones get the manual path.
@@ -75,6 +76,6 @@ export function deviceLabel(ua: string): string {
   const os = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Mac OS X|Macintosh/.test(ua) ? 'Mac'
     : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : '';
   const br = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : '';
-  if (/^(Phon|Wilco)\//.test(ua) || /CFNetwork/.test(ua)) return os ? 'Phon on ' + os : 'Phon app';
-  return br && os ? `${br} on ${os}` : br || os || 'Device';
+  if (/^(Phon|Wilco)\//.test(ua) || /CFNetwork/.test(ua)) return os ? t('signin.device.app', { os }) : t('signin.device.appOnly');
+  return br && os ? t('signin.device.browser', { browser: br, os }) : br || os || t('signin.device.unknown');
 }

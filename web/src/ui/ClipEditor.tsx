@@ -7,10 +7,13 @@ import { For, Show, createMemo, createSignal } from 'solid-js';
 import { chapterAt, chapters, position } from '../player';
 import { peaks } from '../waveform';
 import { Waveform } from './Waveform';
-import { canNudge, dragTo, inClip, lengthLabel, mmss, nudge, zoom, type Clip, type Edge } from '../clip';
+import { MAX, MIN, NUDGE, canNudge, dragTo, inClip, lengthLabel, mmss, nudge, zoom, type Clip, type Edge } from '../clip';
 import type { ClipSession } from '../clipshare';
+import { t } from '../i18n';
+import { secs } from '../i18n/fmt';
 
-const initials = (name: string) => name.startsWith('Speaker ') ? name.slice(8) : name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+// A server-numbered speaker ("Speaker 2", the server's or the publisher's label, matched as data) shows its number.
+const initials = (name: string) => /^Speaker \d+$/.test(name) ? name.slice(name.lastIndexOf(' ') + 1) : name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
 
 /** The episode's peaks between two times, resampled to n points (the 480
  *  analysis points are coarse for a 150 s window: interpolated). */
@@ -39,13 +42,13 @@ export function ClipEditor(p: { s: ClipSession; clip: () => Clip; setClip: (c: C
     const c = chapterAt(p.clip().start);
     if (!c) return '';
     const n = chapters().findIndex((x) => x.id === c.id) + 1;
-    return `Chapter ${n} · ${c.title}`;
+    return t('share.clip.chapter', { n, title: c.title });
   });
 
   let track!: HTMLDivElement;
   const timeAt = (x: number) => { const r = track.getBoundingClientRect(); return win().from + ((x - r.left) / Math.max(1, r.width)) * (win().to - win().from); };
   const handle = (edge: Edge) => {
-    const label = () => (edge === 'start' ? 'Clip start' : 'Clip end');
+    const label = () => (edge === 'start' ? t('share.clip.a11y.start') : t('share.clip.a11y.end'));
     const value = () => (edge === 'start' ? p.clip().start : p.clip().end);
     const down = (e: PointerEvent) => {
       e.preventDefault();
@@ -63,7 +66,7 @@ export function ClipEditor(p: { s: ClipSession; clip: () => Clip; setClip: (c: C
     return (
       <div style={`position: absolute; top: 0; left: calc(${pct(value())}% - 22px); width: 44px; height: 112px; display: flex; justify-content: center`}>
         <button role="slider" aria-label={label()} aria-valuemin={0} aria-valuemax={Math.round(dur())} aria-valuenow={Math.round(value())}
-          aria-valuetext={`${label()}, ${mmss(value())}`} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={key}
+          aria-valuetext={t('share.clip.a11y.handleValue', { handle: label(), time: mmss(value()) })} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={key}
           style="width: 44px; height: 112px; border: 0; padding: 0; background: none; cursor: ew-resize; display: flex; justify-content: center; align-items: center; touch-action: none">
           <span style="width: 14px; height: 100px; border-radius: 7px; background: var(--c-accent); display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0,0,0,0.18)"><span style="width: 2px; height: 22px; border-radius: 1px; background: var(--c-on)" /></span>
         </button>
@@ -106,23 +109,23 @@ export function ClipEditor(p: { s: ClipSession; clip: () => Clip; setClip: (c: C
 
       <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 10px">
         <div style="display: flex; flex-direction: column; gap: 4px">
-          <span style="font-size: 12px; color: var(--sub); font-variant-numeric: tabular-nums">Start {mmss(p.clip().start)}</span>
-          <div style="display: flex; gap: 6px">{nudgeBtn('start', -5, 'Start 5 seconds earlier', '−5 s')}{nudgeBtn('start', 5, 'Start 5 seconds later', '+5 s')}</div>
+          <span style="font-size: 12px; color: var(--sub); font-variant-numeric: tabular-nums">{t('share.clip.startAt', { time: mmss(p.clip().start) })}</span>
+          <div style="display: flex; gap: 6px">{nudgeBtn('start', -NUDGE, t('share.clip.a11y.startEarlier', { n: NUDGE }), '−' + secs(NUDGE))}{nudgeBtn('start', NUDGE, t('share.clip.a11y.startLater', { n: NUDGE }), '+' + secs(NUDGE))}</div>
         </div>
         <div style="text-align: center" aria-live="polite">
           <div style="font-family: var(--serif); font-size: 28px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums">{lengthLabel(len())}</div>
-          <div style="font-size: 11px; color: var(--faint); margin-top: 4px">5 s to 1:30</div>
+          <div style="font-size: 11px; color: var(--faint); margin-top: 4px">{t('share.clip.limits', { min: secs(MIN), max: mmss(MAX) })}</div>
         </div>
         <div style="display: flex; flex-direction: column; gap: 4px; align-items: flex-end">
-          <span style="font-size: 12px; color: var(--sub); font-variant-numeric: tabular-nums">End {mmss(p.clip().end)}</span>
-          <div style="display: flex; gap: 6px">{nudgeBtn('end', -5, 'End 5 seconds earlier', '−5 s')}{nudgeBtn('end', 5, 'End 5 seconds later', '+5 s')}</div>
+          <span style="font-size: 12px; color: var(--sub); font-variant-numeric: tabular-nums">{t('share.clip.endAt', { time: mmss(p.clip().end) })}</span>
+          <div style="display: flex; gap: 6px">{nudgeBtn('end', -NUDGE, t('share.clip.a11y.endEarlier', { n: NUDGE }), '−' + secs(NUDGE))}{nudgeBtn('end', NUDGE, t('share.clip.a11y.endLater', { n: NUDGE }), '+' + secs(NUDGE))}</div>
         </div>
       </div>
 
       <Show when={has()} fallback={
         <div style="margin-top: 14px; border-radius: 16px; border: 1px dashed var(--soft2); padding: 12px 14px; display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.4; color: var(--sub)">
           <svg style="width: 18px; height: 18px; flex-shrink: 0; margin-top: 1px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 5.5h15v10h-8l-4.5 4v-4H4.5zM4 4l16 16" /></svg>
-          <span>No transcript for this episode yet, so the clip has no captions and the handles move freely.</span>
+          <span>{t('share.clip.noTranscript')}</span>
         </div>
       }>
         <div style="margin-top: 14px; border-radius: 16px; background: var(--soft); padding: 12px 14px">
@@ -132,7 +135,7 @@ export function ClipEditor(p: { s: ClipSession; clip: () => Clip; setClip: (c: C
                 {(name) => <><span aria-hidden="true" style={`width: 18px; height: 18px; border-radius: 9px; font-size: 8px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; background: ${p.s.speakers.get(name()) ?? '#F2B37A'}; color: #1B2540`}>{initials(name())}</span><span class="ellipsis">{name()}</span></>}
               </Show>
             </span>
-            <span style="font-size: 11px; font-weight: 600; color: var(--sub); display: flex; align-items: center; gap: 4px; flex-shrink: 0"><svg style="width: 12px; height: 12px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>Snaps to sentences</span>
+            <span style="font-size: 11px; font-weight: 600; color: var(--sub); display: flex; align-items: center; gap: 4px; flex-shrink: 0"><svg style="width: 12px; height: 12px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>{t('share.clip.snaps')}</span>
           </div>
           <div style={`font-size: 15px; line-height: 1.42; display: -webkit-box; -webkit-line-clamp: ${p.clamp}; -webkit-box-orient: vertical; overflow: hidden; min-height: ${1.42 * p.clamp}em`}>
             <For each={sel()}>{(s, i) => <>{i() ? ' ' : ''}{s.text}</>}</For>

@@ -7,6 +7,7 @@ import { episodeArt, showArt } from './art';
 import { debug } from './debuglog';
 import { onAudioEvent } from './audioevents';
 import { StallError, readAll, stuck, withTimeout } from './stall';
+import { t } from './i18n';
 
 // Downloaded episodes: the processed audio in the Cache API (served by the
 // service worker, Range requests included, so <audio> plays it offline),
@@ -360,8 +361,8 @@ async function run(d: Download) {
     await set({ ...mem[id], state: 'preparing' });
     return;
   }
-  if (st.state === 'failed') return fail(id, st.error || 'The server could not prepare this episode');
-  if (st.state !== 'ready' && st.state !== 'original') return fail(id, 'Not available');
+  if (st.state === 'failed') return fail(id, st.error || t('downloads.error.notPrepared'));
+  if (st.state !== 'ready' && st.state !== 'original') return fail(id, t('downloads.error.unavailable'));
   const url = `/api/episodes/${id}/audio?v=${st.rendition?.key ?? 'original'}`;
   if (d.url && d.url !== url) partials.delete(id); // a new rendition: what arrived is for the old one
   const rec: Download = { ...mem[id], status: st, url, bytes: st.rendition?.bytes ?? d.bytes ?? 0, state: 'downloading', received: partials.get(id)?.received ?? 0 };
@@ -376,7 +377,7 @@ async function run(d: Download) {
     try {
       // The service worker stores the result (backgroundfetchsuccess) and tells us.
       const bf = await bg.fetch(`episode-${id}`, [url + '&download=1'], {
-        title: d.title ?? 'Episode', downloadTotal: rec.bytes || undefined,
+        title: d.title ?? t('downloads.episode'), downloadTotal: rec.bytes || undefined,
         icons: [{ src: episodeArt(id, 96), sizes: '192x192', type: 'image/jpeg' }],
       });
       follow(bf, id);
@@ -397,17 +398,17 @@ async function run(d: Download) {
 /** Off: see the note at the top. */
 const USE_BACKGROUND_FETCH = false;
 
-/** The message for a download that does not fit. */
-export const NO_ROOM = 'Not enough storage on this device. Remove some downloads and try again.';
+/** The message for a download that does not fit (read when it fails, in the current language). */
+export const noRoom = () => t('downloads.error.noRoom');
 const isQuota = (e: any) => e?.name === 'QuotaExceededError' || /quota/i.test(String(e?.message ?? e));
 
-/** False (and the download failed with NO_ROOM) when the browser says the rest will not fit. */
+/** False (and the download failed with noRoom()) when the browser says the rest will not fit. */
 async function roomFor(id: number, need: number): Promise<boolean> {
   try {
     const e = await navigator.storage?.estimate?.();
     if (e?.quota && need > 0 && (e.usage ?? 0) + need * 1.05 > e.quota) {
       debug('download.quota', { need, usage: e.usage, quota: e.quota }, id);
-      await fail(id, NO_ROOM);
+      await fail(id, noRoom());
       return false;
     }
   } catch { /* no estimate: try, and catch the error */ }
@@ -427,7 +428,7 @@ function follow(bf: any, id: number) {
     if (bf.result) {
       followed.delete(id);
       bf.removeEventListener('progress', onProgress);
-      if (bf.result === 'failure' && !stopping.has(id)) void fail(id, bf.failureReason || 'Download failed');
+      if (bf.result === 'failure' && !stopping.has(id)) void fail(id, bf.failureReason || t('downloads.error.failed'));
       else if (bf.result === 'success') void loadDownloads(); // the service worker wrote the record
       waiters.get(id)?.();
     }
@@ -586,7 +587,7 @@ async function foreground(rec: Download, gen = runGen.get(rec.episode_id) ?? 0) 
         if (isQuota(e)) { // retrying will not make room
           partials.delete(id);
           debug('download.quota', { bytes: rec.bytes, error: String(e?.message ?? e).slice(0, 200) }, id);
-          await fail(id, NO_ROOM);
+          await fail(id, noRoom());
           return;
         }
         lastError = e instanceof StallError ? e.message : String(e?.message ?? e);
@@ -601,7 +602,7 @@ async function foreground(rec: Download, gen = runGen.get(rec.episode_id) ?? 0) 
         lastMove.set(id, Date.now());
       }
     }
-    if (alive()) await fail(id, lastError || 'Download failed');
+    if (alive()) await fail(id, lastError || t('downloads.error.failed'));
   } finally {
     controllers.delete(id);
     foregroundRuns.delete(id);

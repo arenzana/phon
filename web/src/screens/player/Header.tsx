@@ -52,7 +52,7 @@ export function PlayerHeader() {
   };
   return (
     <div ref={playerSwipe} style="height: calc(62px + var(--safe-top)); box-sizing: border-box; padding: calc(14px + var(--safe-top)) 12px 0; display: flex; align-items: center; justify-content: space-between; background: transparent; position: relative; z-index: 1">
-      <a href={onArt() ? '/' : '/player'} onClick={close} aria-label={onArt() ? 'Close player' : 'Back to player'} title={onArt() ? undefined : 'Back to player'} style="width: 44px; height: 44px; border-radius: 22px; background: color-mix(in srgb, var(--p-ink) 12%, transparent); display: flex; align-items: center; justify-content: center; color: var(--p-ink)">
+      <a href={onArt() ? '/' : '/player'} onClick={close} aria-label={onArt() ? t('player.a11y.close') : t('player.a11y.backToPlayer')} title={onArt() ? undefined : t('player.a11y.backToPlayer')} style="width: 44px; height: 44px; border-radius: 22px; background: color-mix(in srgb, var(--p-ink) 12%, transparent); display: flex; align-items: center; justify-content: center; color: var(--p-ink)">
         <svg style="width: 22px; height: 22px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
       </a>
       <Show when={phoneWidth()} fallback={<ElsewhereNote style="flex: 1; min-width: 0; text-align: center; padding: 0 10px; color: var(--p-sub)" />}>

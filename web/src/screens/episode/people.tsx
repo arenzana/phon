@@ -5,6 +5,7 @@ import { metaLine } from '../../format';
 import { link } from '../../router';
 import { Sheet } from './Sheet';
 import { art } from './details';
+import { t, type PlainKey } from '../../i18n';
 
 export interface Person { name: string; role?: string; group?: string; image?: string; url?: string }
 
@@ -20,7 +21,18 @@ export function initials(name: string): string {
   return (first(words[0]) + (words.length > 1 ? first(words[words.length - 1]) : '')).toUpperCase();
 }
 export const hash = (s: string) => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; };
-export const roleName = (r?: string) => { const s = (r || 'host').trim(); return s.charAt(0).toUpperCase() + s.slice(1); };
+// The podcast-namespace roles are a closed list (podcastindex taxonomy): the common ones have
+// their own words; any other role is the feed's own, capitalized.
+const ROLES: Record<string, PlainKey> = {
+  host: 'episode.role.host', cohost: 'episode.role.cohost', guest: 'episode.role.guest', 'guest host': 'episode.role.guestHost',
+  producer: 'episode.role.producer', editor: 'episode.role.editor', 'executive producer': 'episode.role.executiveProducer', composer: 'episode.role.composer',
+  announcer: 'episode.role.announcer', narrator: 'episode.role.narrator', reporter: 'episode.role.reporter', writer: 'episode.role.writer',
+};
+export const roleName = (r?: string) => {
+  const s = (r || 'host').trim();
+  const k = ROLES[s.toLowerCase()];
+  return k ? t(k) : s.charAt(0).toUpperCase() + s.slice(1);
+};
 
 /** Only pictures served by Phon itself are shown; anything else falls back to initials. */
 export const localImage = (url?: string) => (url && url.startsWith('/') && !url.startsWith('//') ? url : '');
@@ -56,7 +68,7 @@ export function PersonSheet(p: { person: Person; index: number; here: Episode; o
       <Show when={list()}>
         {(l) => (
           <>
-            <div class="ep-lbl" style="display: flex; justify-content: space-between; margin-top: 22px"><span>Episodes</span><span style="font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--faint)">{l().length}</span></div>
+            <div class="ep-lbl" style="display: flex; justify-content: space-between; margin-top: 22px"><span>{t('episode.person.episodes')}</span><span style="font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--faint)">{l().length}</span></div>
             <div style="background: var(--card); border-radius: 22px; padding: 4px 16px">
               <For each={l()}>
                 {(e, i) => (

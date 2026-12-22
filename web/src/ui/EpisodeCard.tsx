@@ -8,6 +8,7 @@ import { load, playNow } from '../player';
 import { DownloadGlyph } from './DownloadGlyph';
 import { CardBar, withNote } from './CardBar';
 import { longPress } from './EpisodeMenu';
+import { t } from '../i18n';
 
 // The episode card shared by Inbox and Queue: tapping the artwork plays,
 // tapping the text opens the episode info page. design canvas Main
@@ -16,7 +17,7 @@ export function EpisodeCard(p: { episode: Episode; meta: string; actions: JSX.El
   return (
     <div ref={(el) => longPress(el, e)} data-anchor class={p.class} style="position: relative; background: var(--card); border-radius: 24px; padding: 12px; display: flex; gap: 14px; box-shadow: 0 1px 2px rgba(23,21,26,0.04)">
       <CardBar id={e().id} />
-      <button aria-label={'Play ' + e().title} onClick={() => playNow(e())}
+      <button aria-label={t('app.a11y.playEpisode', { title: e().title })} onClick={() => playNow(e())}
         style="display: flex; flex-shrink: 0; align-self: flex-start; border-radius: 16px; border: 0; padding: 0; background: var(--soft); cursor: pointer">
         <img src={episodeArt(e().id, 76)} alt="" loading="lazy" style="width: 76px; height: 76px; border-radius: 16px; object-fit: cover; flex-shrink: 0" />
       </button>

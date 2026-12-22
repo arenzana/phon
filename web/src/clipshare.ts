@@ -9,6 +9,7 @@ import { createSignal } from 'solid-js';
 import { deviceId, get, type Episode, type Transcript } from './api';
 import { current, pause, play, playing, position, seekTo, toggleCurrent } from './player';
 import { clipName, defaultClip, sentences, type Clip, type Sentence } from './clip';
+import { t } from './i18n';
 
 export type Format = 'square' | 'story' | 'audio';
 
@@ -114,14 +115,15 @@ export async function renderClip(ep: Episode, c: Clip, format: Format, captions:
     });
   } catch (e: any) {
     if (e?.name === 'AbortError') throw e;
-    throw new ClipError(0, 'You are offline. Connect to the internet and try again. Your clip is kept.');
+    throw new ClipError(0, t('share.clip.error.offline'));
   }
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
     if (res.status === 409 && data?.state === 'not_downloaded')
-      throw new ClipError(409, 'This part of the episode hasn’t downloaded yet. Try again in a minute. Your clip is kept.', true);
-    if (res.status === 429) throw new ClipError(429, (data?.error ? data.error + '. ' : 'Too many clips at once. ') + 'Try again in a minute. Your clip is kept.');
-    throw new ClipError(res.status, (data?.error ? capital(data.error) + '. ' : 'That did not work. ') + 'Your clip is kept.');
+      throw new ClipError(409, t('share.clip.error.notDownloaded'), true);
+    // data.error is the server's English text until the API sends error codes.
+    if (res.status === 429) throw new ClipError(429, data?.error ? t('share.clip.error.serverSoon', { error: data.error }) : t('share.clip.error.tooMany'));
+    throw new ClipError(res.status, data?.error ? t('share.clip.error.server', { error: capital(data.error) }) : t('share.clip.error.failed'));
   }
   const blob = await res.blob();
   const ext = format === 'audio' ? '.m4a' : '.mp4';

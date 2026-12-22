@@ -22,6 +22,9 @@ import {
   type CardFormat, type CreatedShare, type Look, type ShareOpen, type ShareRequest,
 } from '../share';
 import type { Episode } from '../api';
+import { t, type PlainKey } from '../i18n';
+import { secs } from '../i18n/fmt';
+import { MIN, MAX, mmss } from '../clip';
 
 const isWide = () => document.documentElement.getAttribute('data-layout') === 'wide';
 const appDark = () => THEMES[resolveTheme(me()?.theme ?? 'system', themePair(me()))].dark;
@@ -87,39 +90,39 @@ function OptionsSheet(p: { ep: Episode; at: number }) {
     closeShareOptions();
     if (isWide() && !location.pathname.startsWith('/player')) setCard({ pane: 'transcript', collapsed: false });
     else navigate('/player/transcript', { replace: location.pathname.startsWith('/player') });
-    showToast({ text: 'Select a passage to share it' });
+    showToast({ text: t('share.toast.selectPassage') });
   };
   const row = (i: number) => `min-height: 60px; width: 100%; padding: 10px 14px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; border: 0; border-top: ${i ? '1px solid var(--line)' : '0'}; background: none; font: inherit; color: var(--ink); text-align: left; cursor: pointer`;
   const tile = (d: string) => <span aria-hidden="true" style="width: 34px; height: 34px; border-radius: 10px; background: var(--bg); color: var(--accent-text); display: flex; align-items: center; justify-content: center; flex-shrink: 0"><Glyph d={d} size={18} /></span>;
-  const text = (t: string, s: string) => <span style="flex: 1; min-width: 0"><span style="display: block; font-size: 16px; font-weight: 600">{t}</span><span style="display: block; font-size: 12.5px; line-height: 1.35; color: var(--sub)">{s}</span></span>;
+  const text = (title: string, s: string) => <span style="flex: 1; min-width: 0"><span style="display: block; font-size: 16px; font-weight: 600">{title}</span><span style="display: block; font-size: 12.5px; line-height: 1.35; color: var(--sub)">{s}</span></span>;
   const chev = () => <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="var(--faint)" stroke-width="2.4" stroke-linecap="round"><path d="M9 5l7 7-7 7" /></svg>;
   const items: (() => JSX.Element)[] = [
-    () => <button style={row(0)} onClick={() => openShare(fromHere() && at >= 1 ? { kind: 'moment', episode: epOf(p.ep), start: at } : { kind: 'episode', episode: epOf(p.ep) }, at >= 1 ? at : undefined)}>{tile(ICON.link)}{text('Link to the episode', `${host}, opens in Phon or on the web`)}{chev()}</button>,
+    () => <button style={row(0)} onClick={() => openShare(fromHere() && at >= 1 ? { kind: 'moment', episode: epOf(p.ep), start: at } : { kind: 'episode', episode: epOf(p.ep) }, at >= 1 ? at : undefined)}>{tile(ICON.link)}{text(t('share.options.link'), t('share.options.link.sub', { host }))}{chev()}</button>,
   ];
   if (at >= 1) items.push(() => (
     <button role="switch" aria-checked={fromHere() ? 'true' : 'false'} style={row(1)} onClick={() => setFromHere(!fromHere())}>
-      {tile(ICON.clock)}{text(`Start at ${clock(at)}`, 'Adds the moment to the link and the card')}
+      {tile(ICON.clock)}{text(t('share.options.startAt', { time: clock(at) }), t('share.options.startAt.sub'))}
       <span aria-hidden="true" class={{ acc: fromHere() }} style={`width: 46px; height: 28px; border-radius: 14px; background: ${fromHere() ? 'var(--accent)' : 'var(--soft2)'}; display: flex; align-items: center; justify-content: ${fromHere() ? 'flex-end' : 'flex-start'}; padding: 2px; box-sizing: border-box; flex-shrink: 0`}><span style={`width: 24px; height: 24px; border-radius: 12px; background: ${fromHere() ? 'var(--knob-on)' : 'var(--card)'}; box-shadow: 0 1px 3px rgba(0,0,0,0.2)`} /></span>
     </button>
   ));
-  if (p.ep.has_audio) items.push(() => <button style={row(1)} onClick={() => { closeShareOptions(); void openClip(position()); }}>{tile(ICON.scissors)}{text('Make a clip…', '5 s to 1:30, as video or a card')}{chev()}</button>);
+  if (p.ep.has_audio) items.push(() => <button style={row(1)} onClick={() => { closeShareOptions(); void openClip(position()); }}>{tile(ICON.scissors)}{text(t('share.options.clip'), t('share.options.clip.sub', { min: secs(MIN), max: mmss(MAX) }))}{chev()}</button>);
   items.push(
-    () => <button style={row(1)} onClick={toTranscript}>{tile(ICON.quote)}{text('Quote from the transcript…', 'Pick a passage, share it as a card')}{chev()}</button>,
-    () => <button style={row(1)} onClick={() => openShare({ kind: 'show', show: { id: p.ep.show_id, title: p.ep.show_title }, episode: epOf(p.ep) })}>{tile(ICON.show)}{text('Share the show', p.ep.show_title)}{chev()}</button>,
+    () => <button style={row(1)} onClick={toTranscript}>{tile(ICON.quote)}{text(t('share.options.quote'), t('share.options.quote.sub'))}{chev()}</button>,
+    () => <button style={row(1)} onClick={() => openShare({ kind: 'show', show: { id: p.ep.show_id, title: p.ep.show_title }, episode: epOf(p.ep) })}>{tile(ICON.show)}{text(t('share.options.show'), p.ep.show_title)}{chev()}</button>,
   );
   return (
-    <Frame label="Share" onClose={closeShareOptions}>
+    <Frame label={t('share.options.title')} onClose={closeShareOptions}>
       <div style="margin-top: 14px; display: flex; gap: 12px; align-items: center">
         <img src={episodeArt(p.ep.id, 52)} alt="" style="width: 52px; height: 52px; border-radius: 12px; object-fit: cover; flex-shrink: 0; background: var(--soft)" />
         <div style="min-width: 0; flex: 1">
           <div class="ellipsis" style="font-size: 12.5px; color: var(--sub)">{p.ep.show_title}</div>
           <div class="ellipsis" style="font-family: var(--serif); font-size: 19px; font-weight: 600">{p.ep.title}</div>
         </div>
-        <button aria-label="Close" onClick={closeShareOptions} style="width: 32px; height: 32px; border-radius: 16px; border: 0; background: var(--soft); color: var(--sub); display: flex; align-items: center; justify-content: center; padding: 0; cursor: pointer; flex-shrink: 0">
+        <button aria-label={t('common.close')} onClick={closeShareOptions} style="width: 32px; height: 32px; border-radius: 16px; border: 0; background: var(--soft); color: var(--sub); display: flex; align-items: center; justify-content: center; padding: 0; cursor: pointer; flex-shrink: 0">
           <Glyph d="M6.5 6.5l11 11M17.5 6.5l-11 11" size={13} width={2.8} />
         </button>
       </div>
-      <h2 style="margin: 16px 0 0; font-size: 13px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--sub)">Share</h2>
+      <h2 style="margin: 16px 0 0; font-size: 13px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--sub)">{t('share.options.heading')}</h2>
       <div style="margin-top: 8px; border-radius: 18px; background: var(--card); overflow: hidden">
         <For each={items}>{(it) => it()}</For>
       </div>
@@ -129,12 +132,12 @@ function OptionsSheet(p: { ep: Episode; at: number }) {
 
 // ---- step 4: the card preview ----
 
-const FORMATS: { id: CardFormat; label: string; name: string }[] = [
-  { id: 'og', label: 'Link', name: 'Link preview, 1200 by 630' },
-  { id: 'square', label: 'Square', name: 'Square image' },
-  { id: 'story', label: 'Story', name: 'Story image, 9 by 16' },
+const FORMATS: { id: CardFormat; label: PlainKey; name: PlainKey }[] = [
+  { id: 'og', label: 'share.format.link', name: 'share.format.a11y.link' },
+  { id: 'square', label: 'share.format.square', name: 'share.format.a11y.square' },
+  { id: 'story', label: 'share.format.story', name: 'share.format.a11y.story' },
 ];
-const LOOKS: { id: Look; label: string }[] = [{ id: 'light', label: 'Light' }, { id: 'dark', label: 'Dark' }, { id: 'app', label: 'Match the app' }];
+const LOOKS: { id: Look; label: PlainKey }[] = [{ id: 'light', label: 'share.look.light' }, { id: 'dark', label: 'share.look.dark' }, { id: 'app', label: 'share.look.app' }];
 
 /** The preview's box on screen, for a format, in a sheet `w` wide. */
 function box(f: CardFormat, w: number): [number, number] {
@@ -175,7 +178,7 @@ function PreviewSheet(p: { o: ShareOpen }) {
     if (busy()) return;
     const r = ready();
     if (r) { // the browser wanted a fresh tap
-      try { const how = await handOff(r.s, r.file, shareTitle(req())); if (how !== 'tap') { setReady(null); finish(how); } } catch { setError('That did not work. Try again.'); }
+      try { const how = await handOff(r.s, r.file, shareTitle(req())); if (how !== 'tap') { setReady(null); finish(how); } } catch { setError(t('share.error.failed')); }
       return;
     }
     setBusy(true); setError('');
@@ -193,47 +196,44 @@ function PreviewSheet(p: { o: ShareOpen }) {
 
   const w = isWide() ? 384 : Math.min(354, innerWidth - 36);
   const dims = () => box(format(), w);
-  const note = () => ({
-    quote: 'The link is made when you tap Share · only this passage and the episode are shared, nothing about you.',
-    clip: 'The link is made when you tap Share · the card above is what Messages, Slack and others will show.',
-    show: 'The link is made when you tap Share · only the show is shared, nothing about you.',
-    episode: 'The link is made when you tap Share · only the episode is shared, nothing about you.',
-    moment: 'The link is made when you tap Share · only the episode and the time are shared, nothing about you.',
-  })[req().kind];
+  const NOTES = {
+    quote: 'share.note.quote', clip: 'share.note.clip', show: 'share.note.show', episode: 'share.note.episode', moment: 'share.note.moment',
+  } as const;
+  const note = () => t(NOTES[req().kind]);
 
   const rowStyle = (i: number) => `min-height: 48px; width: 100%; padding: 8px 14px; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 0; border-top: ${i ? '1px solid var(--line)' : '0'}; background: none; font: inherit; color: var(--ink); text-align: left`;
   const rows: (() => JSX.Element)[] = [];
-  if (clip) rows.push(() => <div style={rowStyle(0)}><span style="font-size: 15px; font-weight: 600">Range</span><span style="font-size: 15px; color: var(--sub); font-variant-numeric: tabular-nums">{clock(base.start ?? 0)} to {clock(base.end ?? 0)}</span></div>);
+  if (clip) rows.push(() => <div style={rowStyle(0)}><span style="font-size: 15px; font-weight: 600">{t('share.preview.range')}</span><span style="font-size: 15px; color: var(--sub); font-variant-numeric: tabular-nums">{t('share.preview.rangeValue', { from: clock(base.start ?? 0), to: clock(base.end ?? 0) })}</span></div>);
   rows.push(() => (
     <label style={rowStyle(clip ? 1 : 0) + '; cursor: pointer; position: relative'}>
-      <span style="font-size: 15px; font-weight: 600">Look</span>
-      <select aria-label="Look" value={look()} onChange={(e) => setLook(e.currentTarget.value as Look)}
+      <span style="font-size: 15px; font-weight: 600">{t('share.preview.look')}</span>
+      <select aria-label={t('share.preview.look')} value={look()} onChange={(e) => setLook(e.currentTarget.value as Look)}
         style="appearance: none; -webkit-appearance: none; border: 0; background: none; font: inherit; font-size: 15px; color: var(--sub); text-align: right; text-align-last: right; padding: 0 2px; cursor: pointer; outline-offset: 2px">
-        <For each={LOOKS}>{(l) => <option value={l.id}>{l.label}</option>}</For>
+        <For each={LOOKS}>{(l) => <option value={l.id}>{t(l.label)}</option>}</For>
       </select>
     </label>
   ));
   if (episodic && at !== undefined) rows.push(() => (
     <button role="switch" aria-checked={fromAt() ? 'true' : 'false'} onClick={() => setFromAt(!fromAt())} style={rowStyle(1) + '; cursor: pointer'}>
-      <span style="font-size: 15px; font-weight: 600">Link starts at {clock(at)}</span>
-      <span style="font-size: 15px; color: var(--sub)">{fromAt() ? 'On' : 'Off'}</span>
+      <span style="font-size: 15px; font-weight: 600">{t('share.preview.startsAtTime', { time: clock(at) })}</span>
+      <span style="font-size: 15px; color: var(--sub)">{fromAt() ? t('share.preview.on') : t('share.preview.off')}</span>
     </button>
   ));
   if (quote && base.start !== undefined) rows.push(() => (
-    <div style={rowStyle(1)}><span style="font-size: 15px; font-weight: 600">Link starts at</span><span style="font-size: 15px; color: var(--sub); font-variant-numeric: tabular-nums">{clock(base.start!)}</span></div>
+    <div style={rowStyle(1)}><span style="font-size: 15px; font-weight: 600">{t('share.preview.startsAt')}</span><span style="font-size: 15px; color: var(--sub); font-variant-numeric: tabular-nums">{clock(base.start!)}</span></div>
   ));
   if (quote) rows.push(() => (
     <button role="switch" aria-checked={withSpeaker() ? 'true' : 'false'} disabled={!base.speaker} onClick={() => setWithSpeaker(!withSpeaker())} style={rowStyle(1) + `; cursor: ${base.speaker ? 'pointer' : 'default'}`}>
-      <span><span style={`display: block; font-size: 15px; font-weight: 600; color: ${base.speaker ? 'var(--ink)' : 'var(--faint)'}`}>Speaker name</span>
-        <span style="display: block; font-size: 12px; color: var(--faint)">{base.speaker ?? 'Not in this transcript'}</span></span>
-      <span style="font-size: 15px; color: var(--sub)">{withSpeaker() ? 'On' : 'Off'}</span>
+      <span><span style={`display: block; font-size: 15px; font-weight: 600; color: ${base.speaker ? 'var(--ink)' : 'var(--faint)'}`}>{t('share.preview.speaker')}</span>
+        <span style="display: block; font-size: 12px; color: var(--faint)">{base.speaker ?? t('share.preview.speaker.none')}</span></span>
+      <span style="font-size: 15px; color: var(--sub)">{withSpeaker() ? t('share.preview.on') : t('share.preview.off')}</span>
     </button>
   ));
 
   return (
     <Frame label={sheetTitle(base.kind)} onClose={closeShare} phoneTop={56}>
       <div style="margin-top: 12px; display: flex; justify-content: space-between; align-items: center">
-        <button onClick={closeShare} style="height: 32px; width: 64px; padding: 0; border: 0; background: none; font: inherit; font-size: 16px; color: var(--sub); text-align: left; cursor: pointer">Cancel</button>
+        <button onClick={closeShare} style="height: 32px; width: 64px; padding: 0; border: 0; background: none; font: inherit; font-size: 16px; color: var(--sub); text-align: left; cursor: pointer">{t('common.cancel')}</button>
         <h2 style="margin: 0; font-size: 17px; font-weight: 700">{sheetTitle(base.kind)}</h2>
         <span style="width: 64px" />
       </div>
@@ -244,16 +244,16 @@ function PreviewSheet(p: { o: ShareOpen }) {
           <Show when={img() !== 'ready'}>
             <div aria-hidden={img() === 'loading' ? 'true' : undefined} style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; text-align: center; font-size: 13px; line-height: 1.4; color: var(--faint)">
               <Show when={img() === 'failed'} fallback={<span style="animation: ep-fade 0.9s ease-in-out infinite alternate; width: 40%; height: 8px; border-radius: 4px; background: var(--soft2)" />}>
-                The preview isn’t available right now. Share still makes the card.
+                {t('share.preview.unavailable')}
               </Show>
             </div>
           </Show>
         </div>
       </div>
-      <div role="radiogroup" aria-label="Format" style="margin-top: 16px; height: 36px; padding: 3px; box-sizing: border-box; border-radius: 12px; background: var(--soft2); display: flex">
+      <div role="radiogroup" aria-label={t('share.format')} style="margin-top: 16px; height: 36px; padding: 3px; box-sizing: border-box; border-radius: 12px; background: var(--soft2); display: flex">
         <For each={FORMATS}>{(f) => (
-          <button role="radio" aria-checked={format() === f.id ? 'true' : 'false'} aria-label={f.name} onClick={() => setFormat(f.id)}
-            style={`flex: 1; border: 0; border-radius: 9px; padding: 0; display: flex; align-items: center; justify-content: center; font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); cursor: pointer; background: ${format() === f.id ? 'var(--card)' : 'transparent'}; box-shadow: ${format() === f.id ? '0 1px 3px rgba(23,21,26,0.18)' : 'none'}`}>{f.label}</button>
+          <button role="radio" aria-checked={format() === f.id ? 'true' : 'false'} aria-label={t(f.name)} onClick={() => setFormat(f.id)}
+            style={`flex: 1; border: 0; border-radius: 9px; padding: 0; display: flex; align-items: center; justify-content: center; font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); cursor: pointer; background: ${format() === f.id ? 'var(--card)' : 'transparent'}; box-shadow: ${format() === f.id ? '0 1px 3px rgba(23,21,26,0.18)' : 'none'}`}>{t(f.label)}</button>
         )}</For>
       </div>
       <div style="margin-top: 12px; border-radius: 16px; background: var(--card); overflow: hidden">
@@ -267,9 +267,9 @@ function PreviewSheet(p: { o: ShareOpen }) {
       </Show>
       <button class="acc" onClick={() => void share()} disabled={busy()} aria-busy={busy() ? 'true' : 'false'}
         style={`margin-top: 14px; width: 100%; height: 52px; border-radius: 26px; border: 0; background: var(--accent); color: var(--on-accent); display: flex; align-items: center; justify-content: center; gap: 8px; font: inherit; font-size: 17px; font-weight: 700; cursor: ${busy() ? 'default' : 'pointer'}; opacity: ${busy() ? 0.7 : 1}`}>
-        {busy() ? 'Making the link…' : ready() ? <><Glyph d={SHARE_ICON} size={18} />Share</> : 'Share…'}
+        {busy() ? t('share.preview.making') : ready() ? <><Glyph d={SHARE_ICON} size={18} />{t('share.preview.share')}</> : t('share.preview.shareEllipsis')}
       </button>
-      <div style="margin-top: 10px; font-size: 12px; line-height: 1.45; color: var(--faint); text-align: center">{ready() ? 'Your link is ready. Tap Share to send it.' : note()}</div>
+      <div style="margin-top: 10px; font-size: 12px; line-height: 1.45; color: var(--faint); text-align: center">{ready() ? t('share.preview.ready') : note()}</div>
     </Frame>
   );
 }

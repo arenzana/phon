@@ -3,6 +3,7 @@
 // in an inert document and rebuilt from a short list of harmless tags. Links
 // keep only an http(s) address; images, styles, scripts and every other
 // attribute are dropped. Timestamps in the text become buttons (data-t = seconds).
+import { t } from '../../i18n';
 
 const KEEP = new Set(['p', 'br', 'ul', 'ol', 'li', 'strong', 'b', 'em', 'i', 'blockquote']);
 const HEADING = new Set(['h1', 'h2', 'h3', 'h4']);
@@ -46,15 +47,15 @@ function text(s: string, out: Node, inLink: boolean, maxSeconds: number) {
     } else {
       const before = s[m.index - 1] ?? '', after = s.slice(m.index + len, m.index + len + 6);
       const h = m[2] ? Number(m[2]) : 0, min = Number(m[3]), sec = Number(m[4]);
-      const t = h * 3600 + min * 60 + sec;
+      const at = h * 3600 + min * 60 + sec;
       const clockTime = /^\s?[ap]\.?m\b/i.test(after);
-      if (!/[\d:.,/-]/.test(before) && !/^[\d:]/.test(after) && !clockTime && (m[2] ? min < 60 : true) && (!maxSeconds || t < maxSeconds)) {
+      if (!/[\d:.,/-]/.test(before) && !/^[\d:]/.test(after) && !clockTime && (m[2] ? min < 60 : true) && (!maxSeconds || at < maxSeconds)) {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'ts';
-        b.dataset.t = String(t);
+        b.dataset.t = String(at);
         b.textContent = m[0];
-        b.setAttribute('aria-label', 'Play from ' + m[0]);
+        b.setAttribute('aria-label', t('episode.notes.a11y.playFrom', { time: m[0] }));
         node = b;
       }
     }

@@ -11,6 +11,8 @@ import { onAudioEvent, onEpisodeEvent } from './audioevents';
 import { stabilize } from './ui/fx';
 import { attachMeter, kick as kickMeter } from './livelevel';
 import { navigate, route, back } from './router';
+import { t } from './i18n';
+import { pct } from './i18n/fmt';
 
 // The audio engine. Positions are in SOURCE time (the publisher's file),
 // which is what chapters, transcripts and the server use. The rendition the
@@ -525,7 +527,7 @@ export function leaveQueue(state: 'played' | 'none') {
   if (!ep) return;
   const wasPlaying = playing(), next = upNext();
   report(true);
-  const text = state === 'played' ? 'Marked as played' : 'Removed from Queue';
+  const text = state === 'played' ? t('player.toast.played') : t('player.toast.removed');
   setState(ep, state).then(() => showToast({ text }), () => {});
   if (next) load(next, { autoplay: wasPlaying });
   else closePlayer();
@@ -536,12 +538,12 @@ export function leaveQueue(state: 'played' | 'none') {
  *  play starts at once from whatever source there is. */
 export function pendingNote(): string {
   const p = pending();
-  if (p.includes('download')) { const d = downloadProgress(); return d != null ? `Downloading ${Math.round(d * 100)}%` : 'Downloading'; }
-  if (p.includes('analysis')) return 'Measuring the audio';
-  if (p.includes('transcript')) return 'Transcript in a minute';
-  if (p.includes('speakers')) return 'Finding speakers';
-  if (p.includes('chapters')) return 'Finding chapters';
-  if (p.includes('ads')) return 'Finding ads';
+  if (p.includes('download')) { const d = downloadProgress(); return d != null ? t('player.pending.downloadingPct', { pct: pct(Math.round(d * 100)) }) : t('player.pending.downloading'); }
+  if (p.includes('analysis')) return t('player.pending.analysis');
+  if (p.includes('transcript')) return t('player.pending.transcript');
+  if (p.includes('speakers')) return t('player.pending.speakers');
+  if (p.includes('chapters')) return t('player.pending.chapters');
+  if (p.includes('ads')) return t('player.pending.ads');
   return '';
 }
 

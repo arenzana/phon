@@ -16,6 +16,8 @@ import { phoneWidth } from '../../phone';
 import { PlayPause, SkipButton } from '../../ui/controls';
 import { Waveform } from '../../ui/Waveform';
 import { peaks } from '../../waveform';
+import { t, locale } from '../../i18n';
+import { num } from '../../i18n/fmt';
 
 /** Which player page is showing. */
 export const view = () => {
@@ -113,7 +115,7 @@ export function PlayerControls() {
   const status = () => (audioState() === 'error' ? 'Audio not available · Retry'
     : audioState() === 'cellular' ? ' '
     : chapter() ? ''
-    : protection() === 'waiting' && current()?.id ? 'Bleeping starts when the transcript is ready' : '');
+    : protection() === 'waiting' && current()?.id ? t('player.status.bleepWaiting') : '');
   const waiting = () => audioState() === 'preparing' || (buffering() && playing());
 
   const onPlay = () => {
@@ -132,8 +134,9 @@ export function PlayerControls() {
   };
   const tr = side('transcript'), sn = side('audio');
   // As native SideButton: a speed other than 1× ("1.5×") and a moon while a sleep timer runs, under the icon.
-  const speedNote = () => { const r = rate(); if (Math.abs(r - 1) < 0.001) return ''; let f = String(Math.round(r * 100) / 100); if (f.startsWith('0')) f = f.slice(1); return f + '×'; };
-  const soundLabel = () => ['Sound, speed and sleep', speedNote() && 'speed ' + speedNote(), sleepAt() !== null && 'sleep timer on'].filter(Boolean).join(', ');
+  // English drops the leading zero (".8×") to fit under the icon; other locales keep it.
+  const speedNote = () => { const r = rate(); if (Math.abs(r - 1) < 0.001) return ''; let f = num(Math.round(r * 100) / 100, { maximumFractionDigits: 2 }); if (locale().startsWith('en') && /^0\D/.test(f)) f = f.slice(1); return t('fmt.speed', { n: f }); };
+  const soundLabel = () => [t('player.a11y.sound'), speedNote() && t('player.a11y.soundSpeed', { speed: speedNote() }), sleepAt() !== null && t('player.a11y.soundSleep')].filter(Boolean).join(', ');
 
   // The upward hit area ends where the chapter arrows' 44 px taps begin: 14 px,
   // less only when a short screen has taken some of the chapter spacing.

@@ -5,6 +5,8 @@
 // times in source seconds (the original's timeline, as position() and
 // transcripts).
 
+import { secs } from './i18n/fmt';
+
 export const MIN = 5, MAX = 90, LENGTH = 30, LEAD = 4, NUDGE = 5;
 /** How far a default edge may move to reach a sentence boundary. */
 const DEFAULT_START_REACH = 8, DEFAULT_END_REACH = 6;
@@ -133,8 +135,8 @@ export function mmss(t: number): string {
   const s = Math.max(0, Math.round(t));
   return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 }
-/** A length: "30 s" under a minute, else m:ss. */
-export const lengthLabel = (t: number) => (Math.round(t) < 60 ? Math.round(t) + ' s' : mmss(t));
+/** A length: "30s" under a minute (the duration style), else m:ss. */
+export const lengthLabel = (t: number) => (Math.round(t) < 60 ? secs(Math.round(t)) : mmss(t));
 /** "<Episode title>, <mm:ss>": the shared file's name, without the extension. */
 export const clipName = (title: string, start: number) => `${title}, ${mmss(start)}`;
 

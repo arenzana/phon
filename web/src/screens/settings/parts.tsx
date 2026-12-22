@@ -5,6 +5,7 @@ import { ApiError } from '../../api';
 import { me, showToast, updateMe, patchSettings } from '../../state';
 import { back } from '../../router';
 import { Switch } from '../../ui/Switch';
+import { t } from '../../i18n';
 import './settings.css';
 
 // Building blocks of the Settings screen and its sub-pages.
@@ -40,7 +41,7 @@ export function SelectRow<T extends string | number>(p: { label: string; value: 
 export function SubHeader(p: { title: string; back?: string }) {
   return (
     <div style="display: flex; align-items: center; gap: 12px; padding: 0 4px 0 0">
-      <button aria-label="Back" onClick={() => back(p.back ?? '/settings')}
+      <button aria-label={t('settings.a11y.back')} onClick={() => back(p.back ?? '/settings')}
         style="width: 44px; height: 44px; border-radius: 22px; background: var(--card); border: 0; box-shadow: 0 1px 4px rgba(23,21,26,0.08); display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--ink); padding: 0; flex-shrink: 0">
         <svg style="width: 20px; height: 20px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7" /></svg>
       </button>
@@ -51,8 +52,8 @@ export function SubHeader(p: { title: string; back?: string }) {
 
 export const Page = (p: { children: JSX.Element }) => <div class="screen settings"><div style="max-width: 560px">{p.children}</div></div>;
 
-export const failed = (e: unknown, text = 'That did not work') =>
-  showToast({ text: e instanceof ApiError && e.status === 0 ? 'You are offline' : text });
+export const failed = (e: unknown, text?: string) =>
+  showToast({ text: e instanceof ApiError && e.status === 0 ? t('common.error.offline') : text ?? t('common.error.failed') });
 
 /** Merges keys into the user's settings; never drops the others. */
 export function setSettings(p: Record<string, any>) {

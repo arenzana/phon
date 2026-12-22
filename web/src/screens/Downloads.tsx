@@ -7,6 +7,8 @@ import { inbox, queue, downloadPrefs } from '../state';
 import { back, link } from '../router';
 import { episodeArt } from '../art';
 import { bytes } from '../ui/units';
+import { t } from '../i18n';
+import { bytesPerSecond, pct as fmtPct } from '../i18n/fmt';
 import { Ring, FAIL, progressOf } from '../ui/DownloadGlyph';
 import { CardBar } from '../ui/CardBar';
 import { Stroke, CROSS, PlayIcon, PauseIcon } from '../ui/icons';
@@ -36,14 +38,14 @@ export function Downloads() {
       <a href="/library" onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; e.preventDefault(); back('/library'); }}
         style="display: inline-flex; align-items: center; gap: 4px; height: 44px; color: var(--accent-text); text-decoration: none; font-size: 16px; font-weight: 600; margin-left: -4px">
         <svg style="width: 20px; height: 20px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7" /></svg>
-        Library
+        {t('downloads.back')}
       </a>
-      <h1 class="serif" style="font-size: 26px; letter-spacing: -0.3px; line-height: 1.1; padding: 0 4px">Downloads</h1>
+      <h1 class="serif" style="font-size: 26px; letter-spacing: -0.3px; line-height: 1.1; padding: 0 4px">{t('downloads.title')}</h1>
 
       <div style="margin-top: 16px; background: var(--card); border-radius: 22px; padding: 16px 18px">
         <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px">
-          <span style="font-size: 15px; font-weight: 600">On this device</span>
-          <span style="font-size: 15px; font-variant-numeric: tabular-nums">{bytes(used())}{prefs().limit ? ' of ' + bytes(prefs().limit) : ''}</span>
+          <span style="font-size: 15px; font-weight: 600">{t('downloads.onDevice')}</span>
+          <span style="font-size: 15px; font-variant-numeric: tabular-nums">{prefs().limit ? t('downloads.of', { a: bytes(used()), b: bytes(prefs().limit) }) : bytes(used())}</span>
         </div>
         <Show when={prefs().limit}>
           <div style="height: 6px; border-radius: 3px; background: var(--track); margin-top: 10px; overflow: hidden">
@@ -51,17 +53,17 @@ export function Downloads() {
           </div>
         </Show>
         <div style="font-size: 13px; color: var(--sub); margin-top: 10px; line-height: 1.4">
-          {prefs().on ? 'Episodes you add to the Queue download automatically. ' : 'Queued episodes are not downloaded automatically. '}
-          <a {...link('/settings')} style="color: var(--accent-text); text-decoration: none; font-weight: 600">Download settings</a>
+          {(prefs().on ? t('downloads.auto.on') : t('downloads.auto.off')) + ' '}
+          <a {...link('/settings')} style="color: var(--accent-text); text-decoration: none; font-weight: 600">{t('downloads.settings')}</a>
         </div>
       </div>
 
-      <Section title="Downloading" list={active()} />
-      <Section title="Waiting" list={waiting()} />
-      <Section title="Downloaded" list={done()} />
+      <Section title={t('downloads.section.active')} list={active()} />
+      <Section title={t('downloads.section.waiting')} list={waiting()} />
+      <Section title={t('downloads.section.done')} list={done()} />
 
       <Show when={rows().length === 0}>
-        <div style="text-align: center; color: var(--sub); font-size: 15px; padding: 32px 24px">Nothing downloaded yet. Episodes you add to the Queue download here.</div>
+        <div style="text-align: center; color: var(--sub); font-size: 15px; padding: 32px 24px">{t('downloads.empty')}</div>
       </Show>
     </div>
   );
@@ -78,16 +80,16 @@ function Section(p: { title: string; list: Row[] }) {
   );
 }
 
-const speed = (bps?: number) => (bps && bps > 1000 ? bytes(bps) + '/s' : '');
+const speed = (bps?: number) => (bps && bps > 1000 ? bytesPerSecond(bps) : '');
 
 function DownloadRow(p: { d: Row }) {
   const ep = () => queue().find((e) => e.id === p.d.id) ?? inbox().find((e) => e.id === p.d.id);
-  const title = () => p.d.title ?? ep()?.title ?? 'Episode';
+  const title = () => p.d.title ?? ep()?.title ?? t('downloads.episode');
   const show = () => p.d.show_title ?? ep()?.show_title ?? '';
   const pct = () => Math.round(progressOf(p.d) * 100);
   const line = () => {
     const d = p.d;
-    const size = d.bytes ? `${bytes(d.received ?? 0)} of ${bytes(d.bytes)}` : bytes(d.received ?? 0);
+    const size = d.bytes ? t('downloads.of', { a: bytes(d.received ?? 0), b: bytes(d.bytes) }) : bytes(d.received ?? 0);
     switch (d.state) {
       case 'downloading': return [d.stalled ? 'Retrying' : `${pct()}%`, size, d.stalled ? '' : speed(d.speed)].filter(Boolean).join(' · ');
       case 'paused': return `Paused · ${pct()}% · ${size}`;
@@ -112,12 +114,12 @@ function DownloadRow(p: { d: Row }) {
         </div>
       </a>
       <Show when={p.d.state === 'downloading'}>
-        <button aria-label={'Pause ' + title()} onClick={() => platform.downloads.pause(p.d.id)} style={btn + '; background: var(--soft2); color: var(--ink)'}><PauseIcon size={16} /></button>
+        <button aria-label={t('downloads.a11y.pause', { title: title() })} onClick={() => platform.downloads.pause(p.d.id)} style={btn + '; background: var(--soft2); color: var(--ink)'}><PauseIcon size={16} /></button>
       </Show>
       <Show when={p.d.state === 'paused' || p.d.state === 'failed'}>
-        <button class="acc" aria-label={(p.d.state === 'failed' ? 'Retry ' : 'Resume ') + title()} onClick={() => platform.downloads.resume(p.d.id)} style={btn + '; background: var(--accent); color: var(--on-accent)'}><PlayIcon size={16} /></button>
+        <button class="acc" aria-label={p.d.state === 'failed' ? t('downloads.a11y.retry', { title: title() }) : t('downloads.a11y.resume', { title: title() })} onClick={() => platform.downloads.resume(p.d.id)} style={btn + '; background: var(--accent); color: var(--on-accent)'}><PlayIcon size={16} /></button>
       </Show>
-      <button aria-label={(p.d.state === 'done' ? 'Remove download of ' : 'Cancel download of ') + title()} onClick={() => platform.downloads.remove(p.d.id)} style={btn + '; background: var(--soft2); color: var(--icon)'}>
+      <button aria-label={p.d.state === 'done' ? t('downloads.a11y.remove', { title: title() }) : t('downloads.a11y.cancel', { title: title() })} onClick={() => platform.downloads.remove(p.d.id)} style={btn + '; background: var(--soft2); color: var(--icon)'}>
         <Stroke d={CROSS} size={16} width={2.2} join={false} />
       </button>
     </div>

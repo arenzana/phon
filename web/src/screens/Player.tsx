@@ -18,7 +18,7 @@ import { phoneWidth } from '../phone';
 // design canvas NowPlaying, PlayerTints, Chapters, Transcript, Audio.
 export function Player() {
   // The freshest palette: the queue's copy picks up a tint that arrived after playback started.
-  const t = createMemo(() => {
+  const tone = createMemo(() => {
     const id = current()?.id;
     return tones(queue().find((e) => e.id === id)?.palette ?? current()?.palette);
   });
@@ -26,7 +26,7 @@ export function Player() {
   // artwork's box ends (3.3's place, so the art and title don't move). On a phone the
   // controls sit higher (thumb reach) with the timeline below them: see Controls.
   // The status bar takes the tint at the top of the player (bg2), edge to edge like the native app.
-  createEffect(() => t().bg2, (c) => { setTopColor(c); });
+  createEffect(() => tone().bg2, (c) => { setTopColor(c); });
   onCleanup(() => setTopColor(null));
   return (
     <div role="dialog" data-reloadable aria-modal="true" aria-label="Now playing"

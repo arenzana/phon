@@ -3,6 +3,8 @@ import { Match, Show, Switch } from 'solid-js';
 import { platform } from '../platform';
 import type { DownloadInfo } from '../platform';
 import { px } from './icons';
+import { t } from '../i18n';
+import { pct as fmtPct } from '../i18n/fmt';
 
 // Download state of one episode, shown by the meta line of episode rows and
 // cards (design notes: "Download and processing progress"):
@@ -23,9 +25,16 @@ export const progressOf = (d: DownloadInfo | undefined) => (d && d.bytes ? Math.
 
 export function downloadLabel(d: DownloadInfo | undefined): string {
   if (!d) return '';
-  const pct = Math.round(progressOf(d) * 100);
-  return { queued: 'Waiting to download', preparing: 'Preparing this episode', downloading: d.stalled ? `Stalled at ${pct}%, retrying` : `Downloading, ${pct}%`,
-    paused: `Download paused at ${pct}%`, done: 'Downloaded', failed: 'Download failed, tap to retry' }[d.state];
+  const pct = fmtPct(Math.round(progressOf(d) * 100));
+  switch (d.state) {
+    case 'queued': return t('downloads.state.queued');
+    case 'preparing': return t('downloads.state.preparing');
+    case 'downloading': return d.stalled ? t('downloads.state.stalled', { pct }) : t('downloads.state.downloading', { pct });
+    case 'paused': return t('downloads.state.paused', { pct });
+    case 'done': return t('downloads.state.done');
+    case 'failed': return t('downloads.state.failed');
+  }
+  return '';
 }
 
 /** The ring alone, at a size. */
@@ -69,7 +78,7 @@ export function DownloadGlyph(p: { id: number; size?: number }) {
   const d = () => downloadInfo(p.id);
   return (
     <Show when={d()?.state === 'done' ? d() : undefined}>
-      {(info) => <span role="img" aria-label="Downloaded" title="Downloaded" style="display: inline-flex; flex-shrink: 0"><Ring d={info()} size={p.size} /></span>}
+      {(info) => <span role="img" aria-label={t('downloads.a11y.downloaded')} title={t('downloads.a11y.downloaded')} style="display: inline-flex; flex-shrink: 0"><Ring d={info()} size={p.size} /></span>}
     </Show>
   );
 }

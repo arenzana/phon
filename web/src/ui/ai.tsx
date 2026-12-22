@@ -16,11 +16,13 @@ export interface EdgeEngineRule { job: string; engine: string; version: string; 
 export interface AiJob { id: string; name: string; runs: string; via: string; detail: string; provider: string; model: string; spent_micros: number; failures: number }
 /** A speech worker (Voz, Parakeet) as the server's last health probe saw it. */
 export interface SpeechWorker { name: string; url_host?: string; status: 'online' | 'busy' | 'offline' | 'off'; checked_at?: number; since?: number; error?: string }
-const hhmm = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+import { t } from '../i18n';
+import { date } from '../i18n/fmt';
+const hhmm = (ms: number) => date(ms, { hour: '2-digit', minute: '2-digit' });
 /** A worker's state in words. Offline is muted, not an error: jobs wait for it and devices may step in. */
 export const workerLine = (w: SpeechWorker) =>
-  w.status === 'online' ? 'Online' : w.status === 'busy' ? 'Busy · transcribing' : w.status === 'off' ? 'Off'
-    : 'Offline' + (w.since ? ` since ${hhmm(w.since)}` : '') + ' · transcripts wait';
+  w.status === 'online' ? t('admin.worker.online') : w.status === 'busy' ? t('admin.worker.busy') : w.status === 'off' ? t('admin.worker.off')
+    : w.since ? t('admin.worker.offlineSince', { time: hhmm(w.since) }) : t('admin.worker.offline');
 export interface AiState {
   jobs: AiJob[]; usage: AiUsage[]; workers?: SpeechWorker[]; models?: AiModels;
   /** Server transcripts without speaker labels, and why (most common reason first). */
