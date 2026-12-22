@@ -59,7 +59,7 @@ const privacyHTML = `<!DOCTYPE html>
 <body>
 <main>
 <h1>Privacy</h1>
-<p class="sub">Phon podcast player · last updated 21 December 2026</p>
+<p class="sub">Phon podcast player · last updated 22 December 2026</p>
 
 <p>Phon is a self-hosted podcast player {{run by}} for a small group of people. This page explains what the Phon server and its apps (web, iPhone, iPad and Mac) keep about you and why. The short version: only what the player needs to work, nothing for advertising, no tracking, and nothing is sold or shared.</p>
 
@@ -81,6 +81,9 @@ const privacyHTML = `<!DOCTYPE html>
 
 <h2>Optional AI processing</h2>
 <p>If the server's administrator turns it on, Phon can send the audio or text of public podcast episodes to an AI provider to make transcripts, chapters and ad markers. What is sent is the episode itself, never your account, your listening history or anything else about you. If you add your own AI key, the same applies and your provider's own terms cover that use.</p>
+
+<h2>Transcripts made on your device</h2>
+<p>The iPhone, iPad and Mac apps can make transcripts and speaker names on your device, with speech models from Desert Ant Labs. When a model loads, it sends Desert Ant Labs a random install ID and the model and app versions, for licensing. That ID is not linked to you or to your account, and no audio or transcripts are sent to them.</p>
 
 <h2>What Phon does not do</h2>
 <ul>

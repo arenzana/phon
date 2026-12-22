@@ -475,7 +475,7 @@ footer a{color:inherit}
    </div>
   </aside>
  </div>
- <footer><span>Phon, a free podcast player for iPhone, iPad and Mac. No account needed to listen.</span><a href="https://phon.fm">phon.fm</a></footer>
+ <footer><span>Phon, a free podcast player for iPhone, iPad, Mac and the web. No account needed to listen.</span><a href="https://phon.fm">phon.fm</a></footer>
 </main>
 <script nonce="{{.Nonce}}">
 (function(){
