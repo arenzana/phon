@@ -206,6 +206,9 @@ func renditionETag(r store.Rendition) string {
 	return fmt.Sprintf(`"r-%d-%s-%d"`, r.EpisodeID, r.Key, r.Bytes)
 }
 func assetETag(a store.Asset) string {
+	if a.Token != "" {
+		return tokenETag(a.EpisodeID, a.Token)
+	}
 	h := a.SHA256
 	if len(h) > 16 {
 		h = h[:16]
@@ -255,6 +258,30 @@ type Status struct {
 	// at all (render.Settings.Unprocessed): the original is the final audio,
 	// no rendition will come, and Key is "original".
 	Processing string `json:"processing,omitempty"`
+	// Fetch is the server's download from the publisher while it runs:
+	// bytes so far and the total (-1 when the publisher did not say).
+	Fetch *FetchProgress `json:"fetch,omitempty"`
+}
+
+// FetchProgress is a fetch in progress (Status.Fetch).
+type FetchProgress struct {
+	Bytes int64 `json:"bytes"`
+	Total int64 `json:"total"`
+}
+
+// fetching reports a fetch in progress without starting one.
+func (m *Manager) fetching(episodeID int64) *FetchProgress {
+	m.fillMu.Lock()
+	f := m.fills[episodeID]
+	m.fillMu.Unlock()
+	if f == nil {
+		return nil
+	}
+	written, total, done, _, _ := f.state()
+	if done {
+		return nil
+	}
+	return &FetchProgress{Bytes: written, Total: total}
 }
 
 // Info reports the audio state for a client that plays renders (the web
@@ -279,6 +306,7 @@ func (m *Manager) InfoFor(userID, episodeID int64, onDevice bool) (Status, error
 		st.Pending = m.Store.PendingSteps(episodeID)
 		if st.State == "preparing" {
 			st.Pending = append([]string{"download"}, st.Pending...)
+			st.Fetch = m.fetching(episodeID)
 		}
 	}
 	if err == nil {
@@ -348,7 +376,8 @@ func (m *Manager) info(userID, episodeID int64) (Status, error) {
 // nothing is on disk yet. The caller has checked the user may hear it.
 //
 // A client that applies effects itself (DeviceEffects) gets the original,
-// and a download of it only once its analysis exists.
+// and a download of it as soon as the server's copy is complete, or from
+// the growing copy while it arrives (downloadGrowing).
 func (m *Manager) Serve(w http.ResponseWriter, r *http.Request, userID, episodeID int64) {
 	onDevice := DeviceEffects(r)
 	// ?v=original asks for the original by name: never a rendition, and it
@@ -361,8 +390,9 @@ func (m *Manager) Serve(w http.ResponseWriter, r *http.Request, userID, episodeI
 	}
 	w.Header().Set("Cache-Control", "private, no-store")
 	download := r.URL.Query().Get("download") == "1"
-	if onDevice && download && !st.Analysis {
-		st.State = "preparing" // come back when the analysis can go with it
+	if download && (onDevice || original) && st.State == "preparing" {
+		m.downloadGrowing(w, r, episodeID)
+		return
 	}
 	switch st.State {
 	case "failed":
@@ -391,11 +421,50 @@ func (m *Manager) Serve(w http.ResponseWriter, r *http.Request, userID, episodeI
 			return
 		}
 		// A download must never save a growing or foreign file: come back later.
-		w.Header().Set("Retry-After", "5")
+		w.Header().Set("Retry-After", "3")
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusAccepted)
 		io.WriteString(w, `{"state":"preparing"}`)
 	}
+}
+
+// downloadGrowing answers a download of the original while the server has
+// no finished copy: it joins (or starts) the fetch and, once the publisher's
+// headers are in, sends the growing copy when it may (fill.streamable): the
+// same bytes and ETag as the finished file, so the client keeps one timeline
+// and can resume with If-Range. Otherwise 202: come back shortly.
+func (m *Manager) downloadGrowing(w http.ResponseWriter, r *http.Request, episodeID int64) {
+	f, err := m.fillFor(episodeID)
+	if err != nil {
+		http.Error(w, "audio is not available", http.StatusNotFound)
+		return
+	}
+	if _, _, done, ferr, _ := f.state(); done && ferr != nil {
+		http.Error(w, "the publisher's audio is not available", http.StatusBadGateway)
+		return
+	}
+	{
+		if _, _, done, _, _ := f.state(); done {
+			a, _ := m.Store.Asset(episodeID)
+			if a.Path != "" {
+				w.Header().Set("Content-Type", a.ContentType)
+				wire.Set(w.Header(), wire.Audio, "original")
+				w.Header().Set("ETag", assetETag(a))
+				http.ServeFile(w, r, a.Path)
+				return
+			}
+		}
+		if f.streamable() {
+			m.serveFill(w, r, f, "original")
+			return
+		}
+	}
+	// A download must never save a growing or foreign file it cannot check:
+	// come back when the copy is complete.
+	w.Header().Set("Retry-After", "3")
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusAccepted)
+	io.WriteString(w, `{"state":"preparing"}`)
 }
 
 func (m *Manager) path(parts ...string) string {

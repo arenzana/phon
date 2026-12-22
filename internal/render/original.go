@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"regexp"
 	"strconv"
@@ -88,9 +89,22 @@ func channelCount(layout string) int {
 // (speech level, silences) and the hum and noise floor measurements the
 // renders choose filters by. An hour takes a few seconds.
 func (r *Renderer) AnalyzeOriginal(ctx context.Context, in string) (*OriginalAnalysis, error) {
-	cmd, tail := r.command(ctx, "-i", fileArg(in), "-vn", "-map", "0:a:0",
+	return r.analyzeOriginal(ctx, fileArg(in), nil)
+}
+
+// AnalyzeOriginalStream is AnalyzeOriginal reading the audio from src as it
+// arrives (a copy still being fetched), so the analysis ends with the
+// download. Formats that need to seek (an MP4 with its index at the end)
+// fail; the caller then analyses the finished file.
+func (r *Renderer) AnalyzeOriginalStream(ctx context.Context, src io.Reader) (*OriginalAnalysis, error) {
+	return r.analyzeOriginal(ctx, "pipe:0", src)
+}
+
+func (r *Renderer) analyzeOriginal(ctx context.Context, input string, stdin io.Reader) (*OriginalAnalysis, error) {
+	cmd, tail := r.command(ctx, "-i", input, "-vn", "-map", "0:a:0",
 		"-af", "ebur128=framelog=quiet:peak=sample,aresample="+strconv.Itoa(anaRate)+",aformat=sample_fmts=s16:channel_layouts=mono",
 		"-f", "s16le", "pipe:1")
+	cmd.Stdin = stdin
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		return nil, err

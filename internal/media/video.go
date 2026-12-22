@@ -63,7 +63,7 @@ func (m *Manager) finishVideo(ctx context.Context, f *fill, src store.EpisodeAud
 	if err != nil {
 		return err
 	}
-	a := store.Asset{EpisodeID: f.episode, Path: f.final, Bytes: n, SHA256: hex.EncodeToString(h.Sum(nil)), ContentType: "audio/mp4", Duration: dur}
+	a := store.Asset{EpisodeID: f.episode, Path: f.final, Bytes: n, SHA256: hex.EncodeToString(h.Sum(nil)), ContentType: "audio/mp4", Token: newToken(), Duration: dur}
 	// Swap under the lock, as the audio path does: from here new listeners
 	// get the sound file, with its own type and length.
 	f.mu.Lock()

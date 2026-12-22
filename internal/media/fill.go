@@ -4,6 +4,7 @@ package media
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -53,6 +54,19 @@ type fill struct {
 	asset   store.Asset
 	h       hash.Hash
 	ready   chan struct{} // closed once the publisher's headers are in, or the fetch failed
+	token   string        // the copy's ETag token (store.Asset.Token), picked before the first byte
+}
+
+// etag is the copy's strong validator, the same while it grows and once it is
+// stored (assetETag).
+func (f *fill) etag() string { return tokenETag(f.episode, f.token) }
+
+func tokenETag(episode int64, token string) string { return fmt.Sprintf(`"o-%d-%s"`, episode, token) }
+
+func newToken() string {
+	b := make([]byte, 8)
+	rand.Read(b)
+	return hex.EncodeToString(b)
 }
 
 // notify wakes everyone waiting for more bytes. Caller holds mu.
@@ -104,7 +118,7 @@ func (m *Manager) fillFor(episodeID int64) (*fill, error) {
 	if a, err := m.Store.Asset(episodeID); err == nil {
 		if _, err := os.Stat(a.Path); err == nil {
 			m.fillMu.Unlock()
-			f := &fill{episode: episodeID, final: a.Path, part: a.Path, total: a.Bytes, written: a.Bytes, ctype: a.ContentType, more: make(chan struct{}), done: true, asset: a, ready: closed}
+			f := &fill{episode: episodeID, final: a.Path, part: a.Path, total: a.Bytes, written: a.Bytes, ctype: a.ContentType, more: make(chan struct{}), done: true, asset: a, ready: closed, token: a.Token}
 			return f, nil
 		}
 	}
@@ -118,7 +132,7 @@ func (m *Manager) fillFor(episodeID int64) (*fill, error) {
 	}
 	final := m.path("assets", strconv.FormatInt(episodeID, 10)+".src")
 	ready := make(chan struct{})
-	f := &fill{episode: episodeID, host: src.Host, final: final, part: final + ".part", total: -1, more: make(chan struct{}), h: sha256.New(), ready: ready}
+	f := &fill{episode: episodeID, host: src.Host, final: final, part: final + ".part", total: -1, more: make(chan struct{}), h: sha256.New(), ready: ready, token: newToken()}
 	m.fills[episodeID] = f
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), fillTimeout)
@@ -255,7 +269,7 @@ func (m *Manager) runFill(ctx context.Context, f *fill, src store.EpisodeAudio, 
 	if err != nil || dur <= 0 {
 		return jobs.Permanent(fmt.Errorf("the file from %s is not audio", src.Host))
 	}
-	a := store.Asset{EpisodeID: f.episode, Path: f.final, Bytes: n, SHA256: hex.EncodeToString(f.h.Sum(nil)), ContentType: ct, Duration: dur}
+	a := store.Asset{EpisodeID: f.episode, Path: f.final, Bytes: n, SHA256: hex.EncodeToString(f.h.Sum(nil)), ContentType: ct, Duration: dur, Token: f.token}
 	// Rename under the lock: a reader opens the file by path while holding it.
 	f.mu.Lock()
 	err = os.Rename(f.part, f.final)
@@ -299,6 +313,25 @@ func (m *Manager) stream(w http.ResponseWriter, r *http.Request, episodeID int64
 		http.Error(w, "audio is not available", http.StatusNotFound)
 		return
 	}
+	m.serveFill(w, r, f, "stream")
+}
+
+// streamable says whether a download may be served from the growing copy:
+// the publisher gave its length, and the bytes arriving are the bytes kept
+// (a video enclosure is replaced by its extracted sound at the end).
+func (f *fill) streamable() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.total > 0 && !strings.HasPrefix(f.ctype, "video/") && f.err == nil
+}
+
+// serveFill sends a fill's copy, growing or finished. audio is the
+// X-Phon-Audio value: "stream" for a play passed through, "original" for a
+// download of the server's copy. Both carry the copy's ETag (when its bytes
+// are the bytes kept), and an If-Range that names another copy gets all of
+// this one.
+func (m *Manager) serveFill(w http.ResponseWriter, r *http.Request, f *fill, audio string) {
+	episodeID := f.episode
 	_, total, done, ferr, _ := f.state()
 	if done && ferr != nil {
 		if m.Log != nil {
@@ -315,6 +348,7 @@ func (m *Manager) stream(w http.ResponseWriter, r *http.Request, episodeID int64
 	}
 	file, err := os.Open(path)
 	ctype := f.ctype
+	video := strings.HasPrefix(ctype, "video/")
 	f.mu.Unlock()
 	if err != nil {
 		http.Error(w, "audio is not available", http.StatusNotFound)
@@ -324,9 +358,16 @@ func (m *Manager) stream(w http.ResponseWriter, r *http.Request, episodeID int64
 
 	h := w.Header()
 	h.Set("Content-Type", ctype)
-	wire.Set(h, wire.Audio, "stream")
+	wire.Set(h, wire.Audio, audio)
+	rg := r.Header.Get("Range")
+	if f.token != "" && !video {
+		h.Set("ETag", f.etag())
+		if ir := r.Header.Get("If-Range"); ir != "" && ir != f.etag() {
+			rg = "" // another copy: send all of this one
+		}
+	}
 	start, end, status := int64(0), int64(-1), http.StatusOK // end inclusive; -1 = to the end
-	if rg := r.Header.Get("Range"); rg != "" {
+	if rg != "" {
 		s, e, ok := parseRange(rg, total)
 		switch {
 		case !ok && total >= 0:
@@ -440,3 +481,60 @@ func parseRange(h string, total int64) (start, end int64, ok bool) {
 	}
 	return s, e, true
 }
+
+// fillReader reads a fill's copy from the start as it arrives: Read waits
+// for more bytes, and ends with io.EOF once the copy is complete (or with
+// the fetch's error).
+type fillReader struct {
+	ctx  context.Context
+	f    *fill
+	file *os.File
+	pos  int64
+}
+
+// reader opens the fill's copy for reading from the start. Call after the
+// publisher's headers are in (fillFor returns then).
+func (f *fill) reader(ctx context.Context) (*fillReader, error) {
+	f.mu.Lock()
+	path := f.part
+	if f.done {
+		path = f.final
+	}
+	file, err := os.Open(path)
+	f.mu.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	return &fillReader{ctx: ctx, f: f, file: file}, nil
+}
+
+func (r *fillReader) Read(p []byte) (int, error) {
+	for {
+		written, _, done, ferr, more := r.f.state()
+		if r.pos < written {
+			want := min(int64(len(p)), written-r.pos)
+			n, err := r.file.ReadAt(p[:want], r.pos)
+			r.pos += int64(n)
+			if n > 0 {
+				return n, nil
+			}
+			if err != nil && err != io.EOF {
+				return 0, err
+			}
+			continue
+		}
+		if done {
+			if ferr != nil {
+				return 0, ferr
+			}
+			return 0, io.EOF
+		}
+		select {
+		case <-more:
+		case <-r.ctx.Done():
+			return 0, r.ctx.Err()
+		}
+	}
+}
+
+func (r *fillReader) Close() error { return r.file.Close() }

@@ -89,12 +89,14 @@ func (m *Manager) runAnalysis(ctx context.Context, payload json.RawMessage) erro
 	if m.analysisDone(j.Episode) {
 		return nil
 	}
+	t0 := time.Now()
+	var oa *render.OriginalAnalysis
 	asset, err := m.Store.Asset(j.Episode)
 	if _, statErr := os.Stat(asset.Path); err != nil || statErr != nil {
 		if err := m.checkStorage(j.User); err != nil {
 			return err
 		}
-		if asset, err = m.download(ctx, j.Episode); err != nil {
+		if asset, oa, err = m.downloadAnalysing(ctx, j.Episode); err != nil {
 			return err
 		}
 		m.ready(j.User, j.Episode, "original", "")
@@ -102,10 +104,11 @@ func (m *Manager) runAnalysis(ctx context.Context, payload json.RawMessage) erro
 	if _, err := m.ReadEmbeddedChapters(ctx, j.Episode, asset.Path); err != nil {
 		m.Log.Warn("embedded chapters", "episode", j.Episode, "err", err)
 	}
-	t0 := time.Now()
-	oa, err := m.Renderer.AnalyzeOriginal(ctx, asset.Path)
-	if err != nil {
-		return fmt.Errorf("analyze: %w", err)
+	if oa == nil {
+		t0 = time.Now()
+		if oa, err = m.Renderer.AnalyzeOriginal(ctx, asset.Path); err != nil {
+			return fmt.Errorf("analyze: %w", err)
+		}
 	}
 	data, _ := json.Marshal(oa)
 	if err := m.Store.PutAnalysis(store.Analysis{EpisodeID: j.Episode, Version: render.OriginalVersion,
@@ -116,6 +119,45 @@ func (m *Manager) runAnalysis(ctx context.Context, payload json.RawMessage) erro
 		"lufs", oa.Loudness.I, "took", time.Since(t0).Round(100*time.Millisecond))
 	m.ready(j.User, j.Episode, "analysis", "")
 	return nil
+}
+
+// downloadAnalysing fetches the episode (joining a fetch in progress) and
+// analyses the copy while it arrives, so the analysis is ready when the
+// download ends. The analysis is nil when it could not run on the stream
+// (a format that needs to seek, or a copy already complete): the caller
+// analyses the file.
+func (m *Manager) downloadAnalysing(ctx context.Context, episodeID int64) (store.Asset, *render.OriginalAnalysis, error) {
+	f, err := m.fillFor(episodeID)
+	if err != nil {
+		return store.Asset{EpisodeID: episodeID}, nil, err
+	}
+	var oa *render.OriginalAnalysis
+	var aerr error
+	analysed := make(chan struct{})
+	if _, _, done, _, _ := f.state(); !done && f.streamable() {
+		rd, err := f.reader(ctx)
+		if err == nil {
+			go func() {
+				defer close(analysed)
+				defer rd.Close()
+				oa, aerr = m.Renderer.AnalyzeOriginalStream(ctx, rd)
+			}()
+		} else {
+			close(analysed)
+		}
+	} else {
+		close(analysed)
+	}
+	asset, err := f.wait(ctx)
+	<-analysed
+	if err != nil {
+		return asset, nil, err
+	}
+	if aerr != nil {
+		m.Log.Info("analysis while fetching failed; analysing the file", "episode", episodeID, "err", aerr)
+		oa = nil
+	}
+	return asset, oa, nil
 }
 
 // checkStorage refuses a download the user's storage cap does not allow.

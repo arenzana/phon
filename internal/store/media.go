@@ -18,12 +18,17 @@ type Asset struct {
 	SHA256      string
 	ContentType string
 	Duration    float64
+	// Token names this copy in its ETag ("o-<episode>-<token>"). A fill picks it
+	// before the first byte, so a download streamed from the growing copy and
+	// the finished file share one ETag. Copies from before 0.1.5 have none:
+	// their ETag uses the content hash.
+	Token string
 }
 
 func (s *Store) Asset(episodeID int64) (Asset, error) {
 	a := Asset{EpisodeID: episodeID}
-	err := s.db.QueryRow(`SELECT path, bytes, sha256, content_type, duration FROM assets WHERE episode_id = ?`, episodeID).
-		Scan(&a.Path, &a.Bytes, &a.SHA256, &a.ContentType, &a.Duration)
+	err := s.db.QueryRow(`SELECT path, bytes, sha256, content_type, duration, token FROM assets WHERE episode_id = ?`, episodeID).
+		Scan(&a.Path, &a.Bytes, &a.SHA256, &a.ContentType, &a.Duration, &a.Token)
 	if errors.Is(err, sql.ErrNoRows) {
 		return a, ErrNotFound
 	}
@@ -41,10 +46,10 @@ func (s *Store) PutAsset(a Asset) error {
 
 func (s *Store) putAssetTx(a Asset) error {
 	now := s.now()
-	_, err := s.db.Exec(`INSERT INTO assets (episode_id, path, bytes, sha256, content_type, duration, fetched_at, last_used_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(episode_id) DO UPDATE SET path = excluded.path, bytes = excluded.bytes,
-		sha256 = excluded.sha256, content_type = excluded.content_type, duration = excluded.duration, fetched_at = excluded.fetched_at,
-		last_used_at = excluded.last_used_at`, a.EpisodeID, a.Path, a.Bytes, a.SHA256, a.ContentType, a.Duration, now, now)
+	_, err := s.db.Exec(`INSERT INTO assets (episode_id, path, bytes, sha256, content_type, duration, token, fetched_at, last_used_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(episode_id) DO UPDATE SET path = excluded.path, bytes = excluded.bytes,
+		sha256 = excluded.sha256, content_type = excluded.content_type, duration = excluded.duration, token = excluded.token,
+		fetched_at = excluded.fetched_at, last_used_at = excluded.last_used_at`, a.EpisodeID, a.Path, a.Bytes, a.SHA256, a.ContentType, a.Duration, a.Token, now, now)
 	if err == nil && a.Duration > 0 {
 		// Feeds often omit or misstate the length; the file knows.
 		_, err = s.db.Exec(`UPDATE episodes SET duration = ? WHERE id = ? AND abs(duration - ?) > 2`, a.Duration, a.EpisodeID, a.Duration)
