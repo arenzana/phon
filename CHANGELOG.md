@@ -23,6 +23,11 @@ raise `api_level` in `GET /api/server`.
 - **Plays never wait behind background renders.** One render worker and one analysis worker are kept for play-priority work (someone pressed play) on top of the configured ones. Before, a play could wait minutes behind renders already running for queued episodes.
 - **Settings changes no longer pile up renders.** Each change used to queue a render of every queued episode, and renders for settings already replaced still ran. A render is now skipped when it starts if neither the user who asked nor anyone else with the episode queued or prepared still resolves to those settings.
 - **Downloads ahead render at background priority.** A render started by `GET /api/episodes/{id}/audio/status?background=1` is queued as background work, not as a play (docs/api.md). A status call with the native marker still starts no render.
+- **Renders take one pass** (`internal/render` `Render`): cleaning and encoding run at once, streaming through the cutter, with no full-length W64 file in between, and the unused true-peak measurement is gone. On an M1 Max a render takes 40–50% of the wall time it did (a 2h38 episode: 220 s → 90 s) and 18–27% less CPU. The gain is predicted from the original's analysis plus the cleaning chain's effect on twelve 20 s excerpts (within 0.3 LU of the measurement on 8 episodes), checked against the loudness measured during the render, and the render runs again in the rare case the gain is more than 1 dB off. Timelines are unchanged. `hum: "auto"` now notches exactly the analysis `hum` (no second hum scan). `rendition.loudness` in `/audio/status` no longer has `true_peak_dbfs`.
+
+### Fixed
+
+- **Renders**: a mono stage-1 file with an odd number of samples was read one frame too long (ffmpeg counts the W64 padding in the data size); the `fact` chunk now gives the length.
 
 ## [0.1.4] - 2026-12-22
 

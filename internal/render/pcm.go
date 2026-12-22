@@ -65,6 +65,8 @@ func parseW64(f *os.File) (*pcmFile, error) {
 	}
 	p := &pcmFile{f: f}
 	haveFmt := false
+	fact := int64(-1) // frames, from the fact chunk
+
 	for off := int64(40); ; {
 		var ch [24]byte
 		if _, err := f.ReadAt(ch[:], off); err != nil {
@@ -97,6 +99,16 @@ func parseW64(f *os.File) (*pcmFile, error) {
 				return nil, fmt.Errorf("W64 has %d channels at %d Hz", p.channels, p.rate)
 			}
 			haveFmt = true
+		case "fact":
+			// ffmpeg pads the data chunk to 8 bytes and counts the padding
+			// in its size: with mono float and an odd length, that is one
+			// frame too many. The fact chunk has the real count.
+			var b [8]byte
+			if chunkSize >= 24+8 {
+				if _, err := f.ReadAt(b[:], body); err == nil {
+					fact = int64(binary.LittleEndian.Uint64(b[:]))
+				}
+			}
 		case "data":
 			if !haveFmt {
 				return nil, errors.New("W64 data chunk before fmt chunk")
@@ -109,6 +121,9 @@ func parseW64(f *os.File) (*pcmFile, error) {
 				n = size - body
 			}
 			p.frames = n / int64(p.frameSize())
+			if fact >= 0 && fact < p.frames {
+				p.frames = fact
+			}
 			return p, nil
 		}
 		if chunkSize < 24 {
@@ -174,8 +189,31 @@ func (e *sinkError) Unwrap() error { return e.err }
 // must be sorted and non-overlapping; anything beyond the end of the file is
 // ignored.
 func cut(ctx context.Context, w io.Writer, p *pcmFile, kept []span, dk *ducker) (int64, error) {
-	fs, ch := p.frameSize(), p.channels
-	fade := int64(p.rate) * fadeMillis / 1000
+	c := cutter{src: p, frames: p.frames, rate: p.rate, ch: p.channels, dk: dk}
+	n, _, err := c.cut(ctx, w, kept, 0)
+	return n, err
+}
+
+// cutter is cut for any frame source.
+type cutter struct {
+	src      frameReader
+	frames   int64 // length of the source: for a stream still running, a bound it cannot reach
+	rate, ch int
+	dk       *ducker
+	// guard, when set, is asked before each block [at, at+n) is read;
+	// false stops the cut before that block.
+	guard func(at, n int64) (bool, error)
+}
+
+// errStopped is returned by cutter.cut when its guard stopped it.
+var errStopped = errors.New("render: cut stopped")
+
+// cut writes the source frames of the kept spans from source frame `from`
+// on. It returns the frames written and the source frame it got to: when
+// the guard stops it (errStopped), the first frame not written.
+func (c *cutter) cut(ctx context.Context, w io.Writer, kept []span, from int64) (int64, int64, error) {
+	fs, ch := c.ch*4, c.ch
+	fade := int64(c.rate) * fadeMillis / 1000
 	const blockFrames = 16384
 	buf := make([]byte, blockFrames*fs)
 	scale := func(frame int, g float32) {
@@ -187,23 +225,34 @@ func cut(ctx context.Context, w io.Writer, p *pcmFile, kept []span, dk *ducker) 
 		}
 	}
 	var written int64
+	pos := from
 	for _, k := range kept {
-		start, end := max(k.start, 0), min(k.end, p.frames)
-		if end <= start {
+		start, end := max(k.start, 0), min(k.end, c.frames)
+		if end <= start || end <= from {
 			continue
 		}
 		segLen := end - start
-		fadeIn, fadeOut := start > 0, end < p.frames
-		for done := int64(0); done < segLen; {
+		fadeIn, fadeOut := start > 0, end < c.frames
+		for done := max(from-start, 0); done < segLen; {
 			if err := ctx.Err(); err != nil {
-				return written, err
+				return written, pos, err
 			}
 			n := min(blockFrames, segLen-done)
-			b := buf[:int(n)*fs]
-			if err := p.readFrames(b, start+done); err != nil {
-				return written, fmt.Errorf("render: read cleaned audio: %w", err)
+			pos = start + done
+			if c.guard != nil {
+				ok, err := c.guard(pos, n)
+				if err != nil {
+					return written, pos, err
+				}
+				if !ok {
+					return written, pos, errStopped
+				}
 			}
-			dk.apply(b, start+done, n)
+			b := buf[:int(n)*fs]
+			if err := c.src.readFrames(b, pos); err != nil {
+				return written, pos, fmt.Errorf("render: read cleaned audio: %w", err)
+			}
+			c.dk.apply(b, pos, n)
 			// Only blocks that touch an edge of the span pay for the
 			// per-sample work; the rest is a plain copy.
 			if (fadeIn && done < fade) || (fadeOut && done+n > segLen-fade) {
@@ -222,11 +271,12 @@ func cut(ctx context.Context, w io.Writer, p *pcmFile, kept []span, dk *ducker) 
 				}
 			}
 			if _, err := w.Write(b); err != nil {
-				return written, &sinkError{err}
+				return written, pos, &sinkError{err}
 			}
 			done += n
 			written += n
+			pos = start + done
 		}
 	}
-	return written, nil
+	return written, pos, nil
 }

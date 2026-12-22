@@ -49,9 +49,10 @@ type frameDuck struct {
 }
 
 // newDucker prepares the ducks for a source of `frames` frames at rate with
-// ch channels; speechLUFS sets the tone's level; read gives restore spans
-// their speech level. nil when there is nothing to do.
-func newDucker(ducks []Duck, rate, ch int, speechLUFS float64, frames int64, read func(buf []byte, at int64) error) *ducker {
+// ch channels (for a stream, a bound it will not reach); speechLUFS sets
+// the tone's level; src gives restore spans their speech level. nil when
+// there is nothing to do.
+func newDucker(ducks []Duck, rate, ch int, speechLUFS float64, frames int64, src frameReader) *ducker {
 	if len(ducks) == 0 {
 		return nil
 	}
@@ -79,8 +80,8 @@ func newDucker(ducks []Duck, rate, ch int, speechLUFS float64, frames int64, rea
 	}
 	ducks = rest
 	d := &ducker{rate: rate, ch: ch, fade: int64(duckFade * float64(rate))}
-	if len(keep) > 0 && read != nil {
-		d.restore = newRestorer(keep, rate, ch, frames, read)
+	if len(keep) > 0 && src != nil {
+		d.restore = newRestorer(keep, rate, ch, frames, src)
 	}
 	if speechLUFS > -70 && speechLUFS < 0 {
 		d.toneAmp = math.Sqrt2 * math.Pow(10, (speechLUFS-bleepBelow)/20)

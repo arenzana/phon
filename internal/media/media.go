@@ -529,30 +529,17 @@ func (m *Manager) runAudio(ctx context.Context, payload json.RawMessage) error {
 		}
 		m.ready(j.User, j.Episode, "original", "") // the original can be played while the render runs
 	}
-	work, err := os.MkdirTemp(m.path("tmp"), "render-")
+	oa, err := m.originalAnalysis(ctx, j.Episode, asset)
 	if err != nil {
-		return err
-	}
-	defer os.RemoveAll(work)
-	clean := filepath.Join(work, "clean.w64")
-	cr, err := m.Renderer.Clean(ctx, asset.Path, clean, j.Settings)
-	if err != nil {
-		return fmt.Errorf("clean: %w", err)
+		return fmt.Errorf("analysis: %w", err)
 	}
 	out := m.path("renditions", strconv.FormatInt(j.Episode, 10)+"-"+k+j.Settings.Ext())
-	var silences []render.Range
-	if j.Settings.Trim {
-		// Cut exactly the silences /analysis publishes (the app cuts those).
-		if silences, err = m.publishedSilences(ctx, j.Episode, asset); err != nil {
-			return fmt.Errorf("silences: %w", err)
-		}
-	}
-	er, err := m.Renderer.EditWith(ctx, clean, out, j.Settings, nil, cr.Loudness, silences, ducks...)
+	er, err := m.Renderer.Render(ctx, asset.Path, out, j.Settings, nil, oa, ducks...)
 	if err != nil {
-		return fmt.Errorf("edit: %w", err)
+		return err // "render: …"
 	}
 	settings, _ := json.Marshal(j.Settings)
-	loud, _ := json.Marshal(cr.Loudness)
+	loud, _ := json.Marshal(er.Loudness)
 	r := store.Rendition{EpisodeID: j.Episode, Key: k, Path: out, Bytes: er.Bytes, ContentType: j.Settings.ContentType(),
 		Duration: er.Duration, Settings: settings, Loudness: loud}
 	if len(er.Timeline) != 1 || er.Trimmed > 0 {
@@ -562,7 +549,8 @@ func (m *Manager) runAudio(ctx context.Context, payload json.RawMessage) error {
 		os.Remove(out) // nothing would ever find or prune it
 		return err
 	}
-	log.Info("audio rendered", "seconds", int(er.SourceDuration), "bytes", er.Bytes, "clean_s", int(cr.Wall), "edit_s", int(er.Wall))
+	log.Info("audio rendered", "seconds", int(er.SourceDuration), "bytes", er.Bytes, "render_s", int(er.Wall),
+		"predicted_lufs", er.Predicted, "measured_lufs", er.Loudness.I, "passes", er.Passes)
 	m.ready(j.User, j.Episode, "ready", k)
 	m.Prune()
 	return nil

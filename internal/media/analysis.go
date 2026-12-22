@@ -219,9 +219,11 @@ func (m *Manager) AnalysisOf(userID, episodeID int64, playing bool) (*Analysis, 
 		WordSpans: m.WordSpans(userID, episodeID)}, nil
 }
 
-// publishedSilences is the silence map /analysis publishes for the episode,
-// analysing the original first when that has not happened yet.
-func (m *Manager) publishedSilences(ctx context.Context, episodeID int64, asset store.Asset) ([]render.Range, error) {
+// originalAnalysis is the analysis /analysis publishes for the episode,
+// analysing the original first when that has not happened yet. Renders take
+// from it the silences they trim (the app cuts those), the hum to notch and
+// the loudness their gain is predicted from.
+func (m *Manager) originalAnalysis(ctx context.Context, episodeID int64, asset store.Asset) (*render.OriginalAnalysis, error) {
 	a, _, ok := m.analysisFor(episodeID)
 	if !ok {
 		oa, err := m.Renderer.AnalyzeOriginal(ctx, asset.Path)
@@ -233,11 +235,11 @@ func (m *Manager) publishedSilences(ctx context.Context, episodeID int64, asset 
 			AssetSHA256: asset.SHA256, Duration: oa.Duration, Data: data}); err != nil {
 			return nil, err
 		}
-		return append([]render.Range{}, oa.Silences...), nil
+		return oa, nil
 	}
 	var oa render.OriginalAnalysis
 	if err := json.Unmarshal(a.Data, &oa); err != nil {
 		return nil, err
 	}
-	return append([]render.Range{}, oa.Silences...), nil
+	return &oa, nil
 }

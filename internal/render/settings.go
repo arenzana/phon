@@ -3,19 +3,24 @@
 // Package render is Phon's server-side audio processing: it turns a
 // downloaded episode into the rendition one user asked for.
 //
-// A render has two stages.
+// A render does two things, which the code calls stages.
 //
 // Clean (stage 1) is everything that neither changes the timeline nor depends
 // on the loudness target: resample to 48 kHz, optional mono, high-pass, hum
 // notches, noise reduction, voice EQ, de-esser, compressor. The loudness of
-// the result is measured at the end of the same pass and the audio is written
-// as float PCM in a W64 file. Every user of an episode who picks the same
-// cleaning options shares this file (see Settings.CleanKey).
+// the result is measured in the same pass.
 //
-// Edit (stage 2) is one cheap streaming pass over that file: find silences,
-// drop them and any skipped ranges (chapters, ads, jingles) while recording
-// which source ranges were kept (the Timeline), apply one static gain plus a
-// limiter to reach the loudness target, and encode.
+// Edit (stage 2) drops silences and any skipped ranges (chapters, ads,
+// jingles) while recording which source ranges were kept (the Timeline),
+// treats word spans, applies one static gain plus a limiter to reach the
+// loudness target, and encodes.
+//
+// The server runs both in one pass (Render): the cleaning ffmpeg streams
+// float PCM through the cutter into the encoder, with no intermediate file.
+// The gain is chosen before the first frame is encoded, from the original's
+// analysis plus what the chain does to the loudness of a few excerpts, and
+// checked against the measurement at the end. Clean and Edit remain as
+// separate calls, with a W64 file between them, for tests and tools.
 //
 // Two decisions from the Phase 0 spike are built in: loudness is measured with
 // ebur128 and corrected with a static gain and alimiter (never loudnorm), and
