@@ -2,7 +2,7 @@
 import { markFade } from './fx';
 import { Show } from 'solid-js';
 import type { Episode } from '../api';
-import { effective } from '../screens/player/cleanup';
+import { bleepMode } from '../screens/player/sound';
 import { t } from '../i18n';
 
 /**
@@ -13,7 +13,7 @@ import { t } from '../i18n';
 export function Swearing(p: { e: Episode }) {
   const n = () => p.e.profanity_count ?? 0;
   const label = () => {
-    const mode = effective(p.e.show_id).bleep;
+    const mode = bleepMode(p.e.show_id);
     return mode === 'mute' || mode === 'bleep' ? t('player.swearing.bleeped', { n: n() }) : t('player.swearing', { n: n() });
   };
   return (

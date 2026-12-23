@@ -96,7 +96,6 @@ type config struct {
 	MasterKey                []byte
 	InsecureCookies, Podping bool
 	IndexKey, IndexSecret    string
-	RNNoiseModel             string
 	VAPID                    push.Keys
 	// APNs for the native app (token-based .p8 key); all optional.
 	APNsKey                        []byte
@@ -110,6 +109,9 @@ type config struct {
 	// UnfollowedMedia: what housekeeping does with the media files of shows
 	// nobody has followed for a week: off | dry-run (log only) | on.
 	UnfollowedMedia string
+	// LegacyRenditions: what housekeeping does with renditions other than
+	// the standard one (the sound redesign): off | dry-run (log only) | on.
+	LegacyRenditions string
 }
 
 // defaultWorkers is the backlog workers for renders and for analyses when
@@ -147,29 +149,34 @@ func loadConfig() (config, error) {
 	}
 	store.WorkerToken = strings.TrimSpace(envx.Get("PHON_WORKER_TOKEN"))
 	c := config{
-		Addr:            env("PHON_ADDR", ":8080"),
-		DataDir:         env("PHON_DATA", "./data"),
-		Origin:          strings.TrimRight(env("PHON_ORIGIN", "http://localhost:8080"), "/"),
-		SetupToken:      envx.Get("PHON_SETUP_TOKEN"),
-		Podping:         env("PHON_PODPING", "on") != "off",
-		IndexKey:        os.Getenv("PODCASTINDEX_KEY"),
-		IndexSecret:     os.Getenv("PODCASTINDEX_SECRET"),
-		RNNoiseModel:    envx.Get("PHON_RNNOISE_MODEL"),
-		VAPID:           push.Keys{Public: envx.Get("PHON_VAPID_PUBLIC"), Private: envx.Get("PHON_VAPID_PRIVATE")},
-		APNsKey:         []byte(strings.ReplaceAll(envx.Get("PHON_APNS_KEY"), `\n`, "\n")),
-		APNsKeyID:       envx.Get("PHON_APNS_KEY_ID"),
-		APNsTeam:        env("PHON_APNS_TEAM_ID", "76L847LW9X"),
-		APNsTopic:       env("PHON_APNS_TOPIC", "fm.phon.app"),
-		PushRelay:       env("PHON_PUSH_RELAY", "on") != "off",
-		PushRelayURL:    strings.TrimRight(env("PHON_PUSH_RELAY_URL", relayclient.DefaultBaseURL), "/"),
-		PushRelayID:     envx.Get("PHON_PUSH_RELAY_ID"),
-		PushRelaySecret: envx.Get("PHON_PUSH_RELAY_SECRET"),
-		UnfollowedMedia: strings.ToLower(strings.TrimSpace(env("PHON_UNFOLLOWED_MEDIA", media.UnfollowedDryRun))),
+		Addr:             env("PHON_ADDR", ":8080"),
+		DataDir:          env("PHON_DATA", "./data"),
+		Origin:           strings.TrimRight(env("PHON_ORIGIN", "http://localhost:8080"), "/"),
+		SetupToken:       envx.Get("PHON_SETUP_TOKEN"),
+		Podping:          env("PHON_PODPING", "on") != "off",
+		IndexKey:         os.Getenv("PODCASTINDEX_KEY"),
+		IndexSecret:      os.Getenv("PODCASTINDEX_SECRET"),
+		VAPID:            push.Keys{Public: envx.Get("PHON_VAPID_PUBLIC"), Private: envx.Get("PHON_VAPID_PRIVATE")},
+		APNsKey:          []byte(strings.ReplaceAll(envx.Get("PHON_APNS_KEY"), `\n`, "\n")),
+		APNsKeyID:        envx.Get("PHON_APNS_KEY_ID"),
+		APNsTeam:         env("PHON_APNS_TEAM_ID", "76L847LW9X"),
+		APNsTopic:        env("PHON_APNS_TOPIC", "fm.phon.app"),
+		PushRelay:        env("PHON_PUSH_RELAY", "on") != "off",
+		PushRelayURL:     strings.TrimRight(env("PHON_PUSH_RELAY_URL", relayclient.DefaultBaseURL), "/"),
+		PushRelayID:      envx.Get("PHON_PUSH_RELAY_ID"),
+		PushRelaySecret:  envx.Get("PHON_PUSH_RELAY_SECRET"),
+		UnfollowedMedia:  strings.ToLower(strings.TrimSpace(env("PHON_UNFOLLOWED_MEDIA", media.UnfollowedDryRun))),
+		LegacyRenditions: strings.ToLower(strings.TrimSpace(env("PHON_LEGACY_RENDITIONS", media.LegacyDryRun))),
 	}
 	switch c.UnfollowedMedia {
 	case media.UnfollowedOff, media.UnfollowedDryRun, media.UnfollowedOn:
 	default:
 		return c, fmt.Errorf("PHON_UNFOLLOWED_MEDIA must be off, dry-run or on, not %q", c.UnfollowedMedia)
+	}
+	switch c.LegacyRenditions {
+	case media.LegacyOff, media.LegacyDryRun, media.LegacyOn:
+	default:
+		return c, fmt.Errorf("PHON_LEGACY_RENDITIONS must be off, dry-run or on, not %q", c.LegacyRenditions)
 	}
 	if f := envx.Get("PHON_APNS_KEY_FILE"); f != "" && len(c.APNsKey) == 0 {
 		b, err := os.ReadFile(f)
@@ -343,7 +350,7 @@ func run(log *slog.Logger) error {
 	fetchClient := safehttp.NewClient(safehttp.Options{Timeout: 60 * time.Second, AllowPrivate: allowPrivate})
 	downloadClient := safehttp.NewClient(safehttp.Options{Timeout: 30 * time.Minute, MaxRedirects: safehttp.MediaRedirects, AllowPrivate: allowPrivate})
 
-	med := &media.Manager{Store: st, Jobs: runner, Renderer: &render.Renderer{RNNoiseModel: cfg.RNNoiseModel, Log: log},
+	med := &media.Manager{Store: st, Jobs: runner, Renderer: &render.Renderer{Log: log},
 		Client: downloadClient, Dir: filepath.Join(cfg.DataDir, "media"), Log: log, Changed: hub.Notify,
 		AudioWorkers: cfg.AudioWorkers, AnalysisWorkers: cfg.AnalysisWorkers,
 		AudioReady: func(u, e int64, state, key string) {
@@ -359,7 +366,6 @@ func run(log *slog.Logger) error {
 		log.Info("media workers", "audio", audio, "analysis", analysis, "kept_for_play", 1)
 	}
 	st.EpisodeChanged = hub.Notify
-	st.TranscriptSaved = med.TranscriptChanged
 	// Live player updates: every stored piece of an episode, download
 	// progress and failures reach everyone who has the episode or its show.
 	episodeEvent := func(e events.Episode) {
@@ -398,7 +404,7 @@ func run(log *slog.Logger) error {
 	}
 	// The App Review demo account (opt-in: an admin sets it up in /admin).
 	demo := &appreview.Manager{Store: st, Log: log, Changed: hub.Notify}
-	var lastDry struct {
+	var lastDry, lastLegacy struct {
 		n int
 		b int64
 	}
@@ -412,6 +418,12 @@ func run(log *slog.Logger) error {
 		} else if cfg.UnfollowedMedia == media.UnfollowedDryRun && (n != lastDry.n || b != lastDry.b) {
 			lastDry.n, lastDry.b = n, b // logged when it changes, not every five minutes
 			log.Info("housekeeping: dry run: would remove media of shows nobody follows", "episodes", n, "bytes", b)
+		}
+		if n, b := med.PruneLegacyRenditions(cfg.LegacyRenditions); cfg.LegacyRenditions == media.LegacyOn && n > 0 {
+			log.Info("housekeeping: removed legacy renditions", "renditions", n, "freed_bytes", b)
+		} else if cfg.LegacyRenditions == media.LegacyDryRun && (n != lastLegacy.n || b != lastLegacy.b) {
+			lastLegacy.n, lastLegacy.b = n, b // logged when it changes, not every five minutes
+			log.Info("housekeeping: dry run: would remove legacy renditions", "renditions", n, "bytes", b)
 		}
 		med.Prune()
 		if r, a := med.PruneStale(); r+a > 0 {
@@ -518,7 +530,11 @@ func run(log *slog.Logger) error {
 	}
 	srv := &api.Server{
 		UnfollowedMedia: cfg.UnfollowedMedia,
-		Store:           st, Hub: hub, Log: log,
+		LegacyRenditions: func() (string, []store.LegacyRendition, error) {
+			l, err := med.LegacyRenditions(100000)
+			return cfg.LegacyRenditions, l, err
+		},
+		Store: st, Hub: hub, Log: log,
 		UserID: func(r *http.Request) (int64, bool) {
 			u, ok := auth.UserFrom(r.Context())
 			return u.ID, ok

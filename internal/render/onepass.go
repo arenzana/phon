@@ -10,7 +10,6 @@ import (
 	"math"
 	"os"
 	"strconv"
-	"strings"
 	"time"
 )
 
@@ -64,9 +63,6 @@ const (
 func (r *Renderer) Render(ctx context.Context, in, out string, s Settings, skips []Range, oa *OriginalAnalysis, ducks ...Duck) (*RenderResult, error) {
 	began := time.Now()
 	if err := s.Validate(); err != nil {
-		return nil, err
-	}
-	if err := r.checkModel(s); err != nil {
 		return nil, err
 	}
 	if oa == nil {
@@ -144,23 +140,6 @@ func humFor(s Settings, auto []int) []int {
 	return nil
 }
 
-// checkModel checks the RNNoise model when the settings need it.
-func (r *Renderer) checkModel(s Settings) error {
-	if s.Denoise != "rnnoise" {
-		return nil
-	}
-	if r.RNNoiseModel == "" {
-		return ErrRNNoiseModel
-	}
-	if st, err := os.Stat(r.RNNoiseModel); err != nil || st.IsDir() {
-		return fmt.Errorf("%w: %q not found", ErrRNNoiseModel, r.RNNoiseModel)
-	}
-	if strings.ContainsAny(r.RNNoiseModel, "'") {
-		return fmt.Errorf("%w: path %q contains a quote", ErrRNNoiseModel, r.RNNoiseModel)
-	}
-	return nil
-}
-
 // renderPass runs the two ffmpegs once and writes part. skips alone give
 // Trimmed its reference; cuts are skips plus trimmed silences.
 func (r *Renderer) renderPass(ctx context.Context, in, part string, s Settings, hum []int, skips, cuts []Range,
@@ -173,7 +152,7 @@ func (r *Renderer) renderPass(ctx context.Context, in, part string, s Settings, 
 	kill := func() { killed = true; stop() }
 
 	clean, cleanLog := r.command(ctx, "-i", fileArg(in), "-vn", "-map", "0:a:0",
-		"-af", cleanChain(s, hum, r.RNNoiseModel)+","+cleanMeasure,
+		"-af", cleanChain(s, hum)+","+cleanMeasure,
 		"-c:a", "pcm_f32le", "-f", "w64", "pipe:1")
 	stdout, err := clean.StdoutPipe()
 	if err != nil {

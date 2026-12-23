@@ -8,6 +8,8 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
@@ -52,47 +54,59 @@ func setAudio(t *testing.T, st *store.Store, user int64, audio string) {
 	}
 }
 
-// A render whose settings nobody resolves to any more is skipped when it
-// runs; one that another listener of the episode still wants is kept.
+// setSound patches a user's default sound settings (settings_patch).
+func setSound(t *testing.T, st *store.Store, user int64, patch string) {
+	t.Helper()
+	raw := json.RawMessage(patch)
+	if err := st.UpdateUser(user, store.UserPatch{SettingsPatch: &raw}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A standard render nobody wants any more (everyone who has the episode
+// turned sound processing off) is skipped when it runs; one another
+// listener of the episode still wants is kept.
 func TestObsoleteRenders(t *testing.T) {
 	st, m, ep, us := scheduleFixture(t, "a", "b")
 	a, b := us[0], us[1]
 	for _, u := range us {
 		st.SetState(u, ep, store.StateQueued, 0)
 	}
-	def := render.DefaultSettings()
-	k := m.key(ep, def)
-	job := audioJob{Episode: ep, User: a, Settings: def}
-	if m.obsolete(job, k) {
+	k := render.StandardKey()
+	job := audioJob{Episode: ep, User: a}
+	if m.obsolete(job) {
 		t.Fatal("the requester still wants it")
 	}
-	if m.obsolete(audioJob{Episode: ep, Settings: def}, k) {
+	if m.obsolete(audioJob{Episode: ep}) {
 		t.Fatal("a job for nobody in particular is always kept")
 	}
 
-	setAudio(t, st, a, `{"deess":false}`)
-	if m.obsolete(job, k) {
-		t.Fatal("b still resolves to the key: kept")
+	setSound(t, st, a, `{"sound_processing":false}`)
+	if m.obsolete(job) {
+		t.Fatal("b still has processing on: kept")
 	}
-	setAudio(t, st, b, `{"clarity":false}`)
-	if !m.obsolete(job, k) {
-		t.Fatal("nobody wants the key: skipped")
+	setSound(t, st, b, `{"sound_processing":false}`)
+	if !m.obsolete(job) {
+		t.Fatal("nobody wants it: skipped")
 	}
-	// b takes the default again, but no longer has the episode queued or prepared.
-	setAudio(t, st, b, `{}`)
+	// b turns it on again, but no longer has the episode queued or prepared.
+	setSound(t, st, b, `{"sound_processing":true}`)
 	st.SetState(b, ep, store.StateDismissed, 0)
-	if !m.obsolete(job, k) {
+	if !m.obsolete(job) {
 		t.Fatal("b does not have the episode queued: skipped")
 	}
-	// Processing off is not the key either.
-	setAudio(t, st, a, `{"hum":"off","rumble":0,"denoise":"off","clarity":false,"deess":false,"compress":false,"mono":false,"trim":false,"loudness":0,"bleep":"off"}`)
-	if !m.obsolete(job, k) {
-		t.Fatal("processing off: skipped")
+	// The old audio settings no longer matter.
+	setAudio(t, st, a, `{"deess":false}`)
+	setSound(t, st, a, `{"sound_processing":false}`)
+	if !m.obsolete(job) {
+		t.Fatal("old settings selected a render")
 	}
+	// An old job (with its settings) is the same job.
+	old := audioJob{Episode: ep, User: a, Settings: &render.Settings{Hum: "off", Mono: true}}
 
 	// Run it: done at once, without downloading anything (the enclosure
 	// address does not exist) and without a rendition.
-	payload, _ := json.Marshal(job)
+	payload, _ := json.Marshal(old)
 	if err := m.runAudio(context.Background(), payload); err != nil {
 		t.Fatalf("obsolete run: %v", err)
 	}
@@ -145,19 +159,14 @@ func TestStatusRenderPriority(t *testing.T) {
 		t.Fatalf("a play raises the queued render: %+v", js)
 	}
 
-	// Another user's own settings: a background status never queues at play priority.
+	// Another user, with other old audio settings: still the one standard
+	// render per episode, not a second job.
 	setAudio(t, st, web2, `{"deess":false}`)
 	if _, err := m.InfoAt(web2, ep, false, true); err != nil {
 		t.Fatal(err)
 	}
-	var low int
-	for _, j := range audioJobs(st) {
-		if j.Priority == PrioBacklog {
-			low++
-		}
-	}
-	if low != 1 {
-		t.Fatalf("second user's background render: %+v", audioJobs(st))
+	if js := audioJobs(st); len(js) != 1 || js[0].Priority != PrioPlay {
+		t.Fatalf("second user's background status: %+v", js)
 	}
 }
 
@@ -175,5 +184,88 @@ func TestPlayWorkers(t *testing.T) {
 	}
 	if total, reserved := m2.Jobs.Workers(JobAnalysis); total != 2 || reserved != 1 {
 		t.Fatalf("analysis: %d workers, %d for plays", total, reserved)
+	}
+}
+
+// The standard rendition is queued after the download only for someone who
+// has the episode (Inbox, Queue or prepared), plays on the web and has
+// sound processing on for the show; and once per episode.
+func TestStandardRenderGating(t *testing.T) {
+	st, m, ep, us := scheduleFixture(t, "web", "native", "off")
+	web, native, off := us[0], us[1], us[2]
+	st.SeenDevice(web, "browser", "server")
+	st.SeenDevice(native, "iphone", "device")
+	st.SeenDevice(off, "browser-2", "server")
+	setSound(t, st, off, `{"sound_processing":false}`)
+	for _, u := range us {
+		if e, _ := st.EpisodeFor(u, ep); e.State != "inbox" {
+			t.Fatalf("fixture: user %d has the episode as %q", u, e.State)
+		}
+	}
+	p := filepath.Join(m.Dir, "assets", "1.mp3")
+	os.WriteFile(p, []byte("x"), 0o600)
+	st.PutAsset(store.Asset{EpisodeID: ep, Path: p, Bytes: 1, SHA256: "h", ContentType: "audio/mpeg"})
+
+	// The web user turned it off for this show; the others are native only or off.
+	st.UpdateSubscription(web, show(t, st, ep), store.SubscriptionPatch{SoundProcessing: store.OptionalJSON{Set: true, Raw: []byte(`false`)}})
+	m.renderAfterDownload(ep)
+	if js := audioJobs(st); len(js) != 0 {
+		t.Fatalf("nobody on the web with processing on: %d renders", len(js))
+	}
+	// Back to the default (on), but the episode is dismissed: not wanted.
+	st.UpdateSubscription(web, show(t, st, ep), store.SubscriptionPatch{SoundProcessing: store.OptionalJSON{Set: true, Raw: []byte(`null`)}})
+	st.SetState(web, ep, store.StateDismissed, 0)
+	m.renderAfterDownload(ep)
+	if js := audioJobs(st); len(js) != 0 {
+		t.Fatalf("dismissed: %d renders", len(js))
+	}
+	st.SetState(web, ep, store.StateQueued, 0)
+	m.renderAfterDownload(ep)
+	m.renderAfterDownload(ep)
+	if err := m.PrepareAt(web, ep, PrioNew); err != nil {
+		t.Fatal(err)
+	}
+	if js := audioJobs(st); len(js) != 1 || js[0].Priority != PrioNew {
+		t.Fatalf("web, processing on: %+v", js)
+	}
+	// The native user's prepare never queues one.
+	if err := m.PrepareAt(native, ep, PrioPlay); err != nil {
+		t.Fatal(err)
+	}
+	if js := audioJobs(st); len(js) != 1 || js[0].Priority != PrioNew {
+		t.Fatalf("native prepare: %+v", js)
+	}
+}
+
+func show(t *testing.T, st *store.Store, ep int64) int64 {
+	t.Helper()
+	users, _ := st.EpisodeListeners(ep)
+	e, err := st.EpisodeFor(users[0], ep)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return e.ShowID
+}
+
+// The analysis job, once the original is stored and analysed, queues the
+// standard rendition for a web listener with processing on: ready before
+// the first tap.
+func TestAnalysisQueuesStandardRender(t *testing.T) {
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		t.Skip("ffmpeg not installed")
+	}
+	st, m, ep, us := scheduleFixture(t, "web")
+	st.SeenDevice(us[0], "browser", "server")
+	p := filepath.Join(m.Dir, "assets", "1.mp3")
+	if out, err := exec.Command("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=300:duration=3", "-b:a", "64k", p).CombinedOutput(); err != nil {
+		t.Fatalf("ffmpeg: %v %s", err, out)
+	}
+	st.PutAsset(store.Asset{EpisodeID: ep, Path: p, Bytes: 1, SHA256: "h", ContentType: "audio/mpeg"})
+	payload, _ := json.Marshal(analysisJob{Episode: ep, User: us[0]})
+	if err := m.runAnalysis(context.Background(), payload); err != nil {
+		t.Fatal(err)
+	}
+	if js := audioJobs(st); len(js) != 1 || js[0].Priority != PrioNew {
+		t.Fatalf("after the analysis: %+v", js)
 	}
 }

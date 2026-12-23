@@ -3,20 +3,19 @@
 export default {
   // Sound pane (Sound, speed and sleep). Section labels are shown in capitals by CSS; write them in normal case.
   'player.audio.speed': 'Speed',
-  // Section with the audio clean-up tiles.
+  // Section with the Sound processing and Skip silences switches.
   'player.audio.cleanup': 'Sound',
   'player.audio.sleep': 'Sleep',
   // Sleep timer choices; the minute choices are formatted durations.
   'player.audio.sleep.off': 'Off',
   // Stop at the end of the current chapter.
   'player.audio.sleep.chapter': 'Chapter',
-  // Sound tiles. Two lines at most on a phone.
-  'player.audio.tile.voice': 'Voice boost',
-  'player.audio.tile.hum': 'Remove hum',
-  'player.audio.tile.bass': 'Less bass',
-  'player.audio.tile.level': 'Even volume',
-  'player.audio.tile.silence': 'Trim silence',
-  'player.audio.tile.mono': 'Mono',
+  // Sound panel switches, per show. The note is one short line under the name.
+  'player.audio.processing': 'Sound processing',
+  'player.audio.processing.note': 'Removes hum and rumble, evens out the volume',
+  // Jump over pauses in speech while playing; nothing is cut from the file.
+  'player.audio.skipSilences': 'Skip silences',
+  'player.audio.skipSilences.note': 'Jumps over pauses in speech',
   // Toasts when the playing episode leaves the Queue.
   'player.toast.played': 'Marked as played',
   'player.toast.removed': 'Removed from Queue',

@@ -44,8 +44,15 @@ type Subscription struct {
 	RememberSkips bool            `json:"remember_skips"`
 	Notify        bool            `json:"notify"`
 	Audio         json.RawMessage `json:"audio,omitempty"` // null = user default
-	Tags          []string        `json:"tags"`
-	SubscribedAt  int64           `json:"subscribed_at"`
+	// SoundProcessing and SkipSilences are the show's own values (null =
+	// follow the person's default); the Effective ones are resolved against
+	// the default, so clients need not repeat the fallback.
+	SoundProcessing          *bool    `json:"sound_processing"`
+	SkipSilences             *bool    `json:"skip_silences"`
+	EffectiveSoundProcessing bool     `json:"effective_sound_processing"`
+	EffectiveSkipSilences    bool     `json:"effective_skip_silences"`
+	Tags                     []string `json:"tags"`
+	SubscribedAt             int64    `json:"subscribed_at"`
 	// Prepare is "Prepare new episodes": auto (learned), always or never.
 	Prepare string `json:"prepare"`
 	// PlayShare is the learned share of new episodes this person plays,
@@ -122,8 +129,12 @@ type SubscriptionPatch struct {
 	RememberSkips *bool        `json:"remember_skips"`
 	Notify        *bool        `json:"notify"`
 	Audio         OptionalJSON `json:"audio"` // JSON null clears the override
-	Tags          *[]string    `json:"tags"`
-	Prepare       *string      `json:"prepare"`
+	// SoundProcessing and SkipSilences: true, false, or null to follow the
+	// person's default.
+	SoundProcessing OptionalJSON `json:"sound_processing"`
+	SkipSilences    OptionalJSON `json:"skip_silences"`
+	Tags            *[]string    `json:"tags"`
+	Prepare         *string      `json:"prepare"`
 }
 
 // OptionalJSON tells "absent" from "null" in a PATCH body: a pointer would
@@ -161,6 +172,24 @@ func (s *Store) UpdateSubscription(userID, showID int64, p SubscriptionPatch) er
 				return fmt.Errorf("audio settings are not valid JSON")
 			}
 			add("audio", a)
+		}
+		for _, f := range []struct {
+			col string
+			v   OptionalJSON
+		}{{"sound_processing", p.SoundProcessing}, {"skip_silences", p.SkipSilences}} {
+			if !f.v.Set {
+				continue
+			}
+			switch strings.TrimSpace(string(f.v.Raw)) {
+			case "null":
+				add(f.col, nil)
+			case "true":
+				add(f.col, 1)
+			case "false":
+				add(f.col, 0)
+			default:
+				return fmt.Errorf("%s must be true, false or null", f.col)
+			}
 		}
 		if p.Tags != nil {
 			b, _ := json.Marshal(cleanTags(*p.Tags))
@@ -203,21 +232,32 @@ func cleanTags(in []string) []string {
 	return out
 }
 
-const showCols = `s.id, s.title, s.author, s.description, s.link, s.image_url, s.language, s.medium, s.private, s.palette, s.meta,
+var showCols = `s.id, s.title, s.author, s.description, s.link, s.image_url, s.language, s.medium, s.private, s.palette, s.meta,
 	s.last_episode_at, s.last_error,
 	(SELECT count(*) FROM episodes e WHERE e.show_id = s.id AND e.gone = 0),
 	(SELECT count(*) FROM episodes e WHERE e.show_id = s.id AND e.gone = 0
 		AND NOT EXISTS (SELECT 1 FROM user_episodes ue WHERE ue.user_id = sub.user_id AND ue.episode_id = e.id AND ue.state IN ('played', 'dismissed'))),
-	sub.sends_to_queue, sub.remember_skips, sub.notify, sub.audio, sub.tags, sub.created_at, sub.prepare, sub.user_id`
+	sub.sends_to_queue, sub.remember_skips, sub.notify, sub.audio, sub.tags, sub.created_at, sub.prepare, sub.user_id,
+	sub.sound_processing, sub.skip_silences, ` +
+	effectiveSound("sub", "sub.user_id", "sound_processing", DefaultSoundProcessing) + `, ` +
+	effectiveSound("sub", "sub.user_id", "skip_silences", DefaultSkipSilences)
 
 func scanShow(row interface{ Scan(...any) error }, withDetail bool) (Show, error) {
 	var sh Show
 	var palette, meta, audio, tags string
+	var proc, skip sql.NullBool
 	err := row.Scan(&sh.ID, &sh.Title, &sh.Author, &sh.Description, &sh.Link, &sh.ImageURL, &sh.Language, &sh.Medium, &sh.Private,
 		&palette, &meta, &sh.LastEpisodeAt, &sh.LastError, &sh.Episodes, &sh.Unplayed,
-		&sh.SendsToQueue, &sh.RememberSkips, &sh.Notify, &audio, &tags, &sh.SubscribedAt, &sh.Prepare, &sh.userID)
+		&sh.SendsToQueue, &sh.RememberSkips, &sh.Notify, &audio, &tags, &sh.SubscribedAt, &sh.Prepare, &sh.userID,
+		&proc, &skip, &sh.EffectiveSoundProcessing, &sh.EffectiveSkipSilences)
 	if err != nil {
 		return sh, err
+	}
+	if proc.Valid {
+		sh.SoundProcessing = &proc.Bool
+	}
+	if skip.Valid {
+		sh.SkipSilences = &skip.Bool
 	}
 	if palette != "" {
 		sh.Palette = json.RawMessage(palette)

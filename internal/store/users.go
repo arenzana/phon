@@ -142,8 +142,28 @@ func (s *Store) updateSettingsTx(tx *sql.Tx, id int64, p UserPatch) error {
 		if settings, err = decodeObject(*p.Settings); err != nil {
 			return err
 		}
+		// Clients that send the whole object (native builds up to 326)
+		// predate sound_processing and skip_silences, so whatever they
+		// carry is an echo, possibly stale: keep the stored values and
+		// stamps. Only settings_patch changes these two keys.
+		cur, cerr := decodeObject([]byte(curJSON))
+		if cerr != nil {
+			cur = map[string]any{}
+		}
+		oldTimes := times
 		times = map[string]any{}
+		for _, k := range soundKeys {
+			delete(settings, k)
+		}
 		leafTimes(times, settings, now, "")
+		for _, k := range soundKeys {
+			if v, ok := cur[k]; ok {
+				settings[k] = v
+			}
+			if t, ok := oldTimes[k]; ok {
+				times[k] = t
+			}
+		}
 	} else {
 		if settings, err = decodeObject([]byte(curJSON)); err != nil {
 			settings = map[string]any{}
@@ -153,6 +173,9 @@ func (s *Store) updateSettingsTx(tx *sql.Tx, id int64, p UserPatch) error {
 		patch, err := decodeObject(*p.SettingsPatch)
 		if err != nil {
 			return fmt.Errorf("settings_patch must be a JSON object")
+		}
+		if err := checkSoundKeys(patch); err != nil {
+			return err
 		}
 		at := p.SettingsAt
 		if at <= 0 || at > now+60_000 { // unset, or a clock running ahead
@@ -167,4 +190,19 @@ func (s *Store) updateSettingsTx(tx *sql.Tx, id int64, p UserPatch) error {
 	t, _ := json.Marshal(times)
 	_, err = tx.Exec(`UPDATE users SET settings = ?, settings_times = ? WHERE id = ?`, string(b), string(t), id)
 	return err
+}
+
+// checkSoundKeys: sound_processing and skip_silences are booleans (null in
+// a patch removes the key: the server's default again).
+var soundKeys = []string{"sound_processing", "skip_silences"}
+
+func checkSoundKeys(settings map[string]any) error {
+	for _, k := range soundKeys {
+		if v, ok := settings[k]; ok && v != nil {
+			if _, isBool := v.(bool); !isBool {
+				return fmt.Errorf("settings.%s must be true or false", k)
+			}
+		}
+	}
+	return nil
 }

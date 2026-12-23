@@ -335,6 +335,28 @@ async function upgrade(d: Download) {
   pump();
 }
 const upgradeChecked = new Map<number, number>();
+/** After Sound processing changed: check every finished download against the server at the next sync. */
+export function recheckDownloads() { upgradeChecked.clear(); }
+
+/** The file a status selects: the rendition's key, or 'original'. */
+const fileKey = (st: AudioStatus | undefined) => (st?.state === 'ready' && st.rendition ? st.rendition.key : 'original');
+
+/**
+ * What to do with a finished download given the server's status now:
+ * 'replace' when the server selects another file (Sound processing turned on
+ * and its rendition ready, turned off, a new std1, or a trimmed download made
+ * by an older version, whose key the server no longer serves); 'status' when
+ * only the stored status needs the server's silence map; null otherwise.
+ */
+export function downloadCheck(stored: AudioStatus | undefined, now: AudioStatus | null): 'replace' | 'status' | null {
+  if (!stored || !now) return null;
+  if ((now.state === 'ready' || now.state === 'original') && fileKey(now) !== fileKey(stored)) {
+    // A ready rendition replaces the original only once it exists; turning processing off replaces at once.
+    if (now.state === 'ready' || now.processing === 'off' || now.error) return 'replace';
+  }
+  if (now.silences_v !== undefined && (now.silences_v !== stored.silences_v || JSON.stringify(now.silences ?? []) !== JSON.stringify(stored.silences ?? []))) return 'status';
+  return null;
+}
 
 async function fail(id: number, error: string) {
   const d = mem[id];
@@ -696,12 +718,18 @@ export async function autoDownload(queue: Episode[], _played: Set<number>, on: b
     // A failure is retried after ten minutes; a pause is left alone.
     if (d?.state === 'failed' && now - (d.queued_at ?? 0) > 10 * 60_000) { await set({ ...d, state: 'queued', error: undefined, queued_at: now }); pump(); continue; }
     if (wantsAuto(d, declined.has(ep.id))) await download(ep);
-    // A downloaded original: is its rendition ready yet? (The SSE event covers
-    // an open app; this catches what happened while it was closed.)
-    else if (d.state === 'done' && d.status?.state === 'original' && d.status?.processing !== 'off' && now - (upgradeChecked.get(ep.id) ?? 0) > 30 * 60_000) {
+    // A finished download: does the server select another file now (its
+    // rendition ready, Sound processing changed, a legacy trimmed copy), or
+    // has the silence map arrived? (The SSE event covers an open app; this
+    // catches what happened while it was closed.)
+    else if (d.state === 'done' && d.status && now - (upgradeChecked.get(ep.id) ?? 0) > 30 * 60_000) {
       upgradeChecked.set(ep.id, now);
       const st = await get<AudioStatus>(`/api/episodes/${ep.id}/audio/status?background=1`).catch(() => null);
-      if (st?.state === 'ready' && mem[ep.id]?.state === 'done') await upgrade(mem[ep.id]);
+      const cur = mem[ep.id];
+      if (cur?.state !== 'done') continue;
+      const what = downloadCheck(cur.status, st);
+      if (what === 'replace') await upgrade(cur);
+      else if (what === 'status' && st) await set({ ...cur, status: { ...cur.status!, silences: st.silences, silences_v: st.silences_v } });
     }
   }
 }

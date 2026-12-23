@@ -151,17 +151,22 @@ func TestAudioPipeline(t *testing.T) {
 	if s, _ := m.Info(user, ep); s.ETag != etag {
 		t.Fatalf("status etag %q, served %q", s.ETag, etag)
 	}
-	// Which settings made it, and from where (the Sound panel edits that layer).
-	if s, _ := m.Info(user, ep); s.SettingsFrom != "default" || s.Settings == nil || s.Key != s.Rendition.Key {
-		t.Fatalf("settings: from %q key %q rendition %q", s.SettingsFrom, s.Key, s.Rendition.Key)
+	// The standard rendition: its key, no timeline (never trimmed), the
+	// silence map, and where sound_processing came from.
+	if s, _ := m.Info(user, ep); s.SettingsFrom != "default" || s.Settings == nil || s.Key != render.StandardKey() ||
+		s.Rendition.Key != render.StandardKey() || s.Rendition.Timeline != nil || s.Silences == nil || s.SilencesV != render.SilenceMapVersion {
+		t.Fatalf("status: %+v", s)
 	}
-	if err := st.UpdateSubscription(other, show, store.SubscriptionPatch{Audio: store.OptionalJSON{Set: true, Raw: []byte(`{}`)}}); err != nil {
+	if b, _ := json.Marshal(func() Status { s, _ := m.Info(user, ep); return s }()); strings.Contains(string(b), `"timeline"`) || !strings.Contains(string(b), `"silences":[`) {
+		t.Fatalf("status JSON: %s", b)
+	}
+	if err := st.UpdateSubscription(other, show, store.SubscriptionPatch{SoundProcessing: store.OptionalJSON{Set: true, Raw: []byte(`true`)}}); err != nil {
 		t.Fatal(err)
 	}
 	if s, _ := m.Info(other, ep); s.SettingsFrom != "show" {
-		t.Fatalf("show override: from %q", s.SettingsFrom)
+		t.Fatalf("show value: from %q", s.SettingsFrom)
 	}
-	st.UpdateSubscription(other, show, store.SubscriptionPatch{Audio: store.OptionalJSON{Set: true, Raw: []byte(`null`)}})
+	st.UpdateSubscription(other, show, store.SubscriptionPatch{SoundProcessing: store.OptionalJSON{Set: true, Raw: []byte(`null`)}})
 	ifRange := func(v string) int {
 		rec := httptest.NewRecorder()
 		req := httptest.NewRequest("GET", "/audio", nil)
@@ -196,26 +201,34 @@ func TestAudioPipeline(t *testing.T) {
 	if ev, _ := st.EpisodeFor(user, ep); ev.Duration < 19 {
 		t.Fatalf("duration not learnt from the file: %v", ev.Duration)
 	}
-	// different settings give a different rendition from the same download
+	// Old audio settings no longer select a rendition: other settings get
+	// the same standard copy, and no second render is queued.
 	opus := `{"audio":{"codec":"opus","denoise":"off"}}`
 	raw := []byte(opus)
 	if err := st.UpdateUser(other, store.UserPatch{Settings: (*jsonRaw)(&raw)}); err != nil {
 		t.Fatal(err)
 	}
-	if s, _ := m.Info(other, ep); s.State != "original" {
-		t.Fatalf("new settings while rendering: %+v", s)
+	if s, _ := m.Info(other, ep); s.State != "ready" || s.Rendition.Key != render.StandardKey() || s.Rendition.ContentType != "audio/mp4" {
+		t.Fatalf("old settings selected a rendition: %+v", s)
+	}
+	// Processing off for the show: the original, byte for byte.
+	st.UpdateSubscription(other, show, store.SubscriptionPatch{SoundProcessing: store.OptionalJSON{Set: true, Raw: []byte(`false`)}})
+	if s, _ := m.Info(other, ep); s.State != "original" || s.Processing != "off" || s.Key != "original" || s.Rendition != nil || s.Silences == nil {
+		t.Fatalf("processing off: %+v", s)
 	}
 	if r := get(other, ep, ""); r.Header.Get("X-Wilco-Audio") != "original" || r.StatusCode != 200 {
-		t.Fatalf("original fallback: %d %q", r.StatusCode, r.Header.Get("X-Wilco-Audio"))
+		t.Fatalf("processing off serves: %d %q", r.StatusCode, r.Header.Get("X-Wilco-Audio"))
+	} else if a, _ := st.Asset(ep); true {
+		got, _ := io.ReadAll(r.Body)
+		want, _ := os.ReadFile(a.Path)
+		if !bytes.Equal(got, want) {
+			t.Fatal("processing off: not the original's bytes")
+		}
 	}
-	waitFor(t, func() bool {
-		s, _ := m.Info(other, ep)
-		return s.State == "ready" && strings.HasPrefix(s.Rendition.ContentType, "audio/ogg")
-	})
+	st.UpdateSubscription(other, show, store.SubscriptionPatch{SoundProcessing: store.OptionalJSON{Set: true, Raw: []byte(`null`)}})
 	if downloads.Load() != 1 {
-		t.Fatalf("re-downloaded for new settings: %d", downloads.Load())
+		t.Fatalf("re-downloaded: %d", downloads.Load())
 	}
-
 	// a missing enclosure fails for good, without leaking the URL
 	m.Prepare(user, missing, true)
 	waitFor(t, func() bool {
@@ -349,15 +362,25 @@ func TestNoRenderAheadForDeviceClients(t *testing.T) {
 	if err := m.PrepareAt(web, ep, PrioNew); err != nil {
 		t.Fatal(err)
 	}
-	if count(JobAnalysis) != 1 || count(JobAudio) != 1 {
-		t.Fatalf("web: %d analysis, %d render jobs", count(JobAnalysis), count(JobAudio))
+	if count(JobAnalysis) != 1 || count(JobAudio) != 0 {
+		t.Fatalf("web, before the download: %d analysis, %d render jobs", count(JobAnalysis), count(JobAudio))
 	}
 	// The native app asking for status does not start a render either.
 	if s, err := m.InfoFor(native, ep, true); err != nil || s.State != "preparing" || s.Analysis {
 		t.Fatalf("device status: %+v %v", s, err)
 	}
-	if count(JobAudio) != 1 {
+	if count(JobAudio) != 0 {
 		t.Fatalf("a device status started a render")
+	}
+	// The download is stored: the render follows, once, for the web user.
+	m.Init()
+	p := filepath.Join(dir, "media", "assets", "1.mp3")
+	os.WriteFile(p, []byte("x"), 0o600)
+	st.PutAsset(store.Asset{EpisodeID: ep, Path: p, Bytes: 1, SHA256: "h", ContentType: "audio/mpeg"})
+	m.renderAfterDownload(ep)
+	m.renderAfterDownload(ep)
+	if count(JobAudio) != 1 {
+		t.Fatalf("web, after the download: %d render jobs", count(JobAudio))
 	}
 }
 
@@ -378,17 +401,6 @@ func TestWordSpansInRenders(t *testing.T) {
 	var notified []int64
 	st.EpisodeChanged = func(us ...int64) { notified = append(notified, us...) }
 	m := &Manager{Store: st, Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
-	s, _ := m.Settings(u, ep)
-	before := m.key(ep, s)
-	// Defaults: nothing treated (wake protection is postponed, swearing left alone).
-	if p := m.protection(ep, s); p != "off" {
-		t.Fatalf("defaults: %q", p)
-	}
-	s.Bleep = "bleep"
-	if p := m.protection(ep, s); p != "waiting" {
-		t.Fatalf("before a transcript: %q", p)
-	}
-	s.Bleep = "off"
 	if e, _ := st.EpisodeFor(u, ep); e.ProfanityCount != nil {
 		t.Fatalf("count before a transcript: %v", *e.ProfanityCount)
 	}
@@ -399,29 +411,15 @@ func TestWordSpansInRenders(t *testing.T) {
 	if e, _ := st.EpisodeFor(u, ep); e.ProfanityCount == nil || *e.ProfanityCount != 1 || len(notified) != 1 {
 		t.Fatalf("count %v, notified %v", e.ProfanityCount, notified)
 	}
-	// Wake on in old stored settings: ignored while wake protection is off.
-	s.Wake = true
-	if d := m.ducks(ep, s); len(d) != 0 || m.key(ep, s) != before || m.protection(ep, s) != "off" {
-		t.Fatalf("wake not ignored: %+v", d)
-	}
-	s.Bleep = "bleep"
-	if d := m.ducks(ep, s); len(d) != 1 || d[0].Mode != render.DuckBleep {
-		t.Fatalf("bleep: %+v", d)
-	}
-	if m.key(ep, s) == before || m.protection(ep, s) != "on" {
-		t.Fatal("the key or protection did not follow the transcript")
-	}
-	s.Wake, s.Bleep = false, "off"
-	if m.key(ep, s) != before || m.protection(ep, s) != "off" {
-		t.Fatal("with nothing to treat the key must stay")
-	}
 	if sp := m.WordSpans(u, ep); len(sp) != 2 {
 		t.Fatalf("word spans: %+v", sp)
 	}
 }
 
-// Every processing setting off means the original: no render is queued or
-// served, and the status says so (processing "off", key "original").
+// Sound processing off means the original: no render is queued or served,
+// and the status says so (processing "off", key "original"). The old audio
+// settings do not matter either way, and a show's null value follows the
+// default.
 func TestNoRenderWhenProcessingOff(t *testing.T) {
 	dir := t.TempDir()
 	st, err := store.Open(filepath.Join(dir, "w.db"), make([]byte, 32))
@@ -432,9 +430,10 @@ func TestNoRenderWhenProcessingOff(t *testing.T) {
 	off, _ := st.CreateUser("off", false)
 	on, _ := st.CreateUser("on", false)
 	allOff := json.RawMessage(`{"audio":{"hum":"off","rumble":0,"denoise":"off","clarity":false,"deess":false,"compress":false,"mono":false,"trim":false,"loudness":0,"bleep":"off","codec":"aac","bitrate":"64k"}}`)
-	if err := st.UpdateUser(off, store.UserPatch{Settings: &allOff}); err != nil {
-		t.Fatal(err)
+	if err := st.UpdateUser(on, store.UserPatch{Settings: &allOff}); err != nil {
+		t.Fatal(err) // old settings all off, but sound processing on (the default)
 	}
+	setSound(t, st, off, `{"sound_processing":false}`)
 	show, _, _ := st.EnsureShow("https://example.com/feed")
 	st.Subscribe(off, show, true)
 	st.Subscribe(on, show, true)
@@ -467,8 +466,18 @@ func TestNoRenderWhenProcessingOff(t *testing.T) {
 	if n := renders(); n != 0 {
 		t.Fatalf("processing off queued %d renders", n)
 	}
-	// One filter left on (here the de-esser) is processing: rendered as before.
-	if s, _ := m.Info(on, ep); s.Processing != "" || s.Key == "original" {
+	// A show value wins over the default; null follows the default again.
+	st.UpdateSubscription(off, show, store.SubscriptionPatch{SoundProcessing: store.OptionalJSON{Set: true, Raw: []byte(`true`)}})
+	if s, _ := m.Info(off, ep); s.Processing != "" || s.Key != render.StandardKey() || s.SettingsFrom != "show" {
+		t.Fatalf("show on over a default off: %+v", s)
+	}
+	st.UpdateSubscription(off, show, store.SubscriptionPatch{SoundProcessing: store.OptionalJSON{Set: true, Raw: []byte(`null`)}})
+	if s, _ := m.Info(off, ep); s.Processing != "off" || s.SettingsFrom != "user" {
+		t.Fatalf("show null: %+v", s)
+	}
+	// Processing on (the default) renders the standard chain, whatever the
+	// old settings say.
+	if s, _ := m.Info(on, ep); s.Processing != "" || s.Key != render.StandardKey() {
 		t.Fatalf("status with processing on: %+v", s)
 	}
 	if n := renders(); n != 1 {

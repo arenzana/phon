@@ -138,3 +138,59 @@ func (m *Manager) PruneUnfollowed(mode string) (episodes int, bytes int64) {
 	}
 	return episodes, bytes
 }
+
+// Modes of the legacy-renditions clean-up (PHON_LEGACY_RENDITIONS).
+const (
+	LegacyOff    = "off"
+	LegacyDryRun = "dry-run" // the default: report, delete nothing
+	LegacyOn     = "on"
+)
+
+// LegacyRenditions lists the renditions the legacy clean-up removes (in
+// dry-run, would remove): every rendition whose key is not the standard
+// one's, except those kept (store.LegacyRenditions).
+func (m *Manager) LegacyRenditions(limit int) ([]store.LegacyRendition, error) {
+	return m.Store.LegacyRenditions(standardKey, time.Now().Add(-store.KeepRecentRendition), limit)
+}
+
+// PruneLegacyRenditions removes the renditions made before the sound
+// redesign (or by an older standard chain): their files and rows. In
+// dry-run mode it only counts. Returns what was (or would be) removed.
+func (m *Manager) PruneLegacyRenditions(mode string) (renditions int, bytes int64) {
+	if mode == LegacyOff {
+		return 0, 0
+	}
+	if mode != LegacyOn {
+		cands, err := m.LegacyRenditions(100000)
+		if err != nil {
+			return 0, 0
+		}
+		for _, c := range cands {
+			renditions++
+			bytes += c.Bytes
+		}
+		return renditions, bytes
+	}
+	for {
+		cands, err := m.LegacyRenditions(200)
+		if err != nil || len(cands) == 0 {
+			break
+		}
+		n := 0
+		for _, c := range cands {
+			if m.Store.ForgetRendition(c.ID) != nil {
+				continue
+			}
+			if c.Path != "" && strings.HasPrefix(c.Path, m.Dir) {
+				os.Remove(c.Path)
+			}
+			n++
+			bytes += c.Bytes
+		}
+		renditions += n
+		if n == 0 || len(cands) < 200 {
+			break
+		}
+	}
+	return renditions, bytes
+}

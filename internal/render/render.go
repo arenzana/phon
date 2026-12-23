@@ -24,10 +24,9 @@ import (
 // ffprobe are on PATH. It holds no state and is safe for concurrent use, as
 // long as no two calls write the same output path.
 type Renderer struct {
-	FFmpeg       string       // path to ffmpeg; empty = "ffmpeg" on PATH
-	FFprobe      string       // path to ffprobe; empty = "ffprobe" on PATH
-	RNNoiseModel string       // path to an .rnnn model, needed for Denoise "rnnoise"
-	Log          *slog.Logger // nil = no logging
+	FFmpeg  string       // path to ffmpeg; empty = "ffmpeg" on PATH
+	FFprobe string       // path to ffprobe; empty = "ffprobe" on PATH
+	Log     *slog.Logger // nil = no logging
 }
 
 // Loudness is an EBU R128 measurement.
@@ -167,7 +166,7 @@ func fileArg(path string) string { return "file:" + path }
 
 // cleanChain builds the stage-1 filter chain. hum lists the frequencies to
 // notch, already resolved from Settings.Hum.
-func cleanChain(s Settings, hum []int, rnnModel string) string {
+func cleanChain(s Settings, hum []int) string {
 	p := []string{"aresample=48000"}
 	if s.Mono {
 		p = append(p, "aformat=channel_layouts=mono")
@@ -180,12 +179,8 @@ func cleanChain(s Settings, hum []int, rnnModel string) string {
 	for _, f := range hum {
 		p = append(p, fmt.Sprintf("bandreject=f=%d:t=q:w=%d", f, max(12, f/4)))
 	}
-	switch s.Denoise {
-	case "afftdn":
-		p = append(p, "afftdn=nr=12:nf=-45:tn=1")
-	case "rnnoise":
-		p = append(p, "arnndn=m="+filterPath(rnnModel)+":mix=0.85")
-	}
+	// No de-noise, for anyone (Isma, 0.1.9): s.Denoise is accepted in
+	// stored settings but never applied.
 	if s.Clarity {
 		p = append(p, "equalizer=f=220:t=q:w=0.8:g=-2.5", "equalizer=f=3200:t=q:w=1:g=3")
 	}
@@ -196,16 +191,6 @@ func cleanChain(s Settings, hum []int, rnnModel string) string {
 		p = append(p, "acompressor=threshold=-24dB:ratio=3:attack=8:release=160:knee=6dB:makeup=1.6")
 	}
 	return strings.Join(p, ",")
-}
-
-// filterPath quotes a path for use as a filter option value: backslashes and
-// colons are escaped for the option parser, and the single quotes protect the
-// rest from the filter-graph parser. Paths containing a single quote are
-// rejected earlier.
-func filterPath(path string) string {
-	path = strings.ReplaceAll(path, `\`, `\\`)
-	path = strings.ReplaceAll(path, `:`, `\:`)
-	return "'" + path + "'"
 }
 
 // measureFilter measures a finished file, with its true peak. cleanMeasure
@@ -288,9 +273,6 @@ func (r *Renderer) Clean(ctx context.Context, in, outW64 string, s Settings) (*C
 	if err := s.Validate(); err != nil {
 		return nil, err
 	}
-	if err := r.checkModel(s); err != nil {
-		return nil, err
-	}
 	res := &CleanResult{}
 	if s.Hum == "auto" {
 		a, err := r.Analyze(ctx, in)
@@ -313,7 +295,7 @@ func (r *Renderer) Clean(ctx context.Context, in, outW64 string, s Settings) (*C
 		}
 	}()
 	log, err := r.run(ctx, "clean", "-i", fileArg(in), "-vn", "-map", "0:a:0",
-		"-af", cleanChain(s, res.HumNotched, r.RNNoiseModel)+","+cleanMeasure,
+		"-af", cleanChain(s, res.HumNotched)+","+cleanMeasure,
 		"-c:a", "pcm_f32le", "-f", "w64", fileArg(part))
 	if err != nil {
 		return nil, err

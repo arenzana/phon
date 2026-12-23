@@ -35,6 +35,9 @@ export interface Show {
   status?: 'active' | 'dormant' | 'finished'; check_interval?: number;
   /** "Prepare new episodes": auto (learned), always, never. play_share: the learned share of new episodes played (0..1), once known. */
   prepare?: 'auto' | 'always' | 'never'; play_share?: number;
+  /** Sound processing and Skip silences for this show: null follows the user's default; effective_* is the resolved value. */
+  sound_processing?: boolean | null; skip_silences?: boolean | null;
+  effective_sound_processing?: boolean; effective_skip_silences?: boolean;
 }
 
 /** A show from a directory (trending, podroll, recommended); show_id when the user follows it. */
@@ -71,9 +74,16 @@ export interface AudioStatus {
   pending?: string[];
   /** 'needs_key': chapters are missing only because nobody's AI key pays for this episode. */
   chapters_hint?: 'needs_key';
-  rendition?: { key: string; bytes: number; content_type: string; duration: number; timeline?: Range[]; settings: Record<string, any> };
-  /** 'off': the settings ask for no processing; the original is the final audio and no rendition will come. */
+  /** The processed copy (std1). timeline is only on statuses stored by older versions, for trimmed downloads not replaced yet. */
+  rendition?: { key: string; bytes: number; content_type: string; duration: number; timeline?: Range[]; settings?: Record<string, any> };
+  /** 'off': Sound processing is off for this show; the original is the final audio and no rendition will come. */
   processing?: 'off';
+  /** What Skip silences jumps over: [start, end] pairs, sorted, original seconds, already shrunk by the kept edges. Absent until analysed. */
+  silences?: [number, number][];
+  /** The silence map's version; this client reads 1. */
+  silences_v?: number;
+  /** The analysis exists (GET /analysis answers without queueing it). */
+  analysis?: boolean;
 }
 
 export interface SearchResult {

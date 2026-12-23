@@ -49,7 +49,7 @@ const (
 type Settings struct {
 	Hum      string  `json:"hum"`      // "off" | "auto" | "50" | "60"
 	Rumble   int     `json:"rumble"`   // high-pass corner in Hz, 0 = off
-	Denoise  string  `json:"denoise"`  // "off" | "afftdn" | "rnnoise"
+	Denoise  string  `json:"denoise"`  // "off" | "afftdn" | "rnnoise": accepted, ignored since 0.1.9 (no de-noise for anyone)
 	Clarity  bool    `json:"clarity"`  // two-band voice EQ
 	DeEss    bool    `json:"deess"`    // de-esser
 	Compress bool    `json:"compress"` // voice compressor
@@ -79,7 +79,7 @@ func DefaultSettings() Settings {
 	return Settings{
 		Hum:      "auto",
 		Rumble:   80,
-		Denoise:  "afftdn",
+		Denoise:  "off", // de-noise is never applied (0.1.9)
 		Clarity:  true,
 		DeEss:    true,
 		Loudness: -16,
@@ -146,7 +146,7 @@ func (s Settings) Validate() error {
 // and bitrate do not matter then). Wake is ignored while WakeEnabled is
 // false, as renders ignore it.
 func (s Settings) Unprocessed() bool {
-	return orOff(s.Hum) == "off" && s.Rumble == 0 && orOff(s.Denoise) == "off" &&
+	return orOff(s.Hum) == "off" && s.Rumble == 0 &&
 		!s.Clarity && !s.DeEss && !s.Compress && !s.Mono && !s.Trim && s.Loudness == 0 &&
 		orOff(s.Bleep) == "off" && !(s.Wake && WakeEnabled)
 }
@@ -266,10 +266,6 @@ func mergeRanges(in []Range) []Range {
 	}
 	return out
 }
-
-// ErrRNNoiseModel is returned by Clean when Settings.Denoise is "rnnoise" and
-// the Renderer has no usable model file.
-var ErrRNNoiseModel = errors.New("render: rnnoise denoising needs Renderer.RNNoiseModel to name an existing model file")
 
 // ErrNothingLeft is returned by Edit when the skips cover the whole episode.
 var ErrNothingLeft = errors.New("render: nothing left to encode after skips")

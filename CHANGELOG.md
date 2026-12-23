@@ -8,9 +8,27 @@ raise `api_level` in `GET /api/server`.
 
 ## [Unreleased]
 
+One migration (`0027_sound_switch.sql`: `subscriptions.sound_processing` and `subscriptions.skip_silences`, plus the mapping of the old audio settings). `PHON_LEGACY_RENDITIONS` defaults to `dry-run`: no rendition is deleted until it is set to `on`.
+
+### Added
+
+- **Sound processing and Skip silences settings (server).** `sound_processing` (the web's one switch: the standard rendition or the original) and `skip_silences` (both clients), each with a default in the user's settings (`PATCH /api/me` `settings_patch`, merged per key) and a per-show value (`PATCH /api/shows/{id}`, `true`, `false` or `null` to follow the default). Every Show carries the stored values and `effective_sound_processing` / `effective_skip_silences`. Migration 0027 maps the old tiles: any tile on means processing on, and `trim` becomes `skip_silences`, so nobody's silence trimming flips; a person without audio settings gets processing on and Skip silences off. The old `settings.audio` and per-show `audio` stay for older native builds.
+- **Silence map.** `GET /api/episodes/{id}/audio/status` carries `silences` (`[[start, end], …]` in original seconds: the analysis's silences of at least 0.55 s, shrunk by 0.15 s at each edge, exactly what to skip) and `silences_v: 1`, once the analysis exists.
+- **Legacy renditions clean-up.** Housekeeping can remove every rendition other than the current standard one (`PHON_LEGACY_RENDITIONS`: `off`, `dry-run` (the default, logging only when the result changes) or `on`). It keeps renditions pending or running, used in the last 24 hours, and the only processed copy of an episode whose standard rendition is not ready. `GET /api/admin/storage/legacy-renditions` lists what would go.
+
 ### Changed
 
+- **No noise removal, for anyone.** No server path applies a de-noiser any more: the standard rendition never had one, and the old `denoise` setting (whose default was `afftdn`) is still accepted but ignored. The default is now `off`.
+- **Bleep swearing is applied at playback.** The server no longer renders it. The web mutes each `profanity` word span on every platform and, for "Bleep", plays a 1 kHz tone 6 dB under the loudness where Web Audio is usable (desktop, Android); on iOS it mutes only, also in the background. The spans come from the analysis `word_spans`, which already include the person's own bleep words; the web fetches them again when those words or the transcript change.
+- **One processed rendition per episode.** The server now renders a single fixed chain, the standard rendition (`std1`: hum notches, 80 Hz high-pass, compression, −16 LUFS with the limiter, AAC 96k), once per episode, right after the original is downloaded, when someone who has the episode in their Inbox or Queue (or prepared) plays on the web with sound processing on for the show. Audio settings no longer select a rendition, so an episode has at most two files on the server: the original and the standard rendition. With sound processing off, the original is served byte for byte, as before.
+- The standard rendition is never trimmed: it has the original's timeline, so `audio/status` no longer carries `timeline` and switching between the original and the rendition keeps the position. Silence trimming becomes Skip silences at playback.
 - The clean-up of shows nobody follows (still `dry-run` by default) no longer keeps an episode's files forever because of a listening position: a position protects them for 30 days after the episode was last played or the position changed. The position itself, and every other row, stays.
+- Renditions made before this release are still served when a player asks for one by key (`?v=<key>`), so nobody is cut off mid-episode, until the clean-up removes them.
+- `audio/status` `protection` is always `off`: the standard chain does not bleep. Old audio render jobs still queued run as standard renders.
+
+### Removed
+
+- `PHON_RNNOISE_MODEL`: the RNNoise model for the `rnnoise` de-noise option. Nothing de-noises any more; a value left in the environment is ignored.
 
 ## [0.1.8] - 2026-12-23
 

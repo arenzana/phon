@@ -50,7 +50,7 @@ func (r *Renderer) excerptOffset(ctx context.Context, in string, duration float6
 	for i := range n {
 		fmt.Fprintf(&g, "[%d:a:0]", i)
 	}
-	fmt.Fprintf(&g, "concat=n=%d:v=0:a=1,asplit[o][c];[o]%s[mo];[c]%s,%s[mc]", n, measureOrig, cleanChain(s, hum, r.RNNoiseModel), measureClean)
+	fmt.Fprintf(&g, "concat=n=%d:v=0:a=1,asplit[o][c];[o]%s[mo];[c]%s,%s[mc]", n, measureOrig, cleanChain(s, hum), measureClean)
 	args = append(args, "-filter_complex", g.String(), "-map", "[mo]", "-f", "null", "-", "-map", "[mc]", "-f", "null", "-")
 	log, err := r.run(ctx, "predict loudness", args...)
 	if err != nil {
