@@ -118,6 +118,9 @@ func (m *Manager) runAnalysis(ctx context.Context, payload json.RawMessage) erro
 	m.Log.Info("audio analysed", "episode", j.Episode, "seconds", int(oa.Duration), "silences", len(oa.Silences),
 		"lufs", oa.Loudness.I, "took", time.Since(t0).Round(100*time.Millisecond))
 	m.ready(j.User, j.Episode, "analysis", "")
+	// The original is stored and analysed: the standard rendition follows,
+	// for whoever plays it on the web with sound processing on.
+	m.renderAfterDownload(j.Episode)
 	return nil
 }
 

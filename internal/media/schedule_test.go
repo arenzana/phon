@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
@@ -244,4 +245,27 @@ func show(t *testing.T, st *store.Store, ep int64) int64 {
 		t.Fatal(err)
 	}
 	return e.ShowID
+}
+
+// The analysis job, once the original is stored and analysed, queues the
+// standard rendition for a web listener with processing on: ready before
+// the first tap.
+func TestAnalysisQueuesStandardRender(t *testing.T) {
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		t.Skip("ffmpeg not installed")
+	}
+	st, m, ep, us := scheduleFixture(t, "web")
+	st.SeenDevice(us[0], "browser", "server")
+	p := filepath.Join(m.Dir, "assets", "1.mp3")
+	if out, err := exec.Command("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=300:duration=3", "-b:a", "64k", p).CombinedOutput(); err != nil {
+		t.Fatalf("ffmpeg: %v %s", err, out)
+	}
+	st.PutAsset(store.Asset{EpisodeID: ep, Path: p, Bytes: 1, SHA256: "h", ContentType: "audio/mpeg"})
+	payload, _ := json.Marshal(analysisJob{Episode: ep, User: us[0]})
+	if err := m.runAnalysis(context.Background(), payload); err != nil {
+		t.Fatal(err)
+	}
+	if js := audioJobs(st); len(js) != 1 || js[0].Priority != PrioNew {
+		t.Fatalf("after the analysis: %+v", js)
+	}
 }
