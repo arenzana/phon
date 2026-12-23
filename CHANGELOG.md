@@ -8,6 +8,10 @@ raise `api_level` in `GET /api/server`.
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-12-23
+
+One migration (`0026_unfollowed.sql`: `shows.unfollowed_at`). `PHON_UNFOLLOWED_MEDIA` defaults to `dry-run`: nothing is deleted until it is set to `on`.
+
 ### Added
 
 - **The web app is translated.** English (US, UK, Australia), Spanish (Spain, Latin America), French, German, Portuguese (Brazil, Portugal), Russian, Japanese and Chinese (Simplified, Traditional), following the browser or a choice in Settings; show and episode titles are never translated, and the admin screens stay English. First drafts, to be reviewed by testers. Every user-facing string of the web app now comes from an English catalog (`web/src/i18n/en/`, admin screens in `web/src/i18n/admin/en.ts`) through a typed `t()` with plurals, and numbers, durations, sizes, money, percentages, dates and relative times are formatted with `Intl` in the app's locale. The locale follows the browser's languages, or **Settings › Appearance › Language** on this device. No translations yet: other languages change formatting only. In English, durations now read "1h 12m" instead of "1 h 12 m", and the Inbox's dismiss button is announced as "Dismiss" (it said "Unable").
