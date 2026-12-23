@@ -106,3 +106,50 @@ func TestUnfollowedAudio(t *testing.T) {
 }
 
 const store8Days = 8 * 24 * time.Hour
+
+// A listening position keeps an unfollowed show's files for 30 days after the
+// episode was last played or the position changed (Isma), then no longer; the
+// position itself stays.
+func TestUnfollowedPositionExpires(t *testing.T) {
+	s := testStore(t)
+	u, _ := s.CreateUser("u", true)
+	show, _, err := s.EnsureShow("https://gone.example.com/feed")
+	must(t, err)
+	must(t, s.Subscribe(u, show, false))
+	now := time.Now()
+	res, err := s.ApplyFetch(show, ShowUpdate{Title: "Show", Episodes: []EpisodeUpdate{ep(1, now), ep(2, now.Add(-time.Hour)), ep(3, now.Add(-2*time.Hour))}, Next: now})
+	must(t, err)
+	e := res.NewEpisodes
+	for _, id := range e {
+		must(t, s.PutAsset(Asset{EpisodeID: id, Path: "/m/a", Bytes: 100, SHA256: "x", ContentType: "audio/mpeg", Duration: 60}))
+	}
+	old := now.Add(-KeepPositionAudio - 24*time.Hour).UnixMilli()
+	recent := now.Add(-KeepPositionAudio + 24*time.Hour).UnixMilli()
+	_, err = s.SetPosition(u, e[0], 1.4, old) // a stale position: the files may go
+	must(t, err)
+	_, err = s.SetPosition(u, e[1], 600, recent) // within 30 days: kept
+	must(t, err)
+	must(t, s.Unsubscribe(u, show))
+	must(t, s.MarkUnfollowed())
+	// Past the grace week, with no other use since.
+	_, err = s.db.Exec(`UPDATE shows SET unfollowed_at = ? WHERE id = ?`, now.Add(-KeepUnfollowedAudio-time.Hour).UnixMilli(), show)
+	must(t, err)
+	_, err = s.db.Exec(`UPDATE assets SET last_used_at = ?`, old)
+	must(t, err)
+	_, err = s.db.Exec(`UPDATE user_episodes SET state_at = ? WHERE episode_id = ?`, old, e[0])
+	must(t, err)
+	got, err := s.UnfollowedAudio(now.Add(-KeepUnfollowedAudio), 100)
+	must(t, err)
+	ids := map[int64]bool{}
+	for _, a := range got {
+		ids[a.EpisodeID] = true
+	}
+	if !ids[e[0]] || ids[e[1]] || !ids[e[2]] || len(ids) != 2 {
+		t.Fatalf("would remove %v; want %d (stale position) and %d (none), not %d (recent position)", ids, e[0], e[2], e[1])
+	}
+	var pos float64
+	must(t, s.db.QueryRow(`SELECT position FROM user_episodes WHERE user_id = ? AND episode_id = ?`, u, e[0]).Scan(&pos))
+	if pos != 1.4 {
+		t.Fatalf("position = %v, want it kept", pos)
+	}
+}

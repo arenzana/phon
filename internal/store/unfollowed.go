@@ -11,6 +11,12 @@ import (
 // rendering everything again.
 const KeepUnfollowedAudio = 7 * 24 * time.Hour
 
+// KeepPositionAudio is how long a saved listening position protects the files
+// of an episode of a show nobody follows: from when it was last played or the
+// position last changed. After that the files may go (the rows stay, so the
+// position does too, and the audio is fetched again if someone plays it).
+const KeepPositionAudio = 30 * 24 * time.Hour
+
 // MarkUnfollowed records when shows lost their last subscriber, and forgets
 // it for shows followed again. Run by housekeeping before UnfollowedAudio.
 func (s *Store) MarkUnfollowed() error {
@@ -48,7 +54,8 @@ func audioKept(positionClause string) string {
 // UnfollowedAudio returns the stored audio (original copies and renditions)
 // of shows nobody has followed since before cut, whose files nobody used
 // since then either, other than episodes someone still has a use for
-// (audioKept: here any listening position counts, finished or not). The
+// (audioKept: here a listening position counts, finished or not, for
+// KeepPositionAudio after it was last played or changed). The
 // show, its episodes, transcripts, chapters and analysis stay: only the files
 // go, and their rows, so they are fetched again if someone follows the show
 // and plays an episode.
@@ -60,8 +67,8 @@ func (s *Store) UnfollowedAudio(cut time.Time, limit int) ([]StoredAudio, error)
 		WHERE sh.unfollowed_at > 0 AND sh.unfollowed_at < ?1
 		AND NOT EXISTS (SELECT 1 FROM subscriptions sub WHERE sub.show_id = sh.id)
 		GROUP BY f.episode_id HAVING max(f.last_used_at) < ?1
-		AND NOT `+audioKept(`ue.position > 0`)+`
-		ORDER BY max(f.last_used_at) LIMIT ?2`, cut.UnixMilli(), limit)
+		AND NOT `+audioKept(`(ue.position > 0 AND max(ue.position_at, ue.played_at) >= ?3)`)+`
+		ORDER BY max(f.last_used_at) LIMIT ?2`, cut.UnixMilli(), limit, s.Now().Add(-KeepPositionAudio).UnixMilli())
 	if err != nil {
 		return nil, err
 	}
