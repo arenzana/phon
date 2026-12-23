@@ -28,8 +28,14 @@ async function check(): Promise<void> {
   } catch { /* offline */ }
 }
 
+// A dialog that holds unsaved input or a choice blocks the reload. The full
+// player is a dialog too, but it is a route (/player) that a reload restores,
+// so it is marked data-reloadable and doesn't hold an update back.
+/** No open dialog would lose anything to a reload. */
+export const dialogsAllowReload = (doc: Document = document) => !doc.querySelector('[role="dialog"]:not([data-reloadable])');
+
 function reloadIfQuiet() {
-  if (pending && !playing() && !document.querySelector('[role="dialog"]')) location.reload();
+  if (pending && !playing() && dialogsAllowReload()) location.reload();
 }
 
 export function watchForUpdates() {

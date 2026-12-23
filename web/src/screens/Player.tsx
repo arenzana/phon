@@ -26,7 +26,7 @@ export function Player() {
   createEffect(() => t().bg2, (c) => { setTopColor(c); });
   onCleanup(() => setTopColor(null));
   return (
-    <div role="dialog" aria-modal="true" aria-label="Now playing"
+    <div role="dialog" data-reloadable aria-modal="true" aria-label="Now playing"
       style={`${toneVars(t())} --accent: var(--p-accent); --p-ctl: ${phoneWidth() ? '172.55px' : '158px'}; position: fixed; inset: 0; z-index: 50; overflow: hidden; background-color: var(--p-bg2); background-image: linear-gradient(180deg, var(--p-bg2) 0%, var(--p-bg) 58%); font-family: var(--sans); color: var(--p-ink); color-scheme: ${current()?.palette?.dark === false ? 'light' : 'dark'}`}>
       {/* Phone layout (phones and touch tablets, as native 3.2): the top bar spans the
           screen (close at the left edge, AirPlay at the right, the show centred on the
