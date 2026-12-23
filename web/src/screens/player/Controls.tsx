@@ -87,7 +87,7 @@ export function PlayerControls() {
   // In the chapter slot: audio failed (tap to retry) or bleeping not ready yet. What the
   // server is still preparing shows under the title (Artwork), as on native.
   const status = () => (audioState() === 'error' ? 'Audio not available · Retry'
-    : audioState() === 'cellular' ? CELL.streamOff
+    : audioState() === 'cellular' ? ' '
     : chapter() ? ''
     : protection() === 'waiting' && current()?.id ? 'Bleeping starts when the transcript is ready' : '');
   const waiting = () => audioState() === 'preparing' || (buffering() && playing());
@@ -133,7 +133,7 @@ export function PlayerControls() {
       </div>
       <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; font-variant-numeric: tabular-nums">
         <span style="font-size: 12px; color: var(--p-sub); min-width: 44px; flex-shrink: 0; white-space: nowrap">{clock(shown())}</span>
-        <Show when={!status()} fallback={<span role="status" onClick={() => audioState() === 'error' && onPlay()} class={audioState() === 'preparing' ? 'p-wait fx-fade' : 'fx-fade'} style="min-width: 0; height: 40px; display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--p-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><span style="overflow: hidden; text-overflow: ellipsis">{status()}</span><Show when={audioState() === 'cellular'}><button onClick={playAnyway} style="flex-shrink: 0; height: 32px; padding: 0 12px; border: 0; border-radius: 16px; background: var(--p-accent); color: var(--p-on); font: inherit; font-weight: 600; cursor: pointer">{CELL.playAnyway}</button></Show></span>}>
+        <Show when={!status()} fallback={<span role="status" onClick={() => audioState() === 'error' && onPlay()} class={audioState() === 'preparing' ? 'p-wait fx-fade' : 'fx-fade'} style="min-width: 0; height: 40px; display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--p-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><Show when={audioState() !== 'cellular'}><span style="overflow: hidden; text-overflow: ellipsis">{status()}</span></Show><Show when={audioState() === 'cellular'}><button onClick={playAnyway} style="flex-shrink: 0; height: 32px; padding: 0 12px; border: 0; border-radius: 16px; background: var(--p-accent); color: var(--p-on); font: inherit; font-weight: 600; cursor: pointer">{CELL.playAnyway}</button></Show></span>}>
           <ChapterPill fallback={() => current()?.show_title ?? ''} title={() => chapter()?.title ?? ''} href={view() === 'chapters' ? '/player' : '/player/chapters'} onOpen={swap}
             current={view() === 'chapters'} label={chapter() ? `Chapter ${chapterNo()}, ${chapter()!.title}. Show chapters` : 'Show chapters'} />
         </Show>
