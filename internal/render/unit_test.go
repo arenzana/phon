@@ -168,7 +168,7 @@ func TestKeys(t *testing.T) {
 
 func TestDefaultSettings(t *testing.T) {
 	s := DefaultSettings()
-	want := Settings{Hum: "auto", Rumble: 80, Denoise: "afftdn", Clarity: true, DeEss: true,
+	want := Settings{Hum: "auto", Rumble: 80, Denoise: "off", Clarity: true, DeEss: true,
 		Loudness: -16, Codec: "aac", Bitrate: "96k", Wake: false, WakeMode: "restore", Bleep: "off"}
 	if !reflect.DeepEqual(s, want) {
 		t.Fatalf("got %+v", s)
@@ -476,19 +476,6 @@ func TestParseEBUR128(t *testing.T) {
 	}
 }
 
-func TestRNNoiseModelRequired(t *testing.T) {
-	s := DefaultSettings()
-	s.Denoise = "rnnoise"
-	dir := t.TempDir()
-	out := filepath.Join(dir, "out.w64")
-	for _, r := range []*Renderer{{}, {RNNoiseModel: filepath.Join(dir, "missing.rnnn")}, {RNNoiseModel: dir}} {
-		_, err := r.Clean(context.Background(), "in.mp3", out, s)
-		if !errors.Is(err, ErrRNNoiseModel) {
-			t.Errorf("model %q: got %v", r.RNNoiseModel, err)
-		}
-	}
-}
-
 func TestDucker(t *testing.T) {
 	const rate, ch = 1000, 2
 	buf := make([]byte, rate*ch*4)
@@ -544,8 +531,8 @@ func TestUnprocessed(t *testing.T) {
 	}
 	for name, f := range map[string]func(*Settings){
 		"hum": func(s *Settings) { s.Hum = "auto" }, "rumble": func(s *Settings) { s.Rumble = 80 },
-		"denoise": func(s *Settings) { s.Denoise = "afftdn" }, "clarity": func(s *Settings) { s.Clarity = true },
-		"deess": func(s *Settings) { s.DeEss = true }, "compress": func(s *Settings) { s.Compress = true },
+		"clarity": func(s *Settings) { s.Clarity = true },
+		"deess":   func(s *Settings) { s.DeEss = true }, "compress": func(s *Settings) { s.Compress = true },
 		"mono": func(s *Settings) { s.Mono = true }, "trim": func(s *Settings) { s.Trim = true },
 		"loudness": func(s *Settings) { s.Loudness = -16 }, "bleep": func(s *Settings) { s.Bleep = "mute" },
 	} {
@@ -555,9 +542,40 @@ func TestUnprocessed(t *testing.T) {
 			t.Errorf("%s on still counts as unprocessed", name)
 		}
 	}
+	if d := off; true {
+		d.Denoise = "afftdn" // never applied (0.1.9), so it is not processing
+		if !d.Unprocessed() {
+			t.Error("denoise alone should not force a render")
+		}
+	}
 	w := off
 	w.Wake = true // postponed: renders ignore it
 	if !w.Unprocessed() {
 		t.Error("wake alone (postponed) should not force a render")
+	}
+}
+
+// No de-noise for anyone (0.1.9): whatever a stored setting says, no chain
+// applies afftdn or arnndn, and rnnoise needs no model file any more.
+func TestNoDenoise(t *testing.T) {
+	for _, d := range []string{"", "off", "afftdn", "rnnoise"} {
+		s := DefaultSettings()
+		s.Denoise = d
+		for _, chain := range []string{cleanChain(s, []int{50, 100}), cleanChain(Standard(), nil)} {
+			if strings.Contains(chain, "afftdn") || strings.Contains(chain, "arnndn") {
+				t.Errorf("denoise %q: chain has a de-noiser: %s", d, chain)
+			}
+		}
+		if err := s.Validate(); err != nil {
+			t.Errorf("denoise %q no longer accepted: %v", d, err)
+		}
+	}
+	if d := DefaultSettings().Denoise; d != "off" {
+		t.Errorf("default denoise %q", d)
+	}
+	s := DefaultSettings()
+	s.Denoise = "rnnoise"
+	if _, err := (&Renderer{}).Clean(context.Background(), filepath.Join(t.TempDir(), "missing.mp3"), filepath.Join(t.TempDir(), "o.w64"), s); err != nil && strings.Contains(err.Error(), "rnnoise") {
+		t.Errorf("rnnoise still needs a model: %v", err)
 	}
 }

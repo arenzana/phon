@@ -81,7 +81,6 @@ See [The speech services](#the-speech-services) for what each one does.
 
 | Setting | Default | Required | What it does |
 |---|---|---|---|
-| `PHON_RNNOISE_MODEL` | empty | no | Path (inside the container) to an RNNoise model (`.rnnn`) for the `rnnoise` noise-reduction option. Mount the file into the `phon` service. Without it, that option is not available |
 | `PHON_AUDIO_WORKERS` | half the CPUs, from 1 to 4 | no | How many renders (ffmpeg, about one core each) run at once for background work: new episodes, queued ones, settings changes. One more render worker is always kept for play-priority work (someone pressed play), so a play never waits behind a running backlog. The default gives 2 on a 4-vCPU server and 4 on 8 or more cores. A whole number from 1 to 64 |
 | `PHON_ANALYSIS_WORKERS` | half the CPUs, from 1 to 4 | no | The same for downloads and their analysis (one ffmpeg pass each), again with one more worker kept for plays. A whole number from 1 to 64 |
 | `PHON_APPREVIEW_FEEDS` | built-in list | no | Public feed URLs (comma-separated) for the App Store review demo account. Used only after an admin sets that account up |

@@ -96,7 +96,6 @@ type config struct {
 	MasterKey                []byte
 	InsecureCookies, Podping bool
 	IndexKey, IndexSecret    string
-	RNNoiseModel             string
 	VAPID                    push.Keys
 	// APNs for the native app (token-based .p8 key); all optional.
 	APNsKey                        []byte
@@ -157,7 +156,6 @@ func loadConfig() (config, error) {
 		Podping:          env("PHON_PODPING", "on") != "off",
 		IndexKey:         os.Getenv("PODCASTINDEX_KEY"),
 		IndexSecret:      os.Getenv("PODCASTINDEX_SECRET"),
-		RNNoiseModel:     envx.Get("PHON_RNNOISE_MODEL"),
 		VAPID:            push.Keys{Public: envx.Get("PHON_VAPID_PUBLIC"), Private: envx.Get("PHON_VAPID_PRIVATE")},
 		APNsKey:          []byte(strings.ReplaceAll(envx.Get("PHON_APNS_KEY"), `\n`, "\n")),
 		APNsKeyID:        envx.Get("PHON_APNS_KEY_ID"),
@@ -352,7 +350,7 @@ func run(log *slog.Logger) error {
 	fetchClient := safehttp.NewClient(safehttp.Options{Timeout: 60 * time.Second, AllowPrivate: allowPrivate})
 	downloadClient := safehttp.NewClient(safehttp.Options{Timeout: 30 * time.Minute, MaxRedirects: safehttp.MediaRedirects, AllowPrivate: allowPrivate})
 
-	med := &media.Manager{Store: st, Jobs: runner, Renderer: &render.Renderer{RNNoiseModel: cfg.RNNoiseModel, Log: log},
+	med := &media.Manager{Store: st, Jobs: runner, Renderer: &render.Renderer{Log: log},
 		Client: downloadClient, Dir: filepath.Join(cfg.DataDir, "media"), Log: log, Changed: hub.Notify,
 		AudioWorkers: cfg.AudioWorkers, AnalysisWorkers: cfg.AnalysisWorkers,
 		AudioReady: func(u, e int64, state, key string) {

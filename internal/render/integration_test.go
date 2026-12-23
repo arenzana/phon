@@ -469,33 +469,3 @@ func TestCancelLeavesNothing(t *testing.T) {
 		t.Errorf("ffmpeg still running: pids %s", out)
 	}
 }
-
-// The RNNoise path needs a model file, which is not in the repository:
-// PHON_RNNOISE_MODEL names one (an .rnnn file from the rnnoise-models set).
-func TestRNNoise(t *testing.T) {
-	r := needFFmpeg(t)
-	model, err := os.ReadFile(os.Getenv("PHON_RNNOISE_MODEL"))
-	if err != nil {
-		t.Skip("no RNNoise model available")
-	}
-	dir := t.TempDir()
-	// a path that needs quoting in a filter graph
-	r.RNNoiseModel = filepath.Join(dir, "my models: v1, final", "sh.rnnn")
-	if err := os.MkdirAll(filepath.Dir(r.RNNoiseModel), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(r.RNNoiseModel, model, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	in := filepath.Join(dir, "hum.wav")
-	lavfi(t, humSrc, in)
-	s := DefaultSettings()
-	s.Denoise = "rnnoise"
-	res, err := r.Clean(context.Background(), in, filepath.Join(dir, "out.w64"), s)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if math.Abs(res.Duration-12) > 0.05 {
-		t.Errorf("duration %v", res.Duration)
-	}
-}

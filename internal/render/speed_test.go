@@ -20,17 +20,13 @@ func TestSpeed(t *testing.T) {
 		t.Skip("PHON_RENDER_SAMPLE is not set")
 	}
 	r := needFFmpeg(t)
-	r.RNNoiseModel = os.Getenv("PHON_RNNOISE_MODEL")
 	ctx := context.Background()
 	dir := t.TempDir()
 	oa, err := r.AnalyzeOriginal(ctx, sample)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, denoise := range []string{"afftdn", "rnnoise"} {
-		if denoise == "rnnoise" && r.RNNoiseModel == "" {
-			continue
-		}
+	for _, denoise := range []string{"off"} {
 		s := DefaultSettings()
 		s.Denoise = denoise
 		s.Trim = true
