@@ -13,6 +13,10 @@ raise `api_level` in `GET /api/server`.
 - **Audio responses are logged.** Each response of `GET /api/episodes/{id}/audio` (and the edge job's `/audio`) writes one `audio response` INFO line when it ends: `episode`, `user`, `file` (`original`, `rendition`, `stream-through` for a download from the growing copy, `stream` for a play passed through while the copy arrives, `pending` for a 202, `edge`, `none` for an error), `method`, `status`, the request's `range` and whether it had `if_range`, the body `bytes` written, the file's `total` (-1 when unknown), `growing`, `retry_after` when set, `duration_ms`, and `aborted` when the client left first. No query strings, cookies, tokens or URLs are logged.
 - One log line per episode state change made by a client (`episode state`: user, episode, from, to, device, client native|web, source endpoint, user agent), so a change such as an episode leaving the Queue can be traced to the device that sent it.
 
+### Changed
+
+- Web downloads follow the same clean-up rule as the native app. Removing an episode from the Queue no longer drops its download at the next clean-up if it comes back: an automatic download is kept for 24 hours from when it left the Queue, and returning it to the Queue cancels the timer, so undo is free. Played episodes are removed 24 hours after (counted again from when one was last in the player). Downloads made by hand are never removed automatically, the episode in the player never is, and an unfinished automatic download of an episode that leaves the Queue is cancelled.
+
 ## [0.1.5] - 2026-12-22
 
 Migration: `0025_asset_token` (adds `assets.token`), runs on start.

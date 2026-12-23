@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { get, post, api } from '../api';
 import { closeIfLoaded } from '../player';
-import { downloads, downloadOf, isDownloaded, download, removeDownload, autoDownload, downloadedBytes, persist, loadDownloads, pause, resume } from '../downloads';
+import { downloads, downloadOf, isDownloaded, download, removeByUser, autoDownload, downloadedBytes, persist, loadDownloads, pause, resume } from '../downloads';
 import { debug } from '../debuglog';
 import type { Platform, Permission } from './index';
 
@@ -35,7 +35,7 @@ export const webPlatform: Platform = {
     // download still on its way does not: playback never used it.
     remove: async (id) => {
       if (downloadOf(id)?.state === 'done') closeIfLoaded(id);
-      await removeDownload(id);
+      await removeByUser(id);
     },
     list: downloads,
     isDownloaded,
