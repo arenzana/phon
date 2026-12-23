@@ -10,7 +10,8 @@ import { T as CELL } from '../../cellular';
 import { route, navigate } from '../../router';
 import { clipPress } from '../../clipshare';
 import { clock } from '../../format';
-import { segments, startsScrub, headFraction, PHONE_TIMELINE, PHONE_CONTROLS, type Segment } from './segments';
+import { segments, startsScrub, headFraction, PHONE_TIMELINE, controlsFor, clearFor, type Segment } from './segments';
+import { bottomNow } from './bottom';
 import { phoneWidth } from '../../phone';
 import { PlayPause, SkipButton } from '../../ui/controls';
 import { Waveform } from '../../ui/Waveform';
@@ -187,13 +188,14 @@ export function PlayerControls() {
         {chapterRow()}
         {buttons()}
       </div>}>
-      {/* PHONE_CONTROLS (--p-ctl) tall above the safe area, as native: the wave's
-          bottom sits WAVE_TO_SAFE_AREA (24) above it. The hit area (14 over the bar,
+      {/* --p-ctl tall above the safe area, as native: the wave's bottom sits
+          WAVE_TO_SAFE_AREA (24) above it, and the bar CHAPTER_TO_BAR (20) under the
+          chapter row; less on a short screen (bottomLayout). The hit area (14 over the bar,
           4 under, 14 past each end) stays inside that gap, clear of the home swipe. */}
-      <div style={`position: relative; height: calc(${PHONE_CONTROLS}px + var(--safe-bottom)); box-sizing: border-box; background: var(--p-bg); padding: 6px 20px 0; color: var(--p-ink)`}>
+      <div style={`position: relative; height: calc(${controlsFor(bottomNow().gap, bottomNow().extra)}px + var(--safe-bottom)); box-sizing: border-box; background: var(--p-bg); padding: 6px 20px 0; color: var(--p-ink)`}>
         {buttons()}
         {chapterRow()}
-        <div style={`position: absolute; left: 20px; right: 20px; bottom: calc(${PHONE_TIMELINE.clear - PHONE_TIMELINE.below}px + var(--safe-bottom))`}>
+        <div style={`position: absolute; left: 20px; right: 20px; bottom: calc(${clearFor(bottomNow().gap) - PHONE_TIMELINE.below}px + var(--safe-bottom))`}>
           {timeline()}
         </div>
       </div>

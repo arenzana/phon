@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { Show, createSignal, onCleanup } from 'solid-js';
+import { Show, createEffect, createSignal, onCleanup } from 'solid-js';
 import { spareSplit } from './spare';
+import { bottomLayout } from './segments';
+import { setBottomNow } from './bottom';
 import { audioState, chapters, chaptersHint, current, currentChapter, pendingNote } from '../../player';
 import { T as CELL } from '../../cellular';
 import { longPress } from '../../ui/EpisodeMenu';
@@ -125,6 +127,10 @@ export function Artwork() {
     const s = spareSplit((h.box - h.art - title) / k);
     return { above: s.above * k, gap: s.gap * k, below: s.below * k + title - h.title };
   };
+  // The room under the title row (its real height, status line included) sets how
+  // far the controls may rise: the full 24 px gap and chapter spacing where
+  // there's room, less on a short screen. The value stays when another view replaces the artwork.
+  createEffect(() => split()?.below ?? null, (room) => { if (room !== null && phoneWidth()) setBottomNow(bottomLayout(room)); });
   const phoneArt = () => (
     <div ref={(el) => { playerSwipe(el); watch('box')(el); }} style="position: absolute; top: calc(62px + var(--safe-top)); left: 0; right: 0; bottom: calc(var(--p-art) + var(--safe-bottom)); display: flex; flex-direction: column; align-items: center; box-sizing: border-box">
       <div data-spacer="top" style={`flex: none; height: ${split()?.above ?? 18}px`} />

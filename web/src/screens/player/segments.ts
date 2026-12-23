@@ -22,8 +22,12 @@ export function segments(chapters: Chapter[], length: number): Segment[] {
  *  area (the home indicator; the screen edge where there is none), in CSS px.
  *  Same value as the native app's Phone.waveToSafeArea. */
 export const WAVE_TO_SAFE_AREA = 24;
+/** On a short screen, when a two-line title or a status line would otherwise
+ *  reach the controls, the gap shrinks just enough, down to this floor; the
+ *  artwork and title never move (Isma, option B). Same rule as native. */
+export const WAVE_TO_SAFE_AREA_MIN = 4;
 /** The wave is a 44 px band centred on the 7.2 px bar. */
-const WAVE = 44, BAR = 7.2;
+const WAVE = 44, BAR = 7.2, HALF = (WAVE - BAR) / 2;
 
 /** The phone timeline at the bottom of the player (thumb reach), in CSS px at
  *  the default interface size, as the native app. The hit area runs from
@@ -31,11 +35,27 @@ const WAVE = 44, BAR = 7.2;
  *  end; the bar's bottom edge sits `clear` above the bottom safe area, which
  *  puts the wave's bottom WAVE_TO_SAFE_AREA above it, so the hit area never
  *  reaches the home-indicator swipe. */
-export const PHONE_TIMELINE = { bar: BAR, above: 14, below: 4, side: 14, clear: WAVE_TO_SAFE_AREA + (WAVE - BAR) / 2 } as const;
+export const PHONE_TIMELINE = { bar: BAR, above: 14, below: 4, side: 14, clear: WAVE_TO_SAFE_AREA + HALF } as const;
+
+/** The chapter row's arrows get 44 px taps in a 32 px row: 6 px reach past
+ *  its bottom edge. */
+export const ARROW_REACH = (44 - 32) / 2;
+/** From the chapter row's bottom edge to the bar: the arrows' reach plus the
+ *  timeline's upward hit area, so the two meet without overlapping (was 6).
+ *  That leaves the wave's top 20 - 18.4 = 1.6 px under the row's edge and about
+ *  12 px under the text and arrows (their ink ends ~10.5 px above the edge):
+ *  Isma's ~10 px clear gap. Same value as native. */
+export const CHAPTER_TO_BAR = ARROW_REACH + PHONE_TIMELINE.above;
+/** How much of CHAPTER_TO_BAR is new in this layout (3.3 had 6). */
+export const CHAPTER_EXTRA = CHAPTER_TO_BAR - 6;
 
 /** The phone controls' height above the bottom safe area (--p-ctl): 6 + 79.35
- *  (buttons) + 20 + 32 (compact chapter row) + 6 + the bar + `clear`. */
-export const PHONE_CONTROLS = 6 + 79.35 + 20 + 32 + 6 + BAR + PHONE_TIMELINE.clear;
+ *  (buttons) + 20 + 32 (compact chapter row) + CHAPTER_TO_BAR + the bar + `clear`. */
+export const PHONE_CONTROLS = 6 + 79.35 + 20 + 32 + CHAPTER_TO_BAR + BAR + PHONE_TIMELINE.clear;
+/** The same for a given wave gap and chapter extra (see bottomLayout). */
+export const controlsFor = (gap: number, extra = CHAPTER_EXTRA) => PHONE_CONTROLS - WAVE_TO_SAFE_AREA + gap - CHAPTER_EXTRA + extra;
+/** The bar's clearance above the safe area for a given wave gap. */
+export const clearFor = (gap: number) => gap + HALF;
 
 /** A pointer-down at `y` starts a scrub only on the bar or in its hit area
  *  (`above` over its top edge to `below` under its bottom edge). A drag that
@@ -73,3 +93,19 @@ export function chapterLength(chapters: Chapter[], i: number, length: number): n
  *  place; the larger bottom gap comes out of the space between the title row
  *  and the controls (Isma, 2026-12-23). */
 export const PHONE_ART_FLOOR = 172.55;
+
+/** 3.3's wave gap (its bar sat 22 px up): 3.6. */
+const GAP_WAS = 22 - HALF;
+
+/** The bottom spacing that keeps the title row clear of the controls. `room` is
+ *  the space between the bottom of the title row (status line included) and
+ *  the artwork box's 3.3 floor, where 3.3's controls began. The controls rise
+ *  by (gap - 3.6) + extra, which may not exceed `room`. With room to spare:
+ *  gap 24 and the full chapter extra. Short of it, the wave gap gives way
+ *  first (down to 4), then the chapter spacing. The art and title never move. */
+export function bottomLayout(room: number): { gap: number; extra: number } {
+  const r = Math.max(0, room);
+  const gap = Math.min(WAVE_TO_SAFE_AREA, Math.max(WAVE_TO_SAFE_AREA_MIN, GAP_WAS + r - CHAPTER_EXTRA));
+  const extra = Math.max(0, Math.min(CHAPTER_EXTRA, r - (gap - GAP_WAS)));
+  return { gap, extra };
+}
