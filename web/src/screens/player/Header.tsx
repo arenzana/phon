@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { t } from '../../i18n';
 import { Show } from 'solid-js';
 import { canCast, cast, current, elsewhere, position } from '../../player';
 import { ElsewhereNote, castLabel } from '../../ui/Elsewhere';
@@ -28,7 +29,7 @@ export function playerSwipe(el: HTMLElement) {
  *  glyph's right edge meets the artwork's (as native). */
 export function ShareButton(props: { ep: NonNullable<ReturnType<typeof current>>; bare?: boolean }) {
   return (
-    <button aria-label="Share" onClick={() => openShareOptions(props.ep, position())} style={`flex-shrink: 0; width: 44px; height: 44px; border-radius: 22px; border: 0; background: ${props.bare ? 'none' : 'color-mix(in srgb, var(--p-ink) 12%, transparent)'}; ${props.bare ? 'margin-right: -11px; ' : ''}color: var(--p-ink); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0`}>
+    <button aria-label={t('player.a11y.share')} onClick={() => openShareOptions(props.ep, position())} style={`flex-shrink: 0; width: 44px; height: 44px; border-radius: 22px; border: 0; background: ${props.bare ? 'none' : 'color-mix(in srgb, var(--p-ink) 12%, transparent)'}; ${props.bare ? 'margin-right: -11px; ' : ''}color: var(--p-ink); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0`}>
       <svg style={props.bare ? 'width: 22px; height: 22px' : 'width: 20px; height: 20px'} viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7.5 7.5L12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"></path></svg>
     </button>
   );

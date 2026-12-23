@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { T as CELL, supported as cellularSupported, downloadOnCellular, streamOnCellular, setDownloadOnCellular, setStreamOnCellular } from '../../cellular';
+import { supported as cellularSupported, downloadOnCellular, streamOnCellular, setDownloadOnCellular, setStreamOnCellular } from '../../cellular';
 import { For, Show, createSignal, onCleanup, onSettled } from 'solid-js';
 import { createRequest } from '../../request';
 import { api, get, post, ApiError, type User } from '../../api';
@@ -307,18 +307,18 @@ export function Main() {
 
       {/* Only where the browser can tell cellular from Wi-Fi (cellular.ts): Chrome on Android. */}
       <Show when={cellularSupported()}>
-        <Group>{CELL.group}</Group>
+        <Group>{t('cellular.group')}</Group>
         <div class="box" id="cellular">
-          <SwitchRow label={CELL.downloadSetting} on={downloadOnCellular()} onChange={setDownloadOnCellular} />
+          <SwitchRow label={t('cellular.downloadSetting')} on={downloadOnCellular()} onChange={setDownloadOnCellular} />
         </div>
-        <p class="foot">{CELL.downloadFooter}</p>
+        <p class="foot">{t('cellular.downloadFooter')}</p>
         <div class="box">
-          <SwitchRow label={CELL.streamSetting} on={streamOnCellular()} onChange={setStreamOnCellular} />
+          <SwitchRow label={t('cellular.streamSetting')} on={streamOnCellular()} onChange={setStreamOnCellular} />
         </div>
-        <p class="foot">{CELL.streamFooter}</p>
+        <p class="foot">{t('cellular.streamFooter')}</p>
       </Show>
 
-      <Group>Support</Group>
+      <Group>{t('settings.group.support')}</Group>
       <div class="box">
         <SwitchRow label={t('settings.debug')} on={debugOn()} onChange={flipDebug} />
         <a class="row" href="/privacy" target="_blank" rel="noopener">{t('settings.privacy')}<span class="val" /><Chevron /></a>

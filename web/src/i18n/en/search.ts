@@ -15,7 +15,7 @@ export default {
   'search.empty': 'Nothing found.',
   // Under a result: how many episodes the feed has.
   'search.episodeCount': { one: '{n} episode', other: '{n} episodes' },
-  // Under a recommended show: the followed show that recommends it, and how many others do.
+  // Under a recommended show: the subscribed show that recommends it, and how many others do.
   'search.via': 'via {show}',
   'search.viaMore': 'via {show} +{n}',
   // Spoken on a show tile: show title, then the line under it.

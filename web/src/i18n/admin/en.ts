@@ -241,7 +241,7 @@ export default {
   'admin.ai.models.notUsed': '{model} not used ({error})',
   // Who the server's Anthropic key pays for.
   'admin.ai.covered': 'Who the server pays for',
-  'admin.ai.covered.intro': 'Chapters, sponsor reads and speaker names use this server’s Anthropic key only for shows a covered person follows. Others can add their own key in the app. What their key makes is shared with everyone only if you trust them.',
+  'admin.ai.covered.intro': 'Chapters, sponsor reads and speaker names use this server’s Anthropic key only for shows a covered person subscribes to. Others can add their own key in the app. What their key makes is shared with everyone only if you trust them.',
   'admin.ai.covered.admin': 'admin',
   'admin.ai.covered.covered': 'Covered',
   'admin.ai.covered.trusted': 'Trusted',

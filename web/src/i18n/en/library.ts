@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Library: the shows you follow.
+// Library: the shows you subscribe to.
 export default {
   'library.title': 'Library',
   // Under the title.

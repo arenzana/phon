@@ -19,7 +19,6 @@ import { LinkCard } from './episode/extras';
 import { playingTrailer, toggleTrailer } from '../trailer';
 import './episode/episode.css';
 import { platform } from '../platform';
-import { T as CELL } from '../cellular';
 import { DownloadGlyph, Ring as DownloadRingBase, downloadInfo, progressOf } from '../ui/DownloadGlyph';
 import type { DownloadInfo } from '../platform';
 const DownloadRing = (p: { info: DownloadInfo }) => <DownloadRingBase d={p.info} size={16} />;
@@ -227,7 +226,7 @@ export function EpisodeInfo() {
                     if (!x) return 'Download';
                     if (x.state === 'done') return 'Downloaded';
                     if (x.state === 'downloading') return Math.round(progressOf(x) * 100) + '%';
-                    if (x.state === 'queued' && platform.downloads.waitingForWifi(e().id)) return CELL.waiting;
+                    if (x.state === 'queued' && platform.downloads.waitingForWifi(e().id)) return t('cellular.waiting');
                     return { queued: 'Waiting', preparing: 'Preparing', paused: 'Paused', failed: 'Retry' }[x.state] ?? 'Download';
                   };
                   const tap = () => {
@@ -238,7 +237,7 @@ export function EpisodeInfo() {
                     else if (x.state === 'done') void platform.downloads.remove(e().id).then(() => showToast({ text: t('episode.toast.downloadRemoved'), undo: () => void platform.downloads.start(e()) }));
                     else void platform.downloads.remove(e().id);
                   };
-                  const aria = () => ({ Download: 'Download', Downloaded: 'Downloaded, tap to remove', Waiting: 'Waiting to download, tap to cancel', [CELL.waiting]: `${CELL.waiting}, tap to cancel`, Preparing: 'Being prepared, tap to cancel', Paused: 'Paused, tap to resume', Retry: 'Download failed, tap to retry' } as Record<string, string>)[label()] ?? `Downloading ${label()}, tap to pause`;
+                  const aria = () => ({ Download: 'Download', Downloaded: 'Downloaded, tap to remove', Waiting: 'Waiting to download, tap to cancel', [t('cellular.waiting')]: `${t('cellular.waiting')}, tap to cancel`, Preparing: 'Being prepared, tap to cancel', Paused: 'Paused, tap to resume', Retry: 'Download failed, tap to retry' } as Record<string, string>)[label()] ?? `Downloading ${label()}, tap to pause`;
                   return (
                     <button onClick={tap} aria-label={aria()}
                       style="height: 40px; padding: 0 14px 0 12px; border-radius: 20px; border: 0; cursor: pointer; font: inherit; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 7px; background: var(--card); color: var(--ink); font-variant-numeric: tabular-nums">

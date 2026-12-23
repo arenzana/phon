@@ -17,12 +17,13 @@ import menu from './menu';
 import settings from './settings';
 import signin from './signin';
 import share from './share';
+import cellular from './cellular';
 import admin from '../admin/en';
 
 /** Each namespace file by its prefix, for the catalog tests. */
-export const parts = { common, app, nav, inbox, queue, library, search, downloads, player, episode, show, menu, settings, signin, share, admin } as const;
+export const parts = { common, app, nav, inbox, queue, library, search, downloads, player, episode, show, menu, settings, signin, share, cellular, admin } as const;
 
 export default {
   ...common, ...app, ...nav, ...inbox, ...queue, ...library, ...search, ...downloads,
-  ...player, ...episode, ...show, ...menu, ...settings, ...signin, ...share, ...admin,
+  ...player, ...episode, ...show, ...menu, ...settings, ...signin, ...share, ...cellular, ...admin,
 } as const;
