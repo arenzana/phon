@@ -114,7 +114,7 @@ export function Main() {
             <div class="ellipsis" style="font-weight: 600">{u().name}</div>
             <div style="font-size: 13px; color: var(--sub)">{t('settings.account.via', { role: u().is_admin ? t('settings.account.roleAdmin') : t('settings.account.roleMember') })}</div>
           </div>
-          <span class="val">{devices()}</span>
+          <span class="val" style="white-space: nowrap; flex-shrink: 0">{devices()}</span>
         </a>
         <Show when={u().is_admin}>
           <button class="row" onClick={newInvite}>{t('settings.invite')}<span class="val act">{t('settings.invite.new')}</span></button>

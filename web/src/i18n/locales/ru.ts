@@ -427,7 +427,7 @@ export default {
   'settings.appearance.language': 'Язык',
   'settings.appearance.language.auto': 'Как в браузере',
   'settings.title': 'Настройки',
-  'settings.account.roleAdmin': 'Администратор',
+  'settings.account.roleAdmin': 'Админ',
   'settings.account.roleMember': 'Участник',
   'settings.account.via': '{role} · ключ входа',
   'settings.account.devices': { one: '{n} устройство', few: '{n} устройства', many: '{n} устройств', other: '{n} устройства' },
