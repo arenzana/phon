@@ -60,14 +60,15 @@ describe('downloads on cellular (Download on cellular off, the default)', () => 
     await m.downloadByHand(ep(2), ask);
     await tick();
     expect(ask).toHaveBeenCalledTimes(1);
-    expect(m.downloadOf(2)?.manual).toBe(true);
+    expect(m.downloadOf(2)).toMatchObject({ manual: true, cellular: true });
     expect(statusCalls(2)).toBe(1);
   });
 
   it('Wait for Wi-Fi waits, then starts on Wi-Fi', async () => {
     await m.downloadByHand(ep(3), async () => 'wifi');
     await tick();
-    expect(m.downloadOf(3)).toMatchObject({ manual: true, wifi: true, state: 'queued' });
+    expect(m.downloadOf(3)).toMatchObject({ manual: true, state: 'queued' });
+    expect(m.downloadOf(3)?.cellular).toBeUndefined();
     expect(m.waitingForWifi(m.downloadOf(3))).toBe(true);
     expect(statusCalls(3)).toBe(0);
     change('wifi');
@@ -87,10 +88,18 @@ describe('downloads on cellular (Download on cellular off, the default)', () => 
     expect(ask).not.toHaveBeenCalled();
     expect(m.downloadOf(5)?.manual).toBe(true);
   });
+
+  it('a hand download that never answered Download (started on Wi-Fi) waits on cellular, as native', async () => {
+    conn.type = 'cellular';
+    await m.download(ep(8), { manual: true });
+    await tick();
+    expect(m.waitingForWifi(m.downloadOf(8))).toBe(true);
+    expect(statusCalls(8)).toBe(0);
+  });
 });
 
 describe('Download on cellular on', () => {
-  it('automatic downloads go over cellular and nothing asks; the data saver still holds automatic ones', async () => {
+  it('downloads go over cellular and nothing asks; with the data saver too (native Low Data Mode)', async () => {
     const { setDownloadOnCellular } = await import('./cellular');
     setDownloadOnCellular(true);
     try {
@@ -102,11 +111,8 @@ describe('Download on cellular on', () => {
       conn.saveData = true;
       await m.download(ep(7));
       await tick();
-      expect(m.waitingForWifi(m.downloadOf(7))).toBe(true);
-      conn.saveData = false;
-      change('cellular'); // any change re-checks
-      await tick();
       expect(statusCalls(7)).toBe(1);
+      expect(m.waitingForWifi(m.downloadOf(7))).toBe(false);
     } finally { setDownloadOnCellular(false); conn.saveData = false; }
   });
 });

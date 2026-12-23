@@ -134,3 +134,25 @@ describe('Stream on cellular off (cellular.ts)', () => {
     }
   });
 });
+
+describe('Wi-Fi gone mid-stream with Stream on cellular off', () => {
+  it('stops and shows the cellular message; a downloaded episode keeps playing', async () => {
+    Object.defineProperty(navigator, 'connection', { value: { type: 'wifi' }, configurable: true });
+    const cellular = await import('./cellular');
+    cellular.setStreamOnCellular(false);
+    const solid = await import('solid-js');
+    try {
+      const { load, audioState, playing } = await import('./player');
+      void load(ep(71));
+      expect(plays.some((p) => p.src === '/api/episodes/71/audio')).toBe(true);
+      (navigator as any).connection.type = 'cellular';
+      cellular.resetForTests(); // fires the change listeners
+      solid.flush();
+      expect(audioState()).toBe('cellular');
+      expect(playing()).toBe(false);
+    } finally {
+      cellular.setStreamOnCellular(true);
+      delete (navigator as any).connection;
+    }
+  });
+});

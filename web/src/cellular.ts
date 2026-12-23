@@ -7,7 +7,8 @@
 // Safari on iOS, Firefox and desktop browsers do not, so there the settings
 // are hidden and nothing changes. The connection's speed estimate is never
 // used to guess: fast 5G reads as "4g", slow hotel Wi-Fi as "3g".
-// saveData (the browser's data saver) also holds automatic downloads.
+// The browser's data saver (saveData) counts as cellular for downloads, as
+// native treats Low Data Mode.
 import { createSignal } from 'solid-js';
 
 /** The part of NetworkInformation used here. */
@@ -20,18 +21,24 @@ export interface Connection {
 export const DOWNLOAD_KEY = 'wilco.cellular.download';
 export const STREAM_KEY = 'wilco.cellular.stream';
 
-// Strings shared with the native app (String Catalog keys in comments), for localization.
+// The native app's strings, word for word (its String Catalog keys are the
+// English text), for localization.
 export const T = {
-  downloadSetting: 'Download on cellular',          // settings.cellular.download
-  downloadFooter: 'When off, automatic downloads wait for Wi-Fi.', // settings.cellular.download.footer
-  streamSetting: 'Stream on cellular',              // settings.cellular.stream
-  streamFooter: 'When off, only downloaded episodes play over cellular.', // settings.cellular.stream.footer
-  waiting: 'Waiting for Wi-Fi',                     // downloads.waitingForWifi
-  askTitle: 'Download now over cellular?',          // downloads.cellular.ask.title
-  askDownload: 'Download',                          // downloads.cellular.ask.download
-  askWait: 'Wait for Wi-Fi',                        // downloads.cellular.ask.wait
-  streamOff: 'Streaming is off on cellular',        // player.cellular.streamOff
-  playAnyway: 'Play anyway',                        // player.cellular.playAnyway
+  group: 'Cellular data',
+  downloadSetting: 'Download on cellular',
+  downloadFooter: 'When off, downloads wait for Wi-Fi',
+  streamSetting: 'Stream on cellular',
+  streamFooter: 'When off, streaming needs Wi-Fi',
+  waiting: 'Waiting for Wi-Fi',
+  askTitle: 'Download now over cellular?',
+  askMessage: 'Download on cellular is off in Settings. This episode can download now over cellular, or wait for Wi-Fi.',
+  askDownload: 'Download',
+  askWait: 'Wait for Wi-Fi',
+  streamOff: 'Streaming over cellular is off',
+  streamMessage: "This episode isn't downloaded, and Stream on cellular is off in Settings. Play anyway streams this episode over cellular.",
+  playAnyway: 'Play anyway',
+  settings: 'Settings',
+  notNow: 'Not now',
 };
 
 // ---- the decisions (pure, for tests) ----
@@ -39,17 +46,15 @@ export const T = {
 /** Whether this browser can tell cellular from Wi-Fi at all. */
 export const canTell = (c: Connection | undefined) => typeof c?.type === 'string';
 const isCellular = (c: Connection | undefined) => c?.type === 'cellular';
+/** For downloads the data saver counts as cellular (native: Low Data Mode). */
+const metered = (c: Connection | undefined) => isCellular(c) || (canTell(c) && !!c?.saveData);
 
-/** An automatic (Queue) download waits: on cellular with the setting off, or with the data saver on. */
-export const autoHeld = (c: Connection | undefined, downloadOnCellular: boolean) =>
-  isCellular(c) && (!downloadOnCellular || !!c?.saveData);
+/** Downloads wait for Wi-Fi: on cellular (or the data saver) with Download on cellular off.
+ *  Automatic and hand-tapped alike, except one the user said "Download" to when asked (downloads.ts). */
+export const downloadHeld = (c: Connection | undefined, downloadOnCellular: boolean) => metered(c) && !downloadOnCellular;
 
-/** A Download tapped by hand asks first: on cellular with the setting off. */
-export const askBeforeManual = (c: Connection | undefined, downloadOnCellular: boolean) =>
-  isCellular(c) && !downloadOnCellular;
-
-/** A download told to "Wait for Wi-Fi" waits while on cellular, whatever the setting. */
-export const wifiHeld = (c: Connection | undefined) => isCellular(c);
+/** A Download tapped by hand asks first, in the same case. */
+export const askBeforeManual = downloadHeld;
 
 /** Streaming is held: on cellular, the setting off, the episode not downloaded, and not allowed by "Play anyway". */
 export const streamHeld = (c: Connection | undefined, streamOnCellular: boolean, downloaded: boolean, allowed: boolean) =>
@@ -88,9 +93,8 @@ connection()?.addEventListener?.('change', fire);
 const allowed = new Set<number>();
 export const allowStream = (id: number) => { allowed.add(id); };
 
-export const autoWaits = () => autoHeld(connection(), dlOn);
+export const downloadWaits = () => downloadHeld(connection(), dlOn);
 export const manualAsks = () => askBeforeManual(connection(), dlOn);
-export const wifiWaits = () => wifiHeld(connection());
 export const streamWaits = (id: number, downloaded: boolean) => streamHeld(connection(), stOn, downloaded, allowed.has(id));
 
 /** For tests: forget "Play anyway" and re-read the settings. */

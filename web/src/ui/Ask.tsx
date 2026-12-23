@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A question with two answers, as a small centred dialog (the browser's
 // confirm() has only OK and Cancel). ask() resolves with the chosen answer's
-// value, or null when dismissed (Escape, a tap outside). Rendered once by App (AskHost).
+// value, or null when dismissed (Escape, a tap outside, the optional cancel button). Rendered once by App (AskHost).
 import { Show, createSignal, onCleanup, onSettled } from 'solid-js';
 import { Portal } from '@solidjs/web';
 
-interface Question<T> { title: string; message?: string; primary: { label: string; value: T }; secondary: { label: string; value: T } }
+interface Question<T> { title: string; message?: string; primary: { label: string; value: T }; secondary: { label: string; value: T }; cancel?: string }
 const [open, setOpen] = createSignal<(Question<any> & { done: (v: any) => void }) | null>(null);
 
 export function ask<T>(q: Question<T>): Promise<T | null> {
@@ -30,6 +30,7 @@ function Dialog(p: { q: Question<any> & { done: (v: any) => void } }) {
           <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 18px">
             <button onClick={() => p.q.done(p.q.primary.value)} style={`${btn}; background: var(--accent); color: var(--on-accent, #fff)`}>{p.q.primary.label}</button>
             <button onClick={() => p.q.done(p.q.secondary.value)} style={`${btn}; background: var(--soft); color: var(--ink)`}>{p.q.secondary.label}</button>
+            <Show when={p.q.cancel}><button onClick={() => p.q.done(null)} style={`${btn}; background: transparent; color: var(--sub)`}>{p.q.cancel}</button></Show>
           </div>
         </section>
       </div>

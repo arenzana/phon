@@ -6,7 +6,7 @@ import { chapterArt, episodeArt } from './art';
 import { watchAudio, mediaAction } from './debuglog';
 import { storedStatus, removeDownload, downloadOf, playable, AUDIO_CACHE, setInPlayer } from './downloads';
 import { debug } from './debuglog';
-import { allowStream, streamWaits } from './cellular';
+import { allowStream, streamWaits, onConnectionChange } from './cellular';
 import { onAudioEvent, onEpisodeEvent } from './audioevents';
 import { stabilize } from './ui/fx';
 import { attachMeter, kick as kickMeter } from './livelevel';
@@ -177,6 +177,7 @@ export async function load(ep: Episode, opts: { autoplay?: boolean; at?: number;
   if (streamWaits(ep.id, downloadOf(ep.id)?.state === 'done')) {
     audio.pause(); setBuffering(false); setAudioState('cellular');
     debug('audio.cellular_held', {}, ep.id);
+    if (autoplay) cellularPrompt(); // tapped to play: say why, as native's alert
     return;
   }
 
@@ -866,11 +867,26 @@ export function playAnyway() {
   void load(ep, { autoplay: true, at: position() });
 }
 
+// The question asked when streaming over cellular is held (Play anyway /
+// Settings / Not now): set by the app (App.tsx), so this module has no UI.
+let cellularPrompt: () => void = () => {};
+export function setCellularPrompt(fn: () => void) { cellularPrompt = fn; }
+
+// Wi-Fi gone mid-stream with Stream on cellular off: stop and say so, as native.
+onConnectionChange(() => {
+  const ep = current();
+  if (!ep || audio.paused || audioState() === 'cellular') return;
+  if (!streamWaits(ep.id, downloadOf(ep.id)?.state === 'done')) return;
+  audio.pause(); setAudioState('cellular');
+  debug('audio.cellular_held', { midstream: true }, ep.id);
+});
+
 /** Play/pause for the mini-player: a restored episode has no audio attached yet. */
 export function toggleCurrent() {
   const ep = current();
   if (!ep) return;
-  if (audioState() === 'error') load(ep, { autoplay: true, at: position(), retry: true });
+  if (audioState() === 'cellular') { if (streamWaits(ep.id, downloadOf(ep.id)?.state === 'done')) cellularPrompt(); else load(ep, { autoplay: true, at: position() }); }
+  else if (audioState() === 'error') load(ep, { autoplay: true, at: position(), retry: true });
   else if (!audio.src || audio.src === SILENCE) load(ep, { autoplay: true, at: position() }); else toggle();
 }
 

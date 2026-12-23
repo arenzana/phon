@@ -1,10 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { Match, Show, Switch, createEffect, createSignal, onCleanup } from 'solid-js';
 import { me, ready, signedOut } from './state';
-import { match, route } from './router';
+import { match, route, navigate } from './router';
 import { Dock } from './ui/Dock';
 import { Toast } from './ui/Toast';
-import { AskHost } from './ui/Ask';
+import { AskHost, ask } from './ui/Ask';
+import { setCellularPrompt, playAnyway } from './player';
+import { T as CELL } from './cellular';
+
+// Streaming over cellular held (cellular.ts): native's alert, word for word.
+setCellularPrompt(() => void ask({
+  title: CELL.streamOff, message: CELL.streamMessage,
+  primary: { label: CELL.playAnyway, value: 'play' as const }, secondary: { label: CELL.settings, value: 'settings' as const }, cancel: CELL.notNow,
+}).then((a) => { if (a === 'play') playAnyway(); else if (a === 'settings') { navigate('/settings'); setTimeout(() => document.getElementById('cellular')?.scrollIntoView({ block: 'center' }), 300); } }));
 import { TopTabs } from './ui/TopTabs';
 import { PlayerCard, card, cardReserve, MARGIN } from './ui/FloatingPlayer';
 import { Inbox } from './screens/Inbox';

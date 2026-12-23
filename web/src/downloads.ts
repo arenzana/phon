@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { autoWaits, wifiWaits, manualAsks, onConnectionChange, connectionType, downloadOnCellular } from './cellular';
+import { downloadWaits, manualAsks, onConnectionChange, connectionType, downloadOnCellular } from './cellular';
 import { createSignal } from 'solid-js';
 import { get, post, type AudioStatus, type Episode } from './api';
 import { idbAll, idbDelete, idbGet, idbPut } from './idb';
@@ -41,7 +41,7 @@ export interface Download {
   error?: string;
   manual?: boolean;         // asked for by hand (Download button, Downloads, episode menu): never removed automatically
   retry?: boolean;          // retried by hand: ask the server to try its failed job again
-  wifi?: boolean;           // "Wait for Wi-Fi" chosen when asked on cellular: waits while on cellular
+  cellular?: boolean;       // "Download" answered when asked on cellular: goes on over cellular (retries too)
   queued_at?: number;
   at: number;               // when it finished
   left_queue_at?: number;   // automatic downloads: when it was first seen outside the Queue (clean-up after 24 h); cleared when it comes back
@@ -175,36 +175,36 @@ export function playable(d: Download | undefined): AudioStatus | null {
  * Asks for an episode to be downloaded: it joins the queue (no-op when it is
  * there already). A failed or paused one is retried or resumed.
  */
-export async function download(ep: Episode, opts: { manual?: boolean; wifi?: boolean } = {}): Promise<void> {
+export async function download(ep: Episode, opts: { manual?: boolean; cellular?: boolean } = {}): Promise<void> {
   if (!loaded) await loadDownloads();
   const d = mem[ep.id];
   if (opts.manual && declined.delete(ep.id)) saveDeclined();
   if (d) {
-    if (opts.manual && (!d.manual || !!d.wifi !== !!opts.wifi)) { await set({ ...d, manual: true, wifi: opts.wifi || undefined }); pump(); }
+    if (opts.manual && (!d.manual || (opts.cellular && !d.cellular))) { await set({ ...d, manual: true, cellular: d.cellular || opts.cellular || undefined }); pump(); }
     if (d.state === 'failed' || d.state === 'paused') return resume(ep.id);
     return;
   }
   await set({ episode_id: ep.id, show_id: ep.show_id, title: ep.title, show_title: ep.show_title, url: '', bytes: 0,
-    state: 'queued', manual: !!opts.manual, wifi: opts.wifi || undefined, queued_at: Date.now(), at: 0 });
-  debug('download.queued', { manual: !!opts.manual, wifi: !!opts.wifi }, ep.id);
+    state: 'queued', manual: !!opts.manual, cellular: opts.cellular || undefined, queued_at: Date.now(), at: 0 });
+  debug('download.queued', { manual: !!opts.manual, cellular: !!opts.cellular }, ep.id);
   pump();
 }
 
 /**
  * A Download tapped by hand. On cellular with "Download on cellular" off it
- * asks first (cellular.ts): 'now' downloads over cellular, 'wifi' waits for
+ * asks first (cellular.ts): 'now' downloads over cellular (and remembers it), 'wifi' waits for
  * Wi-Fi, null (dismissed) does nothing.
  */
 export async function downloadByHand(ep: Episode, askUser: () => Promise<'now' | 'wifi' | null>): Promise<void> {
   if (mem[ep.id]?.state === 'done') return;
-  let wifi = false;
+  let cellular = false;
   if (manualAsks()) {
     const a = await askUser();
     debug('download.cellular_ask', { answer: a ?? 'dismissed' }, ep.id);
     if (!a) return;
-    wifi = a === 'wifi';
+    cellular = a === 'now';
   }
-  return download(ep, { manual: true, wifi });
+  return download(ep, { manual: true, cellular });
 }
 
 /** Pauses a download (it keeps its place; resuming continues from where it stopped where it can). */
@@ -274,12 +274,12 @@ let prepTimer: number | undefined;
 
 async function swReg() { return navigator.serviceWorker?.ready.catch(() => undefined); }
 
-// Cellular (cellular.ts): automatic downloads, and the rendition that replaces
-// a stored original, wait for Wi-Fi unless "Download on cellular" is on; one
-// the user told to wait for Wi-Fi waits whatever the setting. A download tapped
-// by hand and let through goes on over cellular.
-export function heldOnCellular(d: Download, waits = { auto: autoWaits(), wifi: wifiWaits() }) {
-  return (!!d.wifi && waits.wifi) || ((!d.manual || !!d.replaces) && waits.auto);
+// Cellular (cellular.ts), as native: with "Download on cellular" off, every
+// download waits for Wi-Fi while on cellular (a hand-tapped one started on
+// Wi-Fi too), except one the user said "Download" to when asked. The rendition
+// that replaces a stored original is a new, automatic download: it waits.
+export function heldOnCellular(d: Download, waits = downloadWaits()) {
+  return waits && !(d.cellular && !d.replaces);
 }
 /** Shown as "Waiting for Wi-Fi" (follows the connection). */
 export const waitingForWifi = (d: Download | undefined) => { connectionType(); downloadOnCellular(); return !!d && d.state === 'queued' && heldOnCellular(d); };

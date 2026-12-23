@@ -31,7 +31,7 @@ export const webPlatform: Platform = {
     background: false, // Background Fetch is off (downloads.ts)
     start: async (ep) => {
       await persist();
-      return downloadByHand(ep, () => ask({ title: CELL.askTitle, primary: { label: CELL.askDownload, value: 'now' as const }, secondary: { label: CELL.askWait, value: 'wifi' as const } }));
+      return downloadByHand(ep, () => ask({ title: CELL.askTitle, message: CELL.askMessage, primary: { label: CELL.askDownload, value: 'now' as const }, secondary: { label: CELL.askWait, value: 'wifi' as const } }));
     },
     pause,
     resume,

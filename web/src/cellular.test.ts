@@ -2,9 +2,9 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  autoHeld, askBeforeManual, wifiHeld, streamHeld, canTell, type Connection,
+  downloadHeld, askBeforeManual, streamHeld, canTell, type Connection,
   DOWNLOAD_KEY, STREAM_KEY, resetForTests, supported, downloadOnCellular, streamOnCellular,
-  setDownloadOnCellular, setStreamOnCellular, streamWaits, allowStream, autoWaits, manualAsks, onConnectionChange,
+  setDownloadOnCellular, setStreamOnCellular, streamWaits, allowStream, downloadWaits, manualAsks, onConnectionChange,
 } from './cellular';
 import { heldOnCellular, type Download } from './downloads';
 
@@ -14,27 +14,24 @@ const saver: Connection = { type: 'cellular', saveData: true };
 describe('the rules (pure)', () => {
   it('only a browser reporting a connection type can tell (iOS Safari, Firefox: no)', () => {
     expect(canTell(undefined)).toBe(false);
-    expect(canTell({ saveData: false })).toBe(false); // a speed estimate alone is not enough
+    expect(canTell({ saveData: true })).toBe(false); // no type: nothing changes, data saver or not
     expect(canTell(wifi)).toBe(true);
   });
-  it('automatic downloads wait on cellular unless Download on cellular is on', () => {
-    expect(autoHeld(cell, false)).toBe(true);
-    expect(autoHeld(cell, true)).toBe(false);
-    expect(autoHeld(wifi, false)).toBe(false);
-    expect(autoHeld(undefined, false)).toBe(false); // cannot tell: nothing changes
+  it('downloads wait on cellular unless Download on cellular is on', () => {
+    expect(downloadHeld(cell, false)).toBe(true);
+    expect(downloadHeld(cell, true)).toBe(false);
+    expect(downloadHeld(wifi, false)).toBe(false);
+    expect(downloadHeld(undefined, false)).toBe(false);
+    expect(downloadHeld({ saveData: true }, false)).toBe(false);
   });
-  it('the data saver also holds automatic downloads on cellular', () => {
-    expect(autoHeld(saver, true)).toBe(true);
-    expect(autoHeld({ type: 'wifi', saveData: true }, true)).toBe(false);
+  it('the data saver counts as cellular, and Download on cellular lets it through (native Low Data Mode)', () => {
+    expect(downloadHeld({ type: 'wifi', saveData: true }, false)).toBe(true);
+    expect(downloadHeld(saver, true)).toBe(false);
   });
-  it('a Download tapped by hand asks on cellular with the setting off', () => {
+  it('a Download tapped by hand asks in the same case', () => {
     expect(askBeforeManual(cell, false)).toBe(true);
     expect(askBeforeManual(cell, true)).toBe(false);
     expect(askBeforeManual(wifi, false)).toBe(false);
-  });
-  it('Wait for Wi-Fi waits on cellular only', () => {
-    expect(wifiHeld(cell)).toBe(true);
-    expect(wifiHeld(wifi)).toBe(false);
   });
   it('streaming waits on cellular with Stream on cellular off, unless downloaded or allowed', () => {
     expect(streamHeld(cell, false, false, false)).toBe(true);
@@ -59,10 +56,10 @@ describe('with a mocked navigator.connection', () => {
   it('defaults: Download on cellular off, Stream on cellular on; per device in localStorage', () => {
     expect(downloadOnCellular()).toBe(false);
     expect(streamOnCellular()).toBe(true);
-    expect(autoWaits()).toBe(true);
+    expect(downloadWaits()).toBe(true);
     expect(streamWaits(1, false)).toBe(false);
     setDownloadOnCellular(true); setStreamOnCellular(false);
-    expect(autoWaits()).toBe(false);
+    expect(downloadWaits()).toBe(false);
     expect(streamWaits(1, false)).toBe(true);
     expect(localStorage.getItem(DOWNLOAD_KEY)).toBe('1');
     expect(localStorage.getItem(STREAM_KEY)).toBe('0');
@@ -72,10 +69,10 @@ describe('with a mocked navigator.connection', () => {
     delete (navigator as any).connection;
     expect(supported()).toBe(false);
   });
-  it('automatic download held on cellular, released on Wi-Fi', () => {
-    expect(autoWaits()).toBe(true);
+  it('downloads held on cellular, released on Wi-Fi', () => {
+    expect(downloadWaits()).toBe(true);
     conn.type = 'wifi';
-    expect(autoWaits()).toBe(false);
+    expect(downloadWaits()).toBe(false);
   });
   it('Play anyway allows that episode only', () => {
     setStreamOnCellular(false);
@@ -97,19 +94,17 @@ describe('with a mocked navigator.connection', () => {
 
 describe('heldOnCellular (which downloads wait)', () => {
   const d = (p: Partial<Download> = {}): Download => ({ episode_id: 1, show_id: 1, url: '', bytes: 0, state: 'queued', at: 0, ...p });
-  const both = { auto: true, wifi: true }, onlyWifi = { auto: false, wifi: true }, none = { auto: false, wifi: false };
-  it('automatic waits, hand-tapped goes on', () => {
-    expect(heldOnCellular(d(), both)).toBe(true);
-    expect(heldOnCellular(d({ manual: true }), both)).toBe(false);
+  it('on cellular with the setting off, automatic and hand-tapped alike wait (native: a hand download started on Wi-Fi does not go onto cellular)', () => {
+    expect(heldOnCellular(d(), true)).toBe(true);
+    expect(heldOnCellular(d({ manual: true }), true)).toBe(true);
   });
-  it('hand-tapped with Wait for Wi-Fi waits even when Download on cellular is on', () => {
-    expect(heldOnCellular(d({ manual: true, wifi: true }), onlyWifi)).toBe(true);
-    expect(heldOnCellular(d({ manual: true, wifi: true }), none)).toBe(false);
+  it('one the user said Download to goes on', () => {
+    expect(heldOnCellular(d({ manual: true, cellular: true }), true)).toBe(false);
   });
-  it('the rendition replacing a stored original is automatic, even for a hand-tapped download', () => {
-    expect(heldOnCellular(d({ manual: true, replaces: '/a' }), both)).toBe(true);
+  it('the rendition replacing a stored original is a new automatic download: it waits', () => {
+    expect(heldOnCellular(d({ manual: true, cellular: true, replaces: '/a' }), true)).toBe(true);
   });
-  it('nothing waits on Wi-Fi', () => {
-    expect(heldOnCellular(d(), none)).toBe(false);
+  it('nothing waits otherwise', () => {
+    expect(heldOnCellular(d(), false)).toBe(false);
   });
 });

@@ -291,13 +291,22 @@ export function Main() {
       <Group>Downloads</Group>
       <div class="box" id="downloads">
         <SwitchRow label="Download queued episodes" on={prefs().on} onChange={(on) => setSettings({ download_queued: on })} />
-        <Show when={cellularSupported()}>
-          <SwitchRow label={CELL.downloadSetting} on={downloadOnCellular()} onChange={setDownloadOnCellular} />
-          <SwitchRow label={CELL.streamSetting} on={streamOnCellular()} onChange={setStreamOnCellular} />
-        </Show>
         <SelectRow label="Storage limit" value={prefs().limit} options={LIMITS} onChange={(v) => setSettings({ download_limit: Number(v) })} />
         <a class="row" {...link('/library/downloads')}>On this device<span class="val">{typeof used() === 'number' ? bytes(used()!) : ''}</span><Chevron /></a>
       </div>
+
+      {/* Only where the browser can tell cellular from Wi-Fi (cellular.ts): Chrome on Android. */}
+      <Show when={cellularSupported()}>
+        <Group>{CELL.group}</Group>
+        <div class="box" id="cellular">
+          <SwitchRow label={CELL.downloadSetting} on={downloadOnCellular()} onChange={setDownloadOnCellular} />
+        </div>
+        <p class="foot">{CELL.downloadFooter}</p>
+        <div class="box">
+          <SwitchRow label={CELL.streamSetting} on={streamOnCellular()} onChange={setStreamOnCellular} />
+        </div>
+        <p class="foot">{CELL.streamFooter}</p>
+      </Show>
 
       <Group>Support</Group>
       <div class="box">
