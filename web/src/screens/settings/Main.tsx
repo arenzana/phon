@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { T as CELL, supported as cellularSupported, downloadOnCellular, streamOnCellular, setDownloadOnCellular, setStreamOnCellular } from '../../cellular';
 import { For, Show, createSignal, onCleanup, onSettled } from 'solid-js';
 import { createRequest } from '../../request';
 import { api, get, post, ApiError, type User } from '../../api';
@@ -290,6 +291,10 @@ export function Main() {
       <Group>Downloads</Group>
       <div class="box" id="downloads">
         <SwitchRow label="Download queued episodes" on={prefs().on} onChange={(on) => setSettings({ download_queued: on })} />
+        <Show when={cellularSupported()}>
+          <SwitchRow label={CELL.downloadSetting} on={downloadOnCellular()} onChange={setDownloadOnCellular} />
+          <SwitchRow label={CELL.streamSetting} on={streamOnCellular()} onChange={setStreamOnCellular} />
+        </Show>
         <SelectRow label="Storage limit" value={prefs().limit} options={LIMITS} onChange={(v) => setSettings({ download_limit: Number(v) })} />
         <a class="row" {...link('/library/downloads')}>On this device<span class="val">{typeof used() === 'number' ? bytes(used()!) : ''}</span><Chevron /></a>
       </div>

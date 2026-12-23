@@ -6,6 +6,7 @@ import { chapterArt, episodeArt } from './art';
 import { watchAudio, mediaAction } from './debuglog';
 import { storedStatus, removeDownload, downloadOf, playable, AUDIO_CACHE, setInPlayer } from './downloads';
 import { debug } from './debuglog';
+import { allowStream, streamWaits } from './cellular';
 import { onAudioEvent, onEpisodeEvent } from './audioevents';
 import { stabilize } from './ui/fx';
 import { attachMeter, kick as kickMeter } from './livelevel';
@@ -42,7 +43,7 @@ export const [downloadProgress, setDownloadProgress] = createSignal<number | nul
 /** Bumped when the loaded episode's transcript, speakers or name fixes change: the transcript view refetches. */
 export const [transcriptRev, setTranscriptRev] = createSignal(0);
 const noteStatus = (st: AudioStatus) => { setProtection(st.protection ?? ''); setPending(st.pending ?? []); setChaptersHint(st.chapters_hint ?? ''); };
-export const [audioState, setAudioState] = createSignal<'idle' | 'preparing' | 'original' | 'stream' | 'ready' | 'error'>('idle');
+export const [audioState, setAudioState] = createSignal<'idle' | 'preparing' | 'original' | 'stream' | 'ready' | 'error' | 'cellular'>('idle');
 export const [sleepAt, setSleepAt] = createSignal<number | 'chapter' | null>(null); // epoch ms, or end of chapter
 
 type Kind = 'ready' | 'original' | 'stream';
@@ -171,6 +172,13 @@ export async function load(ep: Episode, opts: { autoplay?: boolean; at?: number;
   localStorage.setItem('wilco.current', String(ep.id));
   mediaMetadata();
   get<Chapter[]>(`/api/episodes/${ep.id}/chapters`).then((cs) => { if (token === loadToken) { setChapters(cs); flush(); mediaMetadata(); } }, () => {});
+
+  // "Stream on cellular" off, on cellular, and not downloaded: say so and wait for "Play anyway" (cellular.ts).
+  if (streamWaits(ep.id, downloadOf(ep.id)?.state === 'done')) {
+    audio.pause(); setBuffering(false); setAudioState('cellular');
+    debug('audio.cellular_held', {}, ep.id);
+    return;
+  }
 
   // Start inside the tap: iOS and Safari only let audio.play() begin in the
   // gesture itself, before any await. A finished download plays from its
@@ -847,6 +855,15 @@ export function closeIfLoaded(id: number): boolean {
   closePlayer();
   if (route().startsWith('/player')) back('/queue');
   return true;
+}
+
+/** "Play anyway" when streaming over cellular is off: this episode streams until the app reloads. */
+export function playAnyway() {
+  const ep = current();
+  if (!ep) return;
+  allowStream(ep.id);
+  debug('audio.cellular_allowed', {}, ep.id);
+  void load(ep, { autoplay: true, at: position() });
 }
 
 /** Play/pause for the mini-player: a restored episode has no audio attached yet. */

@@ -34,6 +34,8 @@ export interface Downloads {
   /** Reactive: what is downloaded or on its way. */
   list(): Record<number, DownloadInfo>;
   isDownloaded(episodeId: number): boolean;
+  /** Reactive: queued but waiting for Wi-Fi (cellular settings, cellular.ts). */
+  waitingForWifi(episodeId: number): boolean;
   /** Keep every queued episode downloaded (when on, up to limit bytes; 0 = none); forget played episodes after a day. */
   sync(queue: Episode[], played: Set<number>, prefs: { on: boolean; limit: number }): Promise<void>;
   /** Bytes used by downloads. */

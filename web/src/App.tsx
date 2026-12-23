@@ -4,6 +4,7 @@ import { me, ready, signedOut } from './state';
 import { match, route } from './router';
 import { Dock } from './ui/Dock';
 import { Toast } from './ui/Toast';
+import { AskHost } from './ui/Ask';
 import { TopTabs } from './ui/TopTabs';
 import { PlayerCard, card, cardReserve, MARGIN } from './ui/FloatingPlayer';
 import { Inbox } from './screens/Inbox';
@@ -72,6 +73,7 @@ export function App() {
         <ClipHost />
         <ShareHost />
         <Toast />
+        <AskHost />
         <Show when={layout() === 'phone' && !route().startsWith('/player')}><Dock /></Show>
         <Show when={layout() === 'wide' && !route().startsWith('/player') && !route().startsWith('/admin')}><PlayerCard /></Show>
       </Show>

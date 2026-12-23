@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { For, Show, createMemo } from 'solid-js';
 import { platform } from '../platform';
+import { T as CELL } from '../cellular';
 import type { DownloadInfo } from '../platform';
 import { inbox, queue, downloadPrefs } from '../state';
 import { back, link } from '../router';
@@ -92,7 +93,7 @@ function DownloadRow(p: { d: Row }) {
       case 'paused': return `Paused · ${pct()}% · ${size}`;
       case 'failed': return d.error ? `Failed: ${d.error}` : 'Failed';
       case 'preparing': return 'Preparing';
-      case 'queued': return 'Waiting';
+      case 'queued': return platform.downloads.waitingForWifi(p.d.id) ? CELL.waiting : 'Waiting';
       default: return bytes(d.bytes);
     }
   };
