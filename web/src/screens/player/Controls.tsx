@@ -10,7 +10,7 @@ import { T as CELL } from '../../cellular';
 import { route, navigate } from '../../router';
 import { clipPress } from '../../clipshare';
 import { clock } from '../../format';
-import { segments, startsScrub, headFraction, PHONE_TIMELINE, controlsFor, clearFor, type Segment } from './segments';
+import { segments, startsScrub, headFraction, PHONE_TIMELINE, controlsFor, clearFor, CHAPTER_TO_BAR, CHAPTER_EXTRA, ARROW_REACH, type Segment } from './segments';
 import { bottomNow } from './bottom';
 import { phoneWidth } from '../../phone';
 import { PlayPause, SkipButton } from '../../ui/controls';
@@ -135,12 +135,15 @@ export function PlayerControls() {
   const speedNote = () => { const r = rate(); if (Math.abs(r - 1) < 0.001) return ''; let f = String(Math.round(r * 100) / 100); if (f.startsWith('0')) f = f.slice(1); return f + '×'; };
   const soundLabel = () => ['Sound, speed and sleep', speedNote() && 'speed ' + speedNote(), sleepAt() !== null && 'sleep timer on'].filter(Boolean).join(', ');
 
+  // The upward hit area ends where the chapter arrows' 44 px taps begin: 14 px,
+  // less only when a short screen has taken some of the chapter spacing.
+  const hitAbove = () => Math.min(PHONE_TIMELINE.above, CHAPTER_TO_BAR - CHAPTER_EXTRA + bottomNow().extra - ARROW_REACH);
   const timeline = () => (
     <div role="slider" tabindex="0" aria-label="Position" aria-valuemin={0} aria-valuemax={Math.round(length())} aria-valuenow={Math.round(shown())}
       aria-valuetext={`${clock(shown())} of ${clock(length())}`}
       aria-keyshortcuts="C" aria-description="Hold, or press C, to share a clip"
       onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { press.abort(); setDrag(null); }} onKeyDown={onKey} onContextMenu={(e) => press.context(e)}
-      style={phone() ? 'padding: 14px 14px 4px; margin: 0 -14px; touch-action: none; cursor: pointer; border-radius: 4px' : 'padding: 10px 0; margin: -10px 0; touch-action: none; cursor: pointer; border-radius: 4px'}>
+      style={phone() ? `padding: ${hitAbove() / 16}rem 14px 4px; margin: 0 -14px; touch-action: none; cursor: pointer; border-radius: 4px` : 'padding: 10px 0; margin: -10px 0; touch-action: none; cursor: pointer; border-radius: 4px'}>
       {/* Waveform A behind the bar (design canvas WaveA): a 44 px band centred on it. */}
       <div style="position: relative">
         <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: -18.4px; pointer-events: none">
