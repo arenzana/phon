@@ -68,3 +68,23 @@ func TestWorkerConfig(t *testing.T) {
 		}
 	}
 }
+
+// PHON_LEGACY_RENDITIONS: dry-run unless set; off, dry-run or on.
+func TestLegacyRenditionsConfig(t *testing.T) {
+	t.Setenv("PHON_MASTER_KEY", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
+	t.Setenv("PHON_ORIGIN", "https://phon.example.org")
+	t.Setenv("PHON_LEGACY_RENDITIONS", "")
+	if c, err := loadConfig(); err != nil || c.LegacyRenditions != "dry-run" {
+		t.Fatalf("default: %q %v", c.LegacyRenditions, err)
+	}
+	for _, v := range []string{"off", "ON", " dry-run "} {
+		t.Setenv("PHON_LEGACY_RENDITIONS", v)
+		if c, err := loadConfig(); err != nil || c.LegacyRenditions != strings.ToLower(strings.TrimSpace(v)) {
+			t.Fatalf("%q: %q %v", v, c.LegacyRenditions, err)
+		}
+	}
+	t.Setenv("PHON_LEGACY_RENDITIONS", "yes")
+	if _, err := loadConfig(); err == nil || !strings.Contains(err.Error(), "PHON_LEGACY_RENDITIONS") {
+		t.Fatalf("yes: %v", err)
+	}
+}

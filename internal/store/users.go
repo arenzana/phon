@@ -142,6 +142,9 @@ func (s *Store) updateSettingsTx(tx *sql.Tx, id int64, p UserPatch) error {
 		if settings, err = decodeObject(*p.Settings); err != nil {
 			return err
 		}
+		if err := checkSoundKeys(settings); err != nil {
+			return err
+		}
 		times = map[string]any{}
 		leafTimes(times, settings, now, "")
 	} else {
@@ -154,18 +157,14 @@ func (s *Store) updateSettingsTx(tx *sql.Tx, id int64, p UserPatch) error {
 		if err != nil {
 			return fmt.Errorf("settings_patch must be a JSON object")
 		}
+		if err := checkSoundKeys(patch); err != nil {
+			return err
+		}
 		at := p.SettingsAt
 		if at <= 0 || at > now+60_000 { // unset, or a clock running ahead
 			at = now
 		}
 		mergeSettings(settings, times, patch, at, "")
-	}
-	for _, k := range []string{"sound_processing", "skip_silences"} {
-		if v, ok := settings[k]; ok {
-			if _, isBool := v.(bool); !isBool {
-				return fmt.Errorf("settings.%s must be true or false", k)
-			}
-		}
 	}
 	b, _ := json.Marshal(settings)
 	if len(b) > 64<<10 { // returned by every /api/me and sync
@@ -174,4 +173,17 @@ func (s *Store) updateSettingsTx(tx *sql.Tx, id int64, p UserPatch) error {
 	t, _ := json.Marshal(times)
 	_, err = tx.Exec(`UPDATE users SET settings = ?, settings_times = ? WHERE id = ?`, string(b), string(t), id)
 	return err
+}
+
+// checkSoundKeys: sound_processing and skip_silences are booleans (null in
+// a patch removes the key: the server's default again).
+func checkSoundKeys(settings map[string]any) error {
+	for _, k := range []string{"sound_processing", "skip_silences"} {
+		if v, ok := settings[k]; ok && v != nil {
+			if _, isBool := v.(bool); !isBool {
+				return fmt.Errorf("settings.%s must be true or false", k)
+			}
+		}
+	}
+	return nil
 }
