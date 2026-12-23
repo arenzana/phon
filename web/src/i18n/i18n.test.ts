@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { matchLocale, matchOne } from './match';
 import { t, plural, locale, useLocale, setLangChoice, initLocale, langChoice, capitalize, LANG_KEY } from './index';
 import { loadBundles, bundled } from './load';
+import { FALLBACK } from './locales';
 
 afterEach(async () => { localStorage.clear(); await useLocale('en-US'); });
 
@@ -37,7 +38,7 @@ describe('t', () => {
   it('writes numbers the locale’s way, without grouping', async () => {
     await useLocale('de');
     expect(t('fmt.speed', { n: 1.5 })).toBe('1,5×');
-    expect(t('time.minLeft', { n: 1234 })).toBe('1234 min left');
+    expect(t('time.minLeft', { n: 1234 })).toBe('Noch 1234 Min.');
   });
   it('knows each locale’s plural categories', () => {
     expect([1, 2, 5, 21, 1.5].map((n) => plural(n, 'ru'))).toEqual(['one', 'few', 'many', 'one', 'other']);
@@ -71,10 +72,10 @@ describe('locale choice', () => {
     await initLocale();
     expect(langChoice()).toBe('auto');
   });
-  it('loads no bundle for English, and copes with locales that have none yet', async () => {
+  it('loads no bundle for English, and each locale’s bundles with their fallbacks', async () => {
     expect(await loadBundles('en-US')).toEqual([]);
-    for (const l of ['de', 'es-419', 'zh-Hant'] as const) expect((await loadBundles(l)).length).toBe(bundled().filter((b) => l.startsWith(b) || b === l).length);
+    for (const l of ['de', 'es-419', 'zh-Hant'] as const) expect((await loadBundles(l)).length).toBe(FALLBACK[l].filter((b) => bundled().includes(b)).length);
     await useLocale('ru');
-    expect(t('inbox.title')).toBe('Inbox'); // English until ru.ts exists
+    expect(t('inbox.title')).toBe('Входящие');
   });
 });

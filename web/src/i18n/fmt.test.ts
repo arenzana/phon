@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The formatters in five locales, before any translation exists: proof that
-// numbers, dates, durations and sizes already follow the app's language.
+// The formatters in five locales, with their translations: numbers, dates,
+// durations and sizes follow the app's language.
 // @vitest-environment happy-dom
 import { afterAll, describe, expect, it } from 'vitest';
 import { useLocale, type Locale } from './index';
@@ -19,17 +19,17 @@ const ROWS: Row[] = [
   { l: 'en-US', dur: ['1h 12m', '58m', '25s', '2h'], left: ['10 min left', '1h 12m left'], speed: '1.5×', money: '$4.70', cap: '$2.5', pct: '42%',
     bytes: ['38.2 GB', '412 MB', '9 kB', '0 MB'], ago: ['Never', 'Now', 'Today', 'Yesterday', '3 days ago'], long: ['yesterday', '3 weeks ago', '8 months ago', '2 years ago'],
     date: 'December 12, 2026', list: 'Mac, iPhone, and iPad' },
-  { l: 'de', dur: ['1h, 12 Min.', '58 Min.', '25 Sek.', '2h'], left: ['10 min left', '1h, 12 Min. left'], speed: '1,5×', money: '4,70 $', cap: '2,5 $', pct: '42 %',
-    bytes: ['38,2 GB', '412 MB', '9 kB', '0 MB'], ago: ['Never', 'Now', 'Heute', 'Gestern', 'Vor 3 Tagen'], long: ['gestern', 'vor 3 Wochen', 'vor 8 Monaten', 'vor 2 Jahren'],
+  { l: 'de', dur: ['1h, 12 Min.', '58 Min.', '25 Sek.', '2h'], left: ['Noch 10 Min.', 'Noch 1h, 12 Min.'], speed: '1,5×', money: '4,70 $', cap: '2,5 $', pct: '42 %',
+    bytes: ['38,2 GB', '412 MB', '9 kB', '0 MB'], ago: ['Nie', 'Gerade eben', 'Heute', 'Gestern', 'Vor 3 Tagen'], long: ['gestern', 'vor 3 Wochen', 'vor 8 Monaten', 'vor 2 Jahren'],
     date: '12. Dezember 2026', list: 'Mac, iPhone und iPad' },
-  { l: 'fr', dur: ['1h 12min', '58min', '25s', '2h'], left: ['10 min left', '1h 12min left'], speed: '1,5×', money: '4,70 $', cap: '2,5 $', pct: '42 %',
-    bytes: ['38,2 Go', '412 Mo', '9 ko', '0 Mo'], ago: ['Never', 'Now', 'Aujourd’hui', 'Hier', 'Il y a 3 jours'], long: ['hier', 'il y a 3 semaines', 'il y a 8 mois', 'il y a 2 ans'],
+  { l: 'fr', dur: ['1h 12min', '58min', '25s', '2h'], left: ['Reste 10 min', 'Reste 1h 12min'], speed: '1,5×', money: '4,70 $', cap: '2,5 $', pct: '42 %',
+    bytes: ['38,2 Go', '412 Mo', '9 ko', '0 Mo'], ago: ['Jamais', 'À l’instant', 'Aujourd’hui', 'Hier', 'Il y a 3 jours'], long: ['hier', 'il y a 3 semaines', 'il y a 8 mois', 'il y a 2 ans'],
     date: '12 décembre 2026', list: 'Mac, iPhone et iPad' },
-  { l: 'ja', dur: ['1h12m', '58m', '25s', '2h'], left: ['10 min left', '1h12m left'], speed: '1.5×', money: '$4.70', cap: '$2.5', pct: '42%',
-    bytes: ['38.2 GB', '412 MB', '9 KB', '0 MB'], ago: ['Never', 'Now', '今日', '昨日', '3 日前'], long: ['昨日', '3 週間前', '8 か月前', '2 年前'],
+  { l: 'ja', dur: ['1h12m', '58m', '25s', '2h'], left: ['残り10分', '残り1h12m'], speed: '1.5×', money: '$4.70', cap: '$2.5', pct: '42%',
+    bytes: ['38.2 GB', '412 MB', '9 KB', '0 MB'], ago: ['なし', 'たった今', '今日', '昨日', '3 日前'], long: ['昨日', '3 週間前', '8 か月前', '2 年前'],
     date: '2026年12月12日', list: 'Mac、iPhone、iPad' },
-  { l: 'ru', dur: ['1 ч 12 мин', '58 мин', '25 с', '2 ч'], left: ['10 min left', '1 ч 12 мин left'], speed: '1,5×', money: '4,70 $', cap: '2,5 $', pct: '42 %',
-    bytes: ['38,2 ГБ', '412 МБ', '9 кБ', '0 МБ'], ago: ['Never', 'Now', 'Сегодня', 'Вчера', '3 дня назад'], long: ['вчера', '3 недели назад', '8 месяцев назад', '2 года назад'],
+  { l: 'ru', dur: ['1 ч 12 мин', '58 мин', '25 с', '2 ч'], left: ['Осталось 10 мин', 'Осталось 1 ч 12 мин'], speed: '1,5×', money: '4,70 $', cap: '2,5 $', pct: '42 %',
+    bytes: ['38,2 ГБ', '412 МБ', '9 кБ', '0 МБ'], ago: ['Никогда', 'Сейчас', 'Сегодня', 'Вчера', '3 дня назад'], long: ['вчера', '3 недели назад', '8 месяцев назад', '2 года назад'],
     date: '12 декабря 2026 г.', list: 'Mac, iPhone и iPad' },
 ];
 
