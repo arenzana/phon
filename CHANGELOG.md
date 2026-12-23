@@ -8,6 +8,10 @@ raise `api_level` in `GET /api/server`.
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-23
+
+No migrations.
+
 ### Fixed
 
 - The full-screen web player uses the thumb-reach layout at every width, including desktop windows with a mouse (0.1.6 applied it only under 600 px or on touch screens). Wider windows get the centred 592 px column.
