@@ -4,7 +4,7 @@ export default {
   // Back link to Library, and the screen title.
   'downloads.back': 'Library',
   'downloads.title': 'Downloads',
-  // Storage box: {used} of {limit}, both formatted sizes.
+  // Storage box: {a} used of {b} (the limit), both formatted sizes.
   'downloads.onDevice': 'On this device',
   'downloads.of': '{a} of {b}',
   'downloads.auto.on': 'Episodes you add to the Queue download automatically.',
@@ -49,7 +49,7 @@ export default {
   'downloads.state.downloading': 'Downloading, {pct}',
   'downloads.state.paused': 'Download paused at {pct}',
   'downloads.state.done': 'Downloaded',
-  'downloads.state.failed': 'Download failed, tap to retry',
+  'downloads.state.failed': 'Download failed. Try again.',
   // The small "downloaded" mark on an episode.
   'downloads.a11y.downloaded': 'Downloaded',
   // Reasons a download failed, shown after "Failed: ".

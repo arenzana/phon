@@ -19,14 +19,14 @@ export default {
   // Per-show switches.
   'show.setting.sendsToQueue': 'Add new episodes to Queue',
   'show.setting.notify': 'Notifications',
-  // Skip the chapters skipped once in every episode (glossary conflict 2 pending).
-  'show.setting.rememberSkips': 'Remember skips',
+  // Skip the chapters skipped once in every episode of this show.
+  'show.setting.rememberSkips': 'Skip these in every episode',
   // Preparing = downloading, cleaning up and chaptering on the server ahead of time.
   'show.prepare': 'Prepare new episodes',
   'show.prepare.auto': 'Automatic',
   'show.prepare.always': 'Always',
   'show.prepare.never': 'Never',
-  'show.prepare.note.always': 'Downloaded, cleaned up and chaptered as soon as they come out',
+  'show.prepare.note.always': 'Cleaned up and chaptered on the server as soon as they come out',
   'show.prepare.note.never': 'Only once you queue or play one',
   'show.prepare.note.learning': 'Learns from what you play',
   'show.prepare.note.almostAll': 'You play almost every episode: ready as soon as they come out',
@@ -58,7 +58,7 @@ export default {
   'show.freq.monthly': 'Monthly',
   // Show preview (from Search, before subscribing).
   'show.preview.loading': 'Loading…',
-  'show.preview.unreadable': 'Couldn’t read this show’s feed.',
+  'show.preview.unreadable': 'Could not read this show’s feed.',
   'show.preview.notAFeed': 'That is not a podcast feed',
   'show.preview.untitled': 'Untitled show',
   'show.preview.subscribe': 'Subscribe',

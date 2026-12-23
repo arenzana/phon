@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Settings and its sub-pages (Account, Audio clean-up, Voices, Words).
+// Settings and its sub-pages (Account, Sound, Voices, Words).
 export default {
   // Settings › Appearance: the app's language on this device.
   'settings.appearance.language': 'Language',
@@ -27,7 +27,7 @@ export default {
   'settings.toast.noDevice': 'No device got it',
   // After an OPML import.
   'settings.toast.added': { one: 'Added {n} show', other: 'Added {n} shows' },
-  // Appended to the toast above: "Added 3 shows, 2 skipped".
+  // Appended to the toast above: "Added 3 shows, 2 skipped" (entries without a usable feed address; shows you already subscribe to count as added).
   'settings.toast.addedSkipped': { one: '{added}, {n} skipped', other: '{added}, {n} skipped' },
   'settings.toast.badFile': 'Could not read that file',
 
@@ -83,7 +83,8 @@ export default {
   'settings.playback.skip': 'Skip back · forward',
   // A skip choice: "15s · 30s"; {back} and {forward} are formatted durations.
   'settings.playback.skipValue': '{back} · {forward}',
-  'settings.playback.cleanup': 'Audio clean-up',
+  // Opens the Sound page (the audio clean-up settings); same name as the player's Sound sheet.
+  'settings.playback.cleanup': 'Sound',
   'settings.playback.cleanup.custom': 'Custom',
   'settings.playback.cleanup.default': 'Default',
   'settings.playback.continue': 'Continue through Queue',
@@ -99,21 +100,22 @@ export default {
   // Speakers.
   'settings.voices': 'Voices',
   // Voices learned so far.
-  'settings.voices.count': { one: '{n} learnt', other: '{n} learnt' },
+  'settings.voices.count': { one: '{n} learned', other: '{n} learned' },
   'settings.voices.none': 'None yet',
   // Ads.
   'settings.ads.inserted': 'Skip inserted ads',
   'settings.ads.sponsors': 'Skip sponsor reads',
   // Transcription on the user's Apple devices.
-  'settings.devices.use': 'Use my devices for analysis',
+  'settings.devices.use': 'Transcribe on my devices',
   // {device} is Mac, iPhone, iPad or Apple device.
   'settings.devices.one': 'Your {device} transcribes episodes of your shows while charging, so this server does not have to.',
-  'settings.devices.many': 'Your {n} devices transcribe episodes of your shows while charging, so this server does not have to.',
+  // {n} is 2 or more.
+  'settings.devices.many': { one: 'Your {n} devices transcribe episodes of your shows while charging, so this server does not have to.', other: 'Your {n} devices transcribe episodes of your shows while charging, so this server does not have to.' },
   'settings.devices.apple': 'Apple device',
   // Feeds.
-  'settings.opml.import': 'Import',
+  'settings.opml.import': 'Import OPML',
   'settings.opml.a11y.import': 'Import OPML',
-  'settings.opml.export': 'Export',
+  'settings.opml.export': 'Export OPML',
   // Notifications.
   'settings.push.newEpisodes': 'New episodes',
   'settings.push.test': 'Send a test',
@@ -185,24 +187,24 @@ export default {
   'settings.account.delete.cancel': 'Cancel',
   'settings.account.toast.onlyAdmin': 'You are the only admin. Make someone else an admin first',
 
-  // Audio clean-up page.
-  'settings.audio.title': 'Audio clean-up',
+  // Sound page (audio clean-up). The rows use the same names as the player's Sound tiles.
+  'settings.audio.title': 'Sound',
   'settings.audio.group.voice': 'Voice',
   'settings.audio.clarity': 'Clarity',
   'settings.audio.deess': 'Soften sibilance',
-  'settings.audio.compress': 'Even out volume',
-  'settings.audio.trim': 'Shorten silences',
+  'settings.audio.compress': 'Even volume',
+  'settings.audio.trim': 'Trim silence',
   'settings.audio.group.noise': 'Noise',
   'settings.audio.denoise': 'Noise reduction',
   'settings.audio.off': 'Off',
   'settings.audio.denoise.standard': 'Standard',
   'settings.audio.denoise.strong': 'Strong',
   // Mains hum (50 or 60 Hz).
-  'settings.audio.hum': 'Hum',
+  'settings.audio.hum': 'Remove hum',
   'settings.audio.hum.auto': 'Automatic',
   'settings.audio.hum.hz': '{n} Hz',
   // Low-frequency rumble filter.
-  'settings.audio.rumble': 'Rumble',
+  'settings.audio.rumble': 'Less bass',
   'settings.audio.rumble.below': 'Below {n} Hz',
   'settings.audio.group.output': 'Output',
   'settings.audio.loudness': 'Loudness',
@@ -216,7 +218,7 @@ export default {
 
   // Voices page.
   'settings.voices.title': 'Voices',
-  'settings.voices.intro': 'When you name a speaker in a transcript, Phon learns their voice on that show and names them in its other episodes ("by voice"). Voices are kept on this server, for you only. Forget one to stop it; the names you gave stay.',
+  'settings.voices.intro': 'When you name a speaker in a transcript, Phon learns their voice on that show and names them in its other episodes (“by voice”). Voices are kept on this server, for you only. Forget one to stop it; the names you gave stay.',
   'settings.voices.empty': 'None yet. Name a speaker in a transcript to start.',
   'settings.voices.from': { one: 'From {n} episode', other: 'From {n} episodes' },
   'settings.voices.learning': 'Learning: the episode needs speaker labels',

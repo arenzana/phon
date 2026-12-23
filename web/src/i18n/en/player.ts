@@ -3,13 +3,14 @@
 export default {
   // Sound pane (Sound, speed and sleep). Section labels are shown in capitals by CSS; write them in normal case.
   'player.audio.speed': 'Speed',
-  'player.audio.cleanup': 'Clean-up',
+  // Section with the audio clean-up tiles.
+  'player.audio.cleanup': 'Sound',
   'player.audio.sleep': 'Sleep',
   // Sleep timer choices; the minute choices are formatted durations.
   'player.audio.sleep.off': 'Off',
   // Stop at the end of the current chapter.
   'player.audio.sleep.chapter': 'Chapter',
-  // Clean-up tiles. Two lines at most on a phone.
+  // Sound tiles. Two lines at most on a phone.
   'player.audio.tile.voice': 'Voice boost',
   'player.audio.tile.hum': 'Remove hum',
   'player.audio.tile.bass': 'Less bass',
@@ -63,7 +64,7 @@ export default {
   // Under a list of chapters made by AI or detected, not from the feed.
   'player.chapters.generated': 'Chapters generated',
   // Pin switch: keep these chapter skips for every episode of the show.
-  'player.chapters.a11y.remember': 'Remember skips for this show',
+  'player.chapters.a11y.remember': 'Skip these in every episode',
   // Checkbox per chapter: ticked plays it, unticked skips it.
   'player.chapters.a11y.play': 'Play {title}',
   // A chapter row: its title and start time (a clock such as 12:05).

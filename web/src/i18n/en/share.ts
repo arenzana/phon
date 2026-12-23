@@ -84,7 +84,7 @@ export default {
   // Whether the card names who said the quote.
   'share.preview.speaker': 'Speaker name',
   'share.preview.speaker.none': 'Not in this transcript',
-  'share.preview.unavailable': 'The preview isn’t available right now. Share still makes the card.',
+  'share.preview.unavailable': 'The preview is not available right now. Share still makes the card.',
   'share.preview.making': 'Making the link…',
   'share.preview.share': 'Share',
   'share.preview.shareEllipsis': 'Share…',
@@ -99,7 +99,7 @@ export default {
   // The clip maker (glossary: Clip = a user-made excerpt).
   'share.clip.title': 'Share a clip',
   'share.clip.format': 'Format',
-  'share.clip.failed': 'Couldn’t make the clip',
+  'share.clip.failed': 'Could not make the clip',
   'share.clip.format.square': 'Square',
   'share.clip.format.square.sub': 'Video 1:1',
   'share.clip.format.story': 'Story',
@@ -154,7 +154,7 @@ export default {
   // Clip errors. Each ends by reassuring that the clip edits are not lost.
   'share.clip.error.retry': 'That did not work. Try again. Your clip is kept.',
   'share.clip.error.offline': 'You are offline. Connect to the internet and try again. Your clip is kept.',
-  'share.clip.error.notDownloaded': 'This part of the episode hasn’t downloaded yet. Try again in a minute. Your clip is kept.',
+  'share.clip.error.notDownloaded': 'This part of the episode has not downloaded yet. Try again in a minute. Your clip is kept.',
   'share.clip.error.tooMany': 'Too many clips at once. Try again in a minute. Your clip is kept.',
   'share.clip.error.failed': 'That did not work. Your clip is kept.',
   // {error} is the server’s own message, in English for now.

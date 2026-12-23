@@ -30,7 +30,7 @@ export default {
   'episode.download.a11y.waiting': 'Waiting to download, tap to cancel',
   'episode.download.a11y.preparing': 'Being prepared, tap to cancel',
   'episode.download.a11y.paused': 'Paused, tap to resume',
-  'episode.download.a11y.failed': 'Download failed, tap to retry',
+  'episode.download.a11y.failed': 'Download failed. Try again.',
   // {percent} is a formatted percentage such as "42%".
   'episode.download.a11y.downloading': 'Downloading {percent}, tap to pause',
   // Show notes: expands the clamped notes.
@@ -109,7 +109,7 @@ export default {
   'episode.details.trailer.play': 'Play',
   'episode.details.trailer.pause': 'Pause',
   // podcast:license; also the text when the feed gives only a link.
-  'episode.details.license': 'Licence',
+  'episode.details.license': 'License',
   // Publishing frequency from podcast:updateFrequency (see also show.freq.*).
   'episode.freq.complete': 'Complete',
   'episode.freq.yearly': 'Yearly',

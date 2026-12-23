@@ -13,12 +13,12 @@ export default {
   'library.chip.auto': 'Auto-queue',
   'library.chip.all': 'All',
   // Spoken on the badge over a show's artwork: the number of new episodes.
-  'library.a11y.newCount': '{n} new',
+  'library.a11y.newCount': { one: '{n} new', other: '{n} new' },
   'library.empty': 'Nothing here yet.',
   // The Downloads row. {pct} is a formatted percentage, {size} a formatted size.
   'library.downloads': 'Downloads',
-  'library.downloads.active': '{n} downloading',
-  'library.downloads.activeProgress': '{n} downloading · {pct}',
+  'library.downloads.active': { one: '{n} downloading', other: '{n} downloading' },
+  'library.downloads.activeProgress': { one: '{n} downloading · {pct}', other: '{n} downloading · {pct}' },
   'library.downloads.done': { one: '{n} episode · {size}', other: '{n} episodes · {size}' },
   'library.downloads.none': 'Nothing downloaded',
 } as const;

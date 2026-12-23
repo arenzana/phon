@@ -4,11 +4,11 @@ import type { Key, Messages } from '../types';
 
 export default {
   // episode
-  // British spelling (decision 14). Same as en today; kept for when en-US becomes "License".
+  // British spelling (decision 14); en-US says "License".
   'episode.details.license': 'Licence',
 
   // settings
-  // British spelling (decision 14). Same as en today; kept for when en-US becomes "learned".
+  // British spelling (decision 14); en-US says "learned".
   'settings.voices.count': { one: '{n} learnt', other: '{n} learnt' },
 
   // cellular
@@ -19,7 +19,7 @@ export default {
   'cellular.askTitle': 'Download now over mobile data?',
   'cellular.askMessage': 'Download on mobile data is off in Settings. This episode can download now over mobile data, or wait for Wi-Fi.',
   'cellular.streamOff': 'Streaming over mobile data is off',
-  'cellular.streamMessage': 'This episode isn’t downloaded, and Stream on mobile data is off in Settings. Play anyway streams this episode over mobile data.',
+  'cellular.streamMessage': 'This episode is not downloaded, and Stream on mobile data is off in Settings. Play anyway streams this episode over mobile data.',
 } satisfies Messages;
 
 /** Strings marked R (PLAN "Strings needing native-speaker review"): for the testers' sheet. */

@@ -16,7 +16,7 @@ export default {
   'cellular.askWait': 'Wait for Wi-Fi',
   // Player: the episode is not downloaded and streaming over cellular is off.
   'cellular.streamOff': 'Streaming over cellular is off',
-  'cellular.streamMessage': 'This episode isn’t downloaded, and Stream on cellular is off in Settings. Play anyway streams this episode over cellular.',
+  'cellular.streamMessage': 'This episode is not downloaded, and Stream on cellular is off in Settings. Play anyway streams this episode over cellular.',
   'cellular.playAnyway': 'Play anyway',
   'cellular.settings': 'Settings',
   'cellular.notNow': 'Not now',
