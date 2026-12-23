@@ -110,6 +110,9 @@ type config struct {
 	// UnfollowedMedia: what housekeeping does with the media files of shows
 	// nobody has followed for a week: off | dry-run (log only) | on.
 	UnfollowedMedia string
+	// LegacyRenditions: what housekeeping does with renditions other than
+	// the standard one (the sound redesign): off | dry-run (log only) | on.
+	LegacyRenditions string
 }
 
 // defaultWorkers is the backlog workers for renders and for analyses when
@@ -164,12 +167,18 @@ func loadConfig() (config, error) {
 		PushRelayURL:    strings.TrimRight(env("PHON_PUSH_RELAY_URL", relayclient.DefaultBaseURL), "/"),
 		PushRelayID:     envx.Get("PHON_PUSH_RELAY_ID"),
 		PushRelaySecret: envx.Get("PHON_PUSH_RELAY_SECRET"),
-		UnfollowedMedia: strings.ToLower(strings.TrimSpace(env("PHON_UNFOLLOWED_MEDIA", media.UnfollowedDryRun))),
+		UnfollowedMedia:  strings.ToLower(strings.TrimSpace(env("PHON_UNFOLLOWED_MEDIA", media.UnfollowedDryRun))),
+		LegacyRenditions: strings.ToLower(strings.TrimSpace(env("PHON_LEGACY_RENDITIONS", media.LegacyDryRun))),
 	}
 	switch c.UnfollowedMedia {
 	case media.UnfollowedOff, media.UnfollowedDryRun, media.UnfollowedOn:
 	default:
 		return c, fmt.Errorf("PHON_UNFOLLOWED_MEDIA must be off, dry-run or on, not %q", c.UnfollowedMedia)
+	}
+	switch c.LegacyRenditions {
+	case media.LegacyOff, media.LegacyDryRun, media.LegacyOn:
+	default:
+		return c, fmt.Errorf("PHON_LEGACY_RENDITIONS must be off, dry-run or on, not %q", c.LegacyRenditions)
 	}
 	if f := envx.Get("PHON_APNS_KEY_FILE"); f != "" && len(c.APNsKey) == 0 {
 		b, err := os.ReadFile(f)
@@ -359,7 +368,6 @@ func run(log *slog.Logger) error {
 		log.Info("media workers", "audio", audio, "analysis", analysis, "kept_for_play", 1)
 	}
 	st.EpisodeChanged = hub.Notify
-	st.TranscriptSaved = med.TranscriptChanged
 	// Live player updates: every stored piece of an episode, download
 	// progress and failures reach everyone who has the episode or its show.
 	episodeEvent := func(e events.Episode) {
@@ -398,7 +406,7 @@ func run(log *slog.Logger) error {
 	}
 	// The App Review demo account (opt-in: an admin sets it up in /admin).
 	demo := &appreview.Manager{Store: st, Log: log, Changed: hub.Notify}
-	var lastDry struct {
+	var lastDry, lastLegacy struct {
 		n int
 		b int64
 	}
@@ -412,6 +420,12 @@ func run(log *slog.Logger) error {
 		} else if cfg.UnfollowedMedia == media.UnfollowedDryRun && (n != lastDry.n || b != lastDry.b) {
 			lastDry.n, lastDry.b = n, b // logged when it changes, not every five minutes
 			log.Info("housekeeping: dry run: would remove media of shows nobody follows", "episodes", n, "bytes", b)
+		}
+		if n, b := med.PruneLegacyRenditions(cfg.LegacyRenditions); cfg.LegacyRenditions == media.LegacyOn && n > 0 {
+			log.Info("housekeeping: removed legacy renditions", "renditions", n, "freed_bytes", b)
+		} else if cfg.LegacyRenditions == media.LegacyDryRun && (n != lastLegacy.n || b != lastLegacy.b) {
+			lastLegacy.n, lastLegacy.b = n, b // logged when it changes, not every five minutes
+			log.Info("housekeeping: dry run: would remove legacy renditions", "renditions", n, "bytes", b)
 		}
 		med.Prune()
 		if r, a := med.PruneStale(); r+a > 0 {
@@ -518,6 +532,10 @@ func run(log *slog.Logger) error {
 	}
 	srv := &api.Server{
 		UnfollowedMedia: cfg.UnfollowedMedia,
+		LegacyRenditions: func() (string, []store.LegacyRendition, error) {
+			l, err := med.LegacyRenditions(100000)
+			return cfg.LegacyRenditions, l, err
+		},
 		Store:           st, Hub: hub, Log: log,
 		UserID: func(r *http.Request) (int64, bool) {
 			u, ok := auth.UserFrom(r.Context())

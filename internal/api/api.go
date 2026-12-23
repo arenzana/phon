@@ -61,6 +61,9 @@ type Server struct {
 	Prune func() int64
 	// UnfollowedMedia is the unfollowed-show clean-up mode (off, dry-run, on), for /admin.
 	UnfollowedMedia string
+	// LegacyRenditions reports the legacy-renditions clean-up mode (off,
+	// dry-run, on) and what it removes, for /admin.
+	LegacyRenditions func() (mode string, list []store.LegacyRendition, err error)
 	// PushTest sends a test notification to the user's devices and returns how many got it.
 	PushTest func(userID int64) int
 	// Speech reports the voz service and its fallback for the AI page:
@@ -112,8 +115,9 @@ type Server struct {
 	// Podcast Index trending and single-feed lookups (podroll); nil without keys.
 	Trending   func(ctx context.Context, lang, category string, limit int) ([]search.Result, error)
 	LookupFeed func(ctx context.Context, guid, feedURL string) (*search.Result, error)
-	// AudioChanged renders the user's queued episodes again after their audio
-	// settings changed (showID 0: the defaults; else that show's override).
+	// AudioChanged prepares the user's queued episodes again after their
+	// sound settings changed (showID 0: the defaults; else that show's
+	// value), so turning processing on queues the standard rendition.
 	AudioChanged func(userID, showID int64)
 	// Info is what GET /api/server reports (Podping, feed checks, features).
 	Info func() map[string]any
@@ -539,8 +543,8 @@ func (s *Server) patchShow(w http.ResponseWriter, r *http.Request, user int64) e
 		return invalid(err)
 	}
 	s.changed(user)
-	if p.Audio.Set && s.AudioChanged != nil {
-		go s.AudioChanged(user, id)
+	if p.SoundProcessing.Set && s.AudioChanged != nil {
+		go s.AudioChanged(user, id) // processing turned on: the standard rendition for the queued episodes
 	}
 	return s.show(w, r, user)
 }

@@ -160,6 +160,13 @@ func (s *Store) updateSettingsTx(tx *sql.Tx, id int64, p UserPatch) error {
 		}
 		mergeSettings(settings, times, patch, at, "")
 	}
+	for _, k := range []string{"sound_processing", "skip_silences"} {
+		if v, ok := settings[k]; ok {
+			if _, isBool := v.(bool); !isBool {
+				return fmt.Errorf("settings.%s must be true or false", k)
+			}
+		}
+	}
 	b, _ := json.Marshal(settings)
 	if len(b) > 64<<10 { // returned by every /api/me and sync
 		return fmt.Errorf("settings must be under 64 KB")

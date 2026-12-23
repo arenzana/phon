@@ -5,7 +5,6 @@ package media
 import (
 	"sync"
 
-	"phon/internal/render"
 	"phon/internal/store"
 	"phon/internal/wordspans"
 )
@@ -68,56 +67,4 @@ func (m *Manager) WordSpans(userID, episodeID int64) []wordspans.Span {
 	}
 	s, _ := m.Settings(userID, episodeID)
 	return wordspans.Find(words, lang, s.BleepWords)
-}
-
-// ducks is what a render with settings s does to an episode's words.
-func (m *Manager) ducks(episodeID int64, s render.Settings) []render.Duck {
-	bleep := s.Bleep == render.DuckMute || s.Bleep == render.DuckBleep
-	wake := s.Wake && render.WakeEnabled
-	if !wake && !bleep {
-		return nil
-	}
-	words, lang := m.words(episodeID)
-	var out []render.Duck
-	for _, sp := range wordspans.Find(words, lang, s.BleepWords) {
-		switch {
-		case sp.Kind == wordspans.Wake && wake:
-			out = append(out, render.Duck{Start: sp.Start, End: sp.End, Mode: s.WakeTreatment()})
-		case sp.Kind == wordspans.Profanity && bleep:
-			out = append(out, render.Duck{Start: sp.Start, End: sp.End, Mode: s.Bleep})
-		}
-	}
-	return out
-}
-
-// protection says whether a render for settings s protects the episode:
-// "off" (nothing asked for), "waiting" (no word-timed transcript yet: the
-// web player says so) or "on".
-func (m *Manager) protection(episodeID int64, s render.Settings) string {
-	if !(s.Wake && render.WakeEnabled) && s.Bleep != render.DuckMute && s.Bleep != render.DuckBleep {
-		return "off"
-	}
-	if words, _ := m.words(episodeID); len(words) == 0 {
-		return "waiting"
-	}
-	return "on"
-}
-
-// key names the rendition of an episode for settings s, word spans included.
-func (m *Manager) key(episodeID int64, s render.Settings) string {
-	return s.CleanKey() + "-" + s.EditKeyWith(nil, m.ducks(episodeID, s))
-}
-
-// TranscriptChanged re-renders an episode for the people it is prepared
-// for when its new transcript gives their rendition word spans (a new key),
-// so wake words are ducked by the time they play.
-func (m *Manager) TranscriptChanged(episodeID int64) {
-	for _, u := range m.Store.WantingRender(episodeID) {
-		if !m.Store.WantsRenders(u) {
-			continue
-		}
-		if err := m.prepareRender(u, episodeID, PrioBacklog); err != nil {
-			m.Log.Warn("re-render after a transcript", "episode", episodeID, "err", err)
-		}
-	}
 }

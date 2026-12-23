@@ -43,6 +43,7 @@ func (s *Server) adminRoutes(mux *http.ServeMux) {
 	admin("GET /api/admin/debug/events", s.adminDebugEvents)
 	admin("POST /api/admin/storage/prune", s.adminPrune)
 	admin("GET /api/admin/storage/unfollowed", s.adminUnfollowed)
+	admin("GET /api/admin/storage/legacy-renditions", s.adminLegacyRenditions)
 	user("POST /api/debug/events", s.debugIngest)
 	admin("GET /api/admin/limits", s.adminLimits)
 	admin("PUT /api/admin/limits", s.adminSetLimits)
@@ -434,6 +435,28 @@ func (s *Server) adminUnfollowed(w http.ResponseWriter, r *http.Request, _ int64
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"mode": s.UnfollowedMedia, "keep_days": int(store.KeepUnfollowedAudio.Hours() / 24),
 		"episodes": eps, "bytes": bytes, "shows": plan})
+	return nil
+}
+
+// adminLegacyRenditions lists what the legacy-renditions clean-up removes
+// (or, in dry-run, would remove): renditions other than the standard one,
+// minus those kept. Read-only.
+func (s *Server) adminLegacyRenditions(w http.ResponseWriter, r *http.Request, _ int64) error {
+	if s.LegacyRenditions == nil {
+		return store.ErrNotFound
+	}
+	mode, list, err := s.LegacyRenditions()
+	if err != nil {
+		return err
+	}
+	var bytes int64
+	episodes := map[int64]bool{}
+	for _, l := range list {
+		bytes += l.Bytes
+		episodes[l.EpisodeID] = true
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"mode": mode, "keep_hours": int(store.KeepRecentRendition.Hours()),
+		"renditions": len(list), "episodes": len(episodes), "bytes": bytes, "items": list})
 	return nil
 }
 

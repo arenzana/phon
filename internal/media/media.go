@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// Package media holds the audio: it downloads each episode once, renders it
-// to the listener's settings, serves it with Range support, and keeps the
-// disk within the admin's limits. Skipping is done by the player, so one
-// rendition serves every user with the same audio settings.
+// Package media holds the audio: it downloads each episode once, renders
+// the one standard rendition (render.Standard) for people who play on the
+// web with sound processing on, serves either with Range support, and keeps
+// the disk within the admin's limits. Skipping (chapters, silences) is done
+// by the player, so an episode has at most two files: the original and
+// the standard rendition.
 package media
 
 import (
@@ -71,9 +73,11 @@ type Manager struct {
 }
 
 type audioJob struct {
-	Episode  int64           `json:"episode"`
-	User     int64           `json:"user"` // who asked; 0 = nobody in particular
-	Settings render.Settings `json:"settings"`
+	Episode int64 `json:"episode"`
+	User    int64 `json:"user"` // who asked; 0 = nobody in particular
+	// Settings is what jobs queued before the sound redesign asked for. It
+	// is ignored: every audio job makes the standard rendition.
+	Settings *render.Settings `json:"settings,omitempty"`
 }
 
 type paletteJob struct {
@@ -98,8 +102,11 @@ func (m *Manager) Register() {
 	m.Jobs.Handle(JobPalette, 2, 2*time.Minute, m.runPalette)
 }
 
-// Settings resolves a user's audio settings for an episode: defaults, then
-// the user's own, then the show's override.
+// Settings resolves a user's old audio settings (settings.audio and the
+// show's audio override) for an episode: defaults, then the user's own,
+// then the show's override. They no longer select a rendition (the
+// standard one or the original does); only the bleep words are still read
+// from them, for the analysis's word spans.
 func (m *Manager) Settings(userID, episodeID int64) (render.Settings, error) {
 	s, _, err := m.settingsFrom(userID, episodeID)
 	return s, err
@@ -145,38 +152,81 @@ func (m *Manager) Prepare(userID, episodeID int64, urgent bool) error {
 }
 
 // PrepareAt queues the download and analysis at a priority (PrioPlay,
-// PrioNew, PrioBacklog), and the render only for a user who has a client
-// that plays renders (the web app): docs/ARCHITECTURE.md.
+// PrioNew, PrioBacklog). The standard rendition follows the download
+// (renderAfterDownload); when the original is already stored it is queued
+// now, for a user who plays on the web with sound processing on for the
+// show: docs/ARCHITECTURE.md.
 func (m *Manager) PrepareAt(userID, episodeID int64, prio int) error {
 	if err := m.QueueAnalysis(userID, episodeID, prio); err != nil {
 		return err
 	}
-	if !m.Store.WantsRenders(userID) {
+	if !m.hasOriginal(episodeID) || !m.Store.WantsRenders(userID) {
 		return nil
 	}
 	return m.prepareRender(userID, episodeID, prio)
 }
 
-// prepareRender queues the render of the user's settings.
+// hasOriginal: the server's copy of the episode is stored and on disk.
+func (m *Manager) hasOriginal(episodeID int64) bool {
+	a, err := m.Store.Asset(episodeID)
+	if err != nil || a.Path == "" {
+		return false
+	}
+	_, err = os.Stat(a.Path)
+	return err == nil
+}
+
+// renderAfterDownload queues the standard rendition once an episode's
+// original is stored, when anyone who has it in their Inbox or Queue, or
+// prepared, plays on the web with sound processing on for the show. It is
+// queued once per episode (one job, deduplicated), so it is ready before
+// the first tap.
+func (m *Manager) renderAfterDownload(episodeID int64) {
+	for _, u := range m.Store.WantingStandard(episodeID) {
+		if !m.Store.WantsRenders(u) {
+			continue
+		}
+		if err := m.prepareRender(u, episodeID, PrioNew); err != nil {
+			var f *FailedError
+			if !errors.As(err, &f) {
+				m.Log.Warn("queue the standard rendition", "episode", episodeID, "err", err)
+			}
+		}
+		return
+	}
+}
+
+// standardKey is the key of the one processed rendition.
+var standardKey = render.StandardKey()
+
+// processing reports whether sound processing is effectively on for the
+// user on the episode's show.
+func (m *Manager) processing(userID, episodeID int64) (bool, error) {
+	snd, err := m.Store.SoundFor(userID, episodeID)
+	return snd.Processing, err
+}
+
+// prepareRender queues the standard rendition for a user with sound
+// processing on (it plays the original otherwise: nothing to render).
 func (m *Manager) prepareRender(userID, episodeID int64, prio int) error {
-	s, err := m.Settings(userID, episodeID)
+	on, err := m.processing(userID, episodeID)
 	if err != nil {
 		return err
 	}
-	if s.Unprocessed() {
-		return nil // the original is what they hear: nothing to render
-	}
-	if _, err := m.Store.Rendition(episodeID, m.key(episodeID, s)); err == nil {
+	if !on {
 		return nil
 	}
-	dedupe := fmt.Sprintf("audio:%d:%s", episodeID, m.key(episodeID, s))
+	if _, err := m.Store.Rendition(episodeID, standardKey); err == nil {
+		return nil
+	}
+	dedupe := fmt.Sprintf("audio:%d:%s", episodeID, standardKey)
 	// A render that failed for good (every attempt used) stays failed until
 	// someone asks again (Retry) or for a day, so the player can say so
 	// instead of waiting forever.
 	if reason, failed := m.Store.RecentFailure(dedupe, time.Now().Add(-24*time.Hour)); failed {
 		return &FailedError{Reason: reason}
 	}
-	return m.enqueue(userID, episodeID, s, dedupe, prio)
+	return m.enqueue(userID, episodeID, dedupe, prio)
 }
 
 // Retry queues an episode's audio again after it failed for good.
@@ -184,23 +234,23 @@ func (m *Manager) Retry(userID, episodeID int64, onDevice bool) (Status, error) 
 	if onDevice {
 		return m.InfoFor(userID, episodeID, true)
 	}
-	s, err := m.Settings(userID, episodeID)
+	on, err := m.processing(userID, episodeID)
 	if err != nil {
 		return Status{}, err
 	}
-	if s.Unprocessed() {
+	if !on {
 		return m.InfoFor(userID, episodeID, false)
 	}
-	if _, err := m.Store.Rendition(episodeID, m.key(episodeID, s)); err != nil {
-		if err := m.enqueue(userID, episodeID, s, fmt.Sprintf("audio:%d:%s", episodeID, m.key(episodeID, s)), PrioPlay); err != nil {
+	if _, err := m.Store.Rendition(episodeID, standardKey); err != nil {
+		if err := m.enqueue(userID, episodeID, fmt.Sprintf("audio:%d:%s", episodeID, standardKey), PrioPlay); err != nil {
 			return Status{}, err
 		}
 	}
 	return m.Info(userID, episodeID)
 }
 
-func (m *Manager) enqueue(userID, episodeID int64, s render.Settings, dedupe string, prio int) error {
-	return m.Jobs.Enqueue(JobAudio, audioJob{Episode: episodeID, User: userID, Settings: s},
+func (m *Manager) enqueue(userID, episodeID int64, dedupe string, prio int) error {
+	return m.Jobs.Enqueue(JobAudio, audioJob{Episode: episodeID, User: userID},
 		store.JobOptions{Dedupe: dedupe, Priority: prio, MaxAttempts: 4})
 }
 
@@ -248,17 +298,22 @@ func (m *Manager) PaletteFor(showID, episodeID int64) {
 type Status struct {
 	State     string           `json:"state"`               // ready | preparing | original | failed
 	Error     string           `json:"error,omitempty"`     // when failed: why
-	Rendition *store.Rendition `json:"rendition,omitempty"` // when ready: duration and the timeline map
+	Rendition *store.Rendition `json:"rendition,omitempty"` // when ready: the standard rendition (no timeline: it is the original's)
 	// ETag is the strong validator /audio sends for this file (ready or
 	// original), so a background download can resume with If-Range.
 	ETag string `json:"etag,omitempty"`
-	// Settings are the audio settings the user's rendition is (or will be)
-	// made with, Key their rendition key, and SettingsFrom where they came
-	// from: "show" (the subscription's override: the Sound panel edits that),
-	// "user" (the user's default) or "default".
+	// Settings is the chain the rendition is (or will be) made with
+	// (render.Standard), Key its key ("original" when processing is off),
+	// and SettingsFrom where the sound_processing value came from: "show"
+	// (the subscription's value), "user" (the user's default) or "default".
 	Settings     *render.Settings `json:"settings,omitempty"`
 	Key          string           `json:"key,omitempty"`
 	SettingsFrom string           `json:"settings_from,omitempty"`
+	// Silences is the silence map: the spans Skip silences jumps over, in
+	// original seconds, sorted (render.SilenceMap). Absent until the
+	// analysis exists; SilencesV is its rule's version.
+	Silences  *[][2]float64 `json:"silences,omitempty"`
+	SilencesV int           `json:"silences_v,omitempty"`
 	// Pending lists the preparation steps not done yet, in order: download,
 	// analysis, transcript, speakers, chapters, ads. [] when nothing waits.
 	Pending []string `json:"pending"`
@@ -269,9 +324,9 @@ type Status struct {
 	// Analysis is true once the original's analysis exists
 	// (GET /api/episodes/{id}/analysis).
 	Analysis bool `json:"analysis,omitempty"`
-	// Processing is "off" when the user's settings ask for no processing
-	// at all (render.Settings.Unprocessed): the original is the final audio,
-	// no rendition will come, and Key is "original".
+	// Processing is "off" when sound processing is off for the user on
+	// this show: the original is the final audio, byte for byte, no
+	// rendition will come, and Key is "original".
 	Processing string `json:"processing,omitempty"`
 	// Fetch is the server's download from the publisher while it runs:
 	// bytes so far and the total (-1 when the publisher did not say).
@@ -328,7 +383,17 @@ func (m *Manager) InfoAt(userID, episodeID int64, onDevice, background bool) (St
 		st, err = m.info(userID, episodeID, prio)
 	}
 	if err == nil {
-		_, _, st.Analysis = m.analysisFor(episodeID)
+		var a store.Analysis
+		a, _, st.Analysis = m.analysisFor(episodeID)
+		if st.Analysis {
+			var oa struct {
+				Silences []render.Range `json:"silences"`
+			}
+			if json.Unmarshal(a.Data, &oa) == nil {
+				sm := render.SilenceMap(oa.Silences)
+				st.Silences, st.SilencesV = &sm, render.SilenceMapVersion
+			}
+		}
 		st.Pending = m.Store.PendingSteps(episodeID)
 		if st.State == "preparing" {
 			st.Pending = append([]string{"download"}, st.Pending...)
@@ -336,10 +401,11 @@ func (m *Manager) InfoAt(userID, episodeID int64, onDevice, background bool) (St
 		}
 	}
 	if err == nil {
-		if s, from, e := m.settingsFrom(userID, episodeID); e == nil {
-			st.Settings, st.Key, st.SettingsFrom = &s, m.key(episodeID, s), from
-			st.Protection = m.protection(episodeID, s)
-			if s.Unprocessed() {
+		if snd, e := m.Store.SoundFor(userID, episodeID); e == nil {
+			s := render.Standard()
+			st.Settings, st.Key, st.SettingsFrom = &s, standardKey, snd.ProcessingFrom
+			st.Protection = "off" // the standard chain does not bleep (sound redesign, open question 3)
+			if !snd.Processing {
 				st.Key, st.Processing = "original", "off"
 			}
 		}
@@ -348,7 +414,7 @@ func (m *Manager) InfoAt(userID, episodeID int64, onDevice, background bool) (St
 }
 
 func (m *Manager) deviceInfo(userID, episodeID int64) (Status, error) {
-	if _, err := m.Settings(userID, episodeID); err != nil {
+	if _, err := m.Store.SoundFor(userID, episodeID); err != nil {
 		return Status{}, err
 	}
 	_, asset, ok := m.analysisFor(episodeID)
@@ -369,16 +435,17 @@ func (m *Manager) deviceInfo(userID, episodeID int64) (Status, error) {
 // info reports the state for a client that plays renders, and queues the
 // render at prio when it is missing.
 func (m *Manager) info(userID, episodeID int64, prio int) (Status, error) {
-	s, err := m.Settings(userID, episodeID)
+	on, err := m.processing(userID, episodeID)
 	if err != nil {
 		return Status{}, err
 	}
-	if s.Unprocessed() {
+	if !on {
 		// Nothing to apply: the original, exactly as for a client that
 		// applies effects itself (it gets the download going too).
 		return m.deviceInfo(userID, episodeID)
 	}
-	if r, err := m.Store.Rendition(episodeID, m.key(episodeID, s)); err == nil {
+	if r, err := m.Store.Rendition(episodeID, standardKey); err == nil {
+		r.Timeline = nil // never trimmed: the original's timeline
 		return Status{State: "ready", Rendition: &r, ETag: renditionETag(r)}, nil
 	}
 	if err := m.prepareRender(userID, episodeID, prio); err != nil {
@@ -421,7 +488,23 @@ func (m *Manager) serve(w http.ResponseWriter, r *http.Request, userID, episodeI
 	onDevice := DeviceEffects(r)
 	// ?v=original asks for the original by name: never a rendition, and it
 	// starts no render (native app request 36).
-	original := r.URL.Query().Get("v") == "original"
+	v := r.URL.Query().Get("v")
+	original := v == "original"
+	if v != "" && !original && v != standardKey && !onDevice {
+		// A rendition from before the sound redesign, asked for by key: a
+		// player still on it (or a download resuming it) keeps getting it
+		// until the legacy clean-up removes it.
+		if lr, err := m.Store.Rendition(episodeID, v); err == nil {
+			if _, err := os.Stat(lr.Path); err == nil {
+				w.Header().Set("Cache-Control", "private, no-store")
+				w.Header().Set("Content-Type", lr.ContentType)
+				wire.Set(w.Header(), wire.Audio, "rendition "+lr.Key)
+				w.Header().Set("ETag", renditionETag(lr))
+				http.ServeFile(w, r, lr.Path)
+				return
+			}
+		}
+	}
 	st, err := m.InfoFor(userID, episodeID, onDevice || original)
 	if err != nil {
 		http.Error(w, "audio is not available", http.StatusNotFound)
@@ -515,20 +598,15 @@ func (m *Manager) runAudio(ctx context.Context, payload json.RawMessage) error {
 	if err := json.Unmarshal(payload, &j); err != nil {
 		return jobs.Permanent(err)
 	}
-	if err := j.Settings.Validate(); err != nil {
-		return jobs.Permanent(err)
-	}
-	if j.Settings.Unprocessed() {
-		return nil // queued before; the original needs no render
-	}
-	ducks := m.ducks(j.Episode, j.Settings)
-	k := j.Settings.CleanKey() + "-" + j.Settings.EditKeyWith(nil, ducks)
+	// Every audio job makes the standard rendition, whatever an older job
+	// asked for (j.Settings).
+	s, k := render.Standard(), standardKey
 	if _, err := m.Store.Rendition(j.Episode, k); err == nil {
 		return nil
 	}
 	log := m.Log.With("episode", j.Episode)
-	if m.obsolete(j, k) {
-		log.Info("render skipped: no one wants these settings any more", "key", k, "user", j.User)
+	if m.obsolete(j) {
+		log.Info("render skipped: no one wants sound processing for it any more", "key", k, "user", j.User)
 		return nil
 	}
 	asset, err := m.Store.Asset(j.Episode)
@@ -545,18 +623,17 @@ func (m *Manager) runAudio(ctx context.Context, payload json.RawMessage) error {
 	if err != nil {
 		return fmt.Errorf("analysis: %w", err)
 	}
-	out := m.path("renditions", strconv.FormatInt(j.Episode, 10)+"-"+k+j.Settings.Ext())
-	er, err := m.Renderer.Render(ctx, asset.Path, out, j.Settings, nil, oa, ducks...)
+	out := m.path("renditions", strconv.FormatInt(j.Episode, 10)+"-"+k+s.Ext())
+	er, err := m.Renderer.Render(ctx, asset.Path, out, s, nil, oa)
 	if err != nil {
 		return err // "render: …"
 	}
-	settings, _ := json.Marshal(j.Settings)
+	settings, _ := json.Marshal(s)
 	loud, _ := json.Marshal(er.Loudness)
-	r := store.Rendition{EpisodeID: j.Episode, Key: k, Path: out, Bytes: er.Bytes, ContentType: j.Settings.ContentType(),
+	// No timeline: the standard chain never trims, so the rendition's
+	// timeline is the original's.
+	r := store.Rendition{EpisodeID: j.Episode, Key: k, Path: out, Bytes: er.Bytes, ContentType: s.ContentType(),
 		Duration: er.Duration, Settings: settings, Loudness: loud}
-	if len(er.Timeline) != 1 || er.Trimmed > 0 {
-		r.Timeline, _ = json.Marshal(er.Timeline)
-	}
 	if err := m.Store.PutRendition(r); err != nil {
 		os.Remove(out) // nothing would ever find or prune it
 		return err
@@ -568,36 +645,23 @@ func (m *Manager) runAudio(ctx context.Context, payload json.RawMessage) error {
 	return nil
 }
 
-// obsolete reports whether nobody wants the rendition k an audio job would
-// make any more: the user who asked now resolves to other settings (or to
-// no processing: the original), and nobody else who has the episode queued
-// or prepared resolves to k. Settings changes queue a new job per change, so
-// this drops the ones a later change replaced. A job for nobody in
-// particular is always kept, and so is one when a lookup fails.
+// obsolete reports whether nobody wants the standard rendition an audio
+// job would make any more: the user who asked turned sound processing off,
+// and nobody else who has the episode in their Inbox or Queue, or prepared,
+// has it on. A job for nobody in particular is always kept, and so is one
+// when a lookup fails.
 //
 // Someone who played the episode without queueing it and whose request was
-// merged into this job (same key) is not seen here; their player asks for
-// the status again while it waits, which queues the render anew.
-func (m *Manager) obsolete(j audioJob, k string) bool {
-	if j.User == 0 || m.wantsKey(j.User, j.Episode, k) {
+// merged into this job is not seen here; their player asks for the status
+// again while it waits, which queues the render anew.
+func (m *Manager) obsolete(j audioJob) bool {
+	if j.User == 0 {
 		return false
 	}
-	for _, u := range m.Store.WantingRender(j.Episode) {
-		if u != j.User && m.wantsKey(u, j.Episode, k) {
-			return false
-		}
+	if on, err := m.processing(j.User, j.Episode); err != nil || on {
+		return false
 	}
-	return true
-}
-
-// wantsKey reports whether a user's current settings for an episode make
-// the rendition k (true when they cannot be read).
-func (m *Manager) wantsKey(user, episode int64, k string) bool {
-	s, err := m.Settings(user, episode)
-	if err != nil {
-		return true
-	}
-	return !s.Unprocessed() && m.key(episode, s) == k
+	return len(m.Store.WantingStandard(j.Episode)) == 0
 }
 
 // errKind describes a network error without its URL.
