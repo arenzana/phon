@@ -91,7 +91,7 @@ Send `Phon-Device: <id>` on every `/api/` request: a random id made once per ins
 
 ### Clients that apply audio effects themselves: `X-Phon-Client: native`
 
-The native app plays the original and applies audio settings live on the device (docs/ARCHITECTURE.md). It says so with `X-Phon-Client: native`. `Phon-Effects: device` means the same, and so does `?effects=device` on an audio URL, for players that cannot set headers. **Send it only where the device applies the effects itself**: the native app sends it on downloads, which its own engine plays. Its streams go through `AVPlayer`, which applies no effects, so they stay unmarked (no marker on their `/audio/status`, and the URL from its `key`, `?v=<key>`) and get the server copy: the user's rendition, or the original when [processing is off](#processing-off). A marked stream would play with no processing at all. (`AVPlayer`/`AVURLAsset` cannot set request headers through public API; a player that does apply effects puts `?effects=device` or `v=original` in its URL.) With the marker:
+The native app plays the original and applies audio settings live on the device (docs/ARCHITECTURE.md). It says so with `X-Phon-Client: native`. `Phon-Effects: device` means the same, and so does `?effects=device` on an audio URL, for players that cannot set headers. **Send it only where the device applies the effects itself**: the native app sends it on downloads, which its own engine plays. Its streams go through `AVPlayer`, which applies no effects, so they stay unmarked (no marker on their `/audio/status`, and the URL from its `key`, `?v=<key>`) and get the server copy: the standard rendition, or the original when [processing is off](#processing-off). A marked stream would play with no processing at all. (`AVPlayer`/`AVURLAsset` cannot set request headers through public API; a player that does apply effects puts `?effects=device` or `v=original` in its URL.) With the marker:
 
 - the server never renders for that request: [`/audio/status`](#get-apiepisodesidaudiostatus) answers `original` or `preparing`, never `ready`, and starts no render;
 - [`/audio?download=1`](#get-apiepisodesidaudio-also-head) sends the original as soon as the server's copy is complete, or from the copy while it arrives when the publisher gave its length (see [Downloads while the server fetches](#downloads-while-the-server-fetches)), and `202` until then. It no longer waits for the [analysis](#get-apiepisodesidanalysis) (before 0.1.5 it did): fetch `/analysis` after the download;
@@ -592,7 +592,7 @@ Response `200`: a [User](#user).
 {
   "id": 1, "name": "Ana", "is_admin": true,
   "theme": "system", "accent": "", "icon": "dark",
-  "settings": {"audio": {"trim": true, "loudness": -16}, "speeds": {"12": 1.3}, "download_queued": true, "download_limit": 5000000000},
+  "settings": {"sound_processing": true, "skip_silences": false, "speeds": {"12": 1.3}, "download_queued": true, "download_limit": 5000000000},
   "seq": 4182, "created_at": 1763000000000
 }
 ```
@@ -613,7 +613,7 @@ Request body. Every field is optional, and fields left out stay unchanged.
 | `settings_at` | number | When the device made the change, ms since the epoch. Optional (default: now); a time more than a minute ahead of the server counts as now. |
 | `settings` | object | Older clients: replaces the whole settings object, every key stamped now. It must be a JSON object. Don't use it: it erases changes made on other devices. |
 
-`settings` is free-form client storage that syncs across devices. The server itself reads only `settings.audio`, the user's default [audio settings](#audio-settings). Keys the web app uses: `audio`, `speeds` (map of show ID to playback rate), `download_queued` (download every episode in the Queue; default `true`), `download_limit` (bytes those downloads may use on a device; `0` = no limit; default 5 GB), `debug` (whether the debug log is on; defaults to on for admins). The whole object is at most 64 KB.
+`settings` is free-form client storage that syncs across devices. The server itself reads `settings.sound_processing` and `settings.skip_silences`, the user's default [audio settings](#audio-settings) (booleans; `null` in a patch removes the key, which means the server default: processing on, Skip silences off), and `settings.audio.bleep_words`. `settings.audio` (the old tile fields) is still stored for old native builds but no longer selects any audio. Keys the web app uses: `audio`, `speeds` (map of show ID to playback rate), `download_queued` (download every episode in the Queue; default `true`), `download_limit` (bytes those downloads may use on a device; `0` = no limit; default 5 GB), `debug` (whether the debug log is on; defaults to on for admins). The whole object is at most 64 KB.
 
 #### Accent colours
 
@@ -642,7 +642,7 @@ A device that queues changes offline should keep each change's time and send it 
 
 Response `200`: the updated [User](#user). The change bumps the user's `seq` and sends a `change` event.
 
-Errors: `400` with the validation message, such as `unknown theme "x"`, `settings must be a JSON object` or `settings must be under 64 KB`.
+Errors: `400` with the validation message, such as `unknown theme "x"`, `settings must be a JSON object`, `settings.sound_processing must be true or false` or `settings must be under 64 KB`.
 
 ### `DELETE /api/me`
 
@@ -721,11 +721,15 @@ Request body. Every field is optional:
 | `sends_to_queue` | bool | New episodes go straight to the Queue instead of the Inbox |
 | `remember_skips` | bool | Chapter ticks become per-show rules (default true) |
 | `notify` | bool | Push notifications for new episodes (default true) |
-| `audio` | object or `null` | Per-show [audio settings](#audio-settings) override. `null` clears it and falls back to the user default. Any valid JSON is stored. Settings that do not validate are ignored at render time. |
+| `sound_processing` | bool or `null` | Per-show [Sound processing](#audio-settings) (web only): `true` plays the standard rendition, `false` the original. `null` follows the user's `settings.sound_processing`. |
+| `skip_silences` | bool or `null` | Per-show [Skip silences](#audio-settings) (both clients). `null` follows `settings.skip_silences`. |
+| `audio` | object or `null` | The old per-show tile override, still stored for old native builds. It no longer selects a rendition. `null` clears it. Any valid JSON is stored. |
 | `tags` | string[] | Replaces the tags. Each is trimmed, empty ones and ones over 40 bytes are dropped, and duplicates are removed ignoring case. |
 | `prepare` | string | "Prepare new episodes": `auto`, `always` or `never`. See [Learned listening](#learned-listening). |
 
-Response `200`: the updated [Show](#show). Errors: `400` (`audio settings are not valid JSON`, `unknown prepare mode`), `404`.
+Each field is last write wins. A change of `sound_processing` prepares the show's queued episodes again (turning it on queues the standard rendition where the original is stored).
+
+Response `200`: the updated [Show](#show), with the stored `sound_processing` and `skip_silences` (`null` when they follow the default) and `effective_sound_processing` / `effective_skip_silences` resolved against the user's defaults. Errors: `400` (`audio settings are not valid JSON`, `sound_processing must be true, false or null`, `unknown prepare mode`), `404`.
 
 ### `DELETE /api/shows/{id}`
 
@@ -880,16 +884,11 @@ Response `201`: a Bookmark: `{"id", "episode_id", "client_id", "position", "note
 
 ### How audio works
 
-The server downloads each episode once, then **renders** it to the user's [audio settings](#audio-settings): noise clean-up, loudness, silence trimming and codec. While that runs, it can serve the unprocessed original. Chapter skipping is **not** part of the render. The player does it, using [chapters](#chapters-and-skips).
+The server downloads each episode once. An episode then has **at most two files**: the original and one processed copy, the **standard rendition** (key `std1-…`, [Audio settings](#audio-settings)). The web app's Sound processing switch picks between them; the native app always plays the original and applies its own effects ([`X-Phon-Client: native`](#clients-that-apply-audio-effects-themselves-x-phon-client-native)). Chapter skipping and Skip silences are **not** part of any file: the player does them, from [chapters](#chapters-and-skips) and the [silence map](#silence-map).
 
-A rendition may be shorter than the source because trimmed silences are removed from it. Its `timeline` maps between the two:
+The standard rendition is never trimmed, so **both files have the same timeline**: positions, chapters, transcripts, bookmarks, clips and the silence map are all in original-file seconds, and a player switches between the two at the same `currentTime`. It is rendered once per episode, right after the original is downloaded, when someone who has the episode in their Inbox or Queue (or prepared) plays on the web with sound processing on for the show; a play before it is ready gets the original and switches at a pause.
 
-- `timeline` is a sorted list of the source ranges that were **kept**: `[{"start": s, "end": e}, …]`, in source seconds. The rendered audio plays those ranges back to back.
-- **Rendered to source:** walk the ranges, adding up their lengths, until the rendered position falls inside one. The source position is `range.start + (pos − lengths before that range)`. Past the end, it maps to the `end` of the last range.
-- **Source to rendered:** the sum of the lengths of the ranges before the source position, plus the offset into the range that contains it. A position inside a removed gap maps to where the audio resumes.
-- When `timeline` is absent, positions map one to one, and so does the `original` audio.
-
-Always convert to source seconds before you report a position, and convert chapter and transcript times (which are in source seconds) to rendered time before you seek.
+**Renditions made before the sound redesign** (0.1.8 and earlier) could be trimmed: their `timeline` field lists the source ranges kept, `[{"start": s, "end": e}, …]`, played back to back. A player still on one maps positions through it as before (rendered to source: walk the ranges adding up their lengths; source to rendered: the lengths of the ranges before, plus the offset into the one that contains it). New statuses never carry a `timeline`. Such renditions are served by key (`?v=<key>`) until the [legacy clean-up](#get-apiadminstoragelegacy-renditions) removes them.
 
 ### `GET /api/episodes/{id}/audio/status`
 
@@ -901,53 +900,65 @@ Response `200`:
 {
   "state": "ready",
   "rendition": {
-    "key": "3f1c0b9e2a7d5c4b1a0f9e8d-77aa01c2b3d4e5f60718293a",
-    "bytes": 18234112,
+    "key": "std1-c1-e2",
+    "bytes": 34512896,
     "content_type": "audio/mp4",
     "duration": 2875.43,
-    "timeline": [{"start": 0, "end": 812.204}, {"start": 813.9, "end": 2877.1}],
-    "settings": {"hum": "auto", "rumble": 80, "denoise": "afftdn", "clarity": true, "deess": true, "compress": false, "mono": false, "trim": true, "loudness": -16, "codec": "aac", "bitrate": "64k"},
+    "settings": {"hum": "auto", "rumble": 80, "denoise": "off", "clarity": false, "deess": false, "compress": true, "mono": false, "trim": false, "loudness": -16, "codec": "aac", "bitrate": "96k", "wake": false, "wake_mode": "restore", "bleep": "off", "bleep_words": null},
     "loudness": {"integrated_lufs": -18.2, "range_lu": 6.1}
-  }
+  },
+  "etag": "\"r-123-std1-c1-e2-34512896\"",
+  "settings": {"hum": "auto", "rumble": 80, "denoise": "off", "compress": true, "loudness": -16, "codec": "aac", "bitrate": "96k", "…": "…"},
+  "key": "std1-c1-e2",
+  "settings_from": "default",
+  "silences": [[0.15, 0.43], [110.83, 111.29]],
+  "silences_v": 1,
+  "pending": [],
+  "protection": "off",
+  "analysis": true
 }
 ```
 
-`rendition.loudness` is the EBU R128 loudness of the cleaned audio before the gain, measured while rendering. Renditions made before 0.1.5 also have `true_peak_dbfs`; newer ones do not measure it (it was never used, and cost more than the rest of the measurement).
+`rendition.loudness` is the EBU R128 loudness of the cleaned audio before the gain, measured while rendering. Renditions made before 0.1.5 also have `true_peak_dbfs`; newer ones do not measure it.
 
 `etag` (when `ready` or `original`) is the strong validator `/audio` sends for that file.
 
-Every status also says which settings the user's rendition is, or will be, made with:
-
 | Field | Meaning |
 |---|---|
-| `settings` | The [audio settings](#audio-settings) in effect for this user and episode |
-| `key` | Their rendition key: equal to `rendition.key` once it is ready. When it changes (settings edited), reload the audio |
-| `processing` | `"off"` when the settings ask for no processing at all (see [Processing off](#processing-off)); absent otherwise |
-| `settings_from` | `show` (the subscription's `audio` override: the Sound panel should edit that, with `PATCH /api/shows/{id}`), `user` (the user's default in `settings.audio`, edited with `PATCH /api/me`) or `default` (the server's) |
+| `settings` | The standard chain (`render.Standard`) the rendition is, or will be, made with. The same for everyone |
+| `key` | The standard rendition's key (`std1-c1-e2` today: the chain's version and the two stage versions), equal to `rendition.key` once it is ready; `"original"` when processing is off. When it changes (processing switched, or a new chain version), reload the audio |
+| `processing` | `"off"` when sound processing is effectively off for this user on this show (see [Processing off](#processing-off)); absent otherwise |
+| `settings_from` | Where the `sound_processing` value came from: `show` (the subscription's value, `PATCH /api/shows/{id}`), `user` (`settings.sound_processing`, `PATCH /api/me`) or `default` (the server's: on) |
+| `silences` | The [silence map](#silence-map): `[[start, end], …]`, the spans Skip silences jumps over, in original seconds, sorted. Absent until the original's analysis exists (then don't skip); `[]` when it has none. Present whatever `processing` and `skip_silences` say |
+| `silences_v` | The silence map's rule version (`1`); present with `silences`. Keep it with a cached map and replace a map of an older version |
 | `fetch` | While the server fetches the episode from the publisher: `{"bytes": n, "total": n}` (`total` is `-1` when the publisher did not say). Absent otherwise. Since 0.1.5 |
 | `pending` | Preparation steps not done yet, in order: `download`, `analysis`, `transcript`, `speakers`, `chapters`, `ads`; `[]` when nothing waits. See [live preparation](#get-apievents) |
-| `protection` | Wake-word protection and bleeping in this rendition: `off` (neither asked for), `waiting` (asked for, but there is no word-timed transcript yet: the web player says "Wake-word protection starts when the transcript is ready") or `on`. When the transcript lands, the key changes and the rendition is made again for users who have the episode queued or prepared |
+| `protection` | Always `off`: the standard chain neither bleeps nor treats wake words. Kept for older clients |
 
-Changing either layer queues new renditions for the user's Queue (only episodes whose key changed are rendered), so a queued episode is ready with the new sound by the time it plays.
+`skip_silences` is client behaviour, so the status does not depend on it.
 
 | `state` | Meaning |
 |---|---|
-| `ready` | A rendition for the user's current settings exists. `rendition` describes it: `duration` is the rendered length, and `timeline` is as described above. |
-| `original` | No rendition yet, but the original file has been downloaded and can be played (identity timeline). With `error` set, rendering failed for good and the original is all there will be |
-
-**Clients (both):** an automatic download waits through `original` (dashed "Preparing" bar) for the rendition, and takes the original only when `error` says rendering failed; a download asked for by hand may start on the original and is replaced when the rendition is ready. A player on the original switches to the rendition only at a pause or a chapter boundary, never mid-word: the trimmed silences (gaps between `timeline` ranges, in source seconds) and chapter starts and ends within the next 30 s, with the new file preloaded at that point; if none comes up, it switches after 30 s. A tap on play still starts at once.
+| `ready` | The standard rendition exists and processing is on. `rendition` describes it: `duration` is its length (the original's, to the encoder's priming); there is no `timeline`. |
+| `original` | No rendition (processing off, or not rendered yet), but the original file has been downloaded and can be played. With `error` set, rendering failed for good and the original is all there will be |
 | `preparing` | Nothing is on disk yet |
 | `failed` | The audio could not be fetched or processed (no enclosure, not audio, storage cap). `error` says why. Every attempt was used; the server leaves it failed for a day unless a client calls [`POST …/audio/retry`](#post-apiepisodesidaudioretry) |
 
+**Clients (both):** an automatic download waits through `original` (dashed "Preparing" bar) for the rendition when processing is on, and takes the original only when `error` says rendering failed; a download asked for by hand may start on the original and is replaced when the rendition is ready. A player on the original switches to the rendition only at a pause or a chapter boundary, never mid-word: a silence-map span or a chapter start or end within the next 30 s, with the new file preloaded at that point; if none comes up, it switches after 30 s. Both files share one timeline, so the switch keeps `currentTime`. A tap on play still starts at once.
+
 `analysis` is `true` once the original's [analysis](#get-apiepisodesidanalysis) exists (left out until then).
 
-With [`X-Phon-Client: native`](#clients-that-apply-audio-effects-themselves-x-phon-client-native) the status is `original` (the server has the copy) or `preparing`, never `ready`, and no render is started.
+With [`X-Phon-Client: native`](#clients-that-apply-audio-effects-themselves-x-phon-client-native) the status is `original` (the server has the copy) or `preparing`, never `ready`, and no render is started; `silences` is served the same.
 
-With `processing: "off"` the same holds for every client: `original` or `preparing`, never `ready`, no render, and `key` is `"original"`. The original is the final audio, so an automatic download takes it at once instead of waiting through `original` for a rendition.
+With `processing: "off"` the same holds for every client: `original` or `preparing`, never `ready`, no render, and `key` is `"original"`. The original is the final audio, byte for byte, so an automatic download takes it at once.
 
-Calling this endpoint also **queues the render at high priority** when it is not ready (not for `X-Phon-Client: native`). That is how a client asks for an episode to be prepared. A `change` event arrives when the original is downloaded and again when the rendition is ready.
+Calling this endpoint also **queues the standard render at high priority** when processing is on and it is not ready (not for `X-Phon-Client: native`); with `?background=1` it is queued as backlog. A `change` event arrives when the original is downloaded and again when the rendition is ready.
 
 Errors: `404`, and `503 {"error":"audio is not available"}`.
+
+#### Silence map
+
+The spans **Skip silences** jumps over, from the same detector and run as the analysis `silences`: every silence of at least 0.55 s (`min_silence`), shrunk by 0.15 s at each edge (half the old trim's `keep`), so each span is at least 0.25 s. Rounded to the millisecond. The old trimmed renditions cut exactly these spans, so skipping sounds the same. About 170 spans an hour (some 3 KB of JSON). Skipped chapters merge with it in the player.
 
 ### `GET /api/episodes/{id}/analysis`
 
@@ -987,7 +998,7 @@ Query `for=player` when the request comes from the player (the playing or about-
 | `speech_level_db` | The 90th-percentile 20 ms window level, dBFS: the trim rule's reference |
 | `noise_floor_db` | The 10th-percentile 50 ms window level, dBFS |
 | `hum` | What `hum: "auto"` notches, in Hz: `[]` when there is no hum. The server's renders use the same measurement |
-| `silences` | `{start, end}` seconds, in order: every stretch of at least `min_silence` (0.55 s) where each 20 ms window is quieter than `threshold_db` (32 dB under `speech_level_db`). Whole silences: the server's renders keep `keep` (0.30 s) of each, split across both edges. The server's renders cut exactly these silences, so the web and the app play the same timeline |
+| `silences` | `{start, end}` seconds, in order: every stretch of at least `min_silence` (0.55 s) where each 20 ms window is quieter than `threshold_db` (32 dB under `speech_level_db`). Whole silences: Skip silences keeps `keep` (0.30 s) of each, split across both edges; the status's [silence map](#silence-map) is these spans already shrunk, so the web and the app skip the same places |
 | `peaks` | The waveform (design: waveform A, engraved hairlines): 480 numbers from 0 to 1, evenly spaced over `duration` (fewer only for a file under 10 s). Each is the RMS level of its stretch of the original, spread from 0.1 to 1 between this episode's own 2nd and 98th percentile (podcast audio is compressed, so plain levels barely vary): talk sits around the middle, quiet stretches low, music and inserted ads high. Relative to the episode only: do not compare two episodes' peaks. Made in the same pass as the rest, so it costs nothing extra. `[]` for an analysis made before version 3: the server refreshes it in the background when it still has the original (an `audio` event with `state: "analysis"` arrives), and never downloads the episode again just for peaks |
 | `language` | `feed` is the feed's tag; `spoken` what Ear heard (on the server or a device), `""` when not yet known |
 | `transcript` | The best transcript (a timed one first: `feed` when the publisher has a timed one, else `stt`; an untimed publisher file only when there is nothing timed), or `null` |
@@ -1039,7 +1050,8 @@ Serves the audio bytes. **`Range` requests are supported** (`206 Partial Content
 
 | Situation | Response |
 |---|---|
-| Rendition ready | `200`/`206` with the rendition. `Content-Type` is the rendition's (`audio/mp4`, or `audio/ogg; codecs=opus`). `X-Phon-Audio: rendition <key>` |
+| Rendition ready (processing on) | `200`/`206` with the standard rendition, `Content-Type: audio/mp4`, `X-Phon-Audio: rendition <key>` |
+| `?v=<key>` of an older rendition the server still has | That rendition, as before (a player still on it keeps working until it switches); an unknown key gets the normal answer |
 | Original only | `200`/`206` with the original file and its content type. `X-Phon-Audio: original` |
 | Nothing on the server yet (`preparing`), or `failed` | **Phon's copy as it arrives** (the tee), so playback starts at once: the server fetches the enclosure once, writes it to disk and serves listeners from the growing file. `200`/`206` with `Range` (one range; a range past what has arrived waits for it), the publisher's `Content-Type` and length, `X-Phon-Audio: stream`. The bytes are exactly the original the server then renders, so positions, chapters and skips stay valid when the client switches to `original` or the rendition; with dynamically inserted ads a second fetch would differ. Never a separate pass-through fetch. `502` if the publisher refuses or sends something that is not audio. If the publisher sends no length, only the whole file from the start streams at once; a range from the middle waits for the download to finish. The enclosure URL itself never leaves the server (it may hold a private feed token) |
 | `X-Phon-Client: native` | The original (`X-Phon-Audio: original`) as soon as the server has it, else the stream. With `?download=1`, the original, from the growing copy while the server fetches it when it may ([Downloads while the server fetches](#downloads-while-the-server-fetches)), else `202` until the copy is complete. Never a rendition, and no render is started |
@@ -1058,46 +1070,56 @@ A download of the original (`download=1` with [`X-Phon-Client: native`](#clients
 - **Analysis.** The server analyses the copy while it arrives, so `/analysis` is usually ready seconds after the download ends. A copy whose format needs seeking (an MP4 with its index at the end) is analysed after.
 - **Progress.** While the server fetches, [`/audio/status`](#get-apiepisodesidaudiostatus) carries `fetch`.
 
-**Playing immediately.** A client plays the best source at once: a downloaded copy, else `/audio` when the status is `ready` (rendition) or `original`, else `/audio` anyway (the pass-through). Chapter skips apply on the original and the stream (identity timeline: they are the same bytes). While not on the rendition, poll `/audio/status` (the web app: every 5 s, then 15 s) and, when it says `ready`, swap to the rendition at the mapped position. The web app preloads it in a second `<audio>` element and crossfades.
+**Playing immediately.** A client plays the best source at once: a downloaded copy, else `/audio` when the status is `ready` (rendition) or `original`, else `/audio` anyway (the pass-through). All of them share the original's timeline. While processing is on and the player is not on the rendition, poll `/audio/status` (the web app: every 5 s, then 15 s) and, when it says `ready`, swap to the rendition at the same position. The web app preloads it in a second `<audio>` element and crossfades.
 
 - Audio responses carry `Cache-Control: private, no-store`.
-- The server ignores the query string except `download=1`, `v=original` and `effects=device`. The web app adds `?v=<rendition key>` (or `?v=original`) as its own cache key, so a new rendition gets a new URL. A native download cache should key on the same thing.
+- The server reads only `download=1`, `v` and `effects=device` from the query string. `v=original` names the original; `v` with the key of an older rendition still on the server serves it; any other `v` (the standard key included) is only a cache key. The web app adds `?v=<rendition key>` (or `?v=original`), so a new rendition gets a new URL. A native download cache should key on the same thing.
 - A request (including `HEAD`) also queues the render, the same way the status endpoint does.
 - Errors: the usual JSON `404` for an invisible episode, a plain-text `404 audio is not available` when the server cannot work out the audio state, and a JSON `503` when audio is not configured.
 
 ### Audio settings
 
-The object used in `settings.audio` (the user default), in `PATCH /api/shows/{id}` `audio` (the per-show override) and in `rendition.settings`. The server starts from the defaults, then applies the user default, then the show override. Each layer may be partial: fields it leaves out keep the value from the layer below. A layer that fails validation is ignored as a whole.
+Two settings, each with a default in the user's settings and a per-show value (sound redesign, 0.1.9):
 
-This is every audio setting there is; a new one will be added here first. "On the server" is exactly what a render does (ffmpeg filters, in this order), so a client applying them itself can match it; the native app maps them to its own graph.
+| Setting | Default (`PATCH /api/me` `settings_patch`) | Per show (`PATCH /api/shows/{id}`) | Server default | Who uses it |
+|---|---|---|---|---|
+| `sound_processing` (bool) | `settings.sound_processing` | `sound_processing`: `true`, `false` or `null` (follow the default) | `true` | **The web only.** On plays the standard rendition, off the original. The native app never reads or writes it |
+| `skip_silences` (bool) | `settings.skip_silences` | `skip_silences`: `true`, `false` or `null` | `false` | Both clients: skip the [silence map](#silence-map)'s spans while playing |
 
-| Field | Type | Default | Allowed | On the server | Client that applies effects itself |
-|---|---|---|---|---|---|
-| `hum` | string | `"auto"` | `off`, `auto`, `50`, `60` | One `bandreject` per harmonic, width `max(12, f/4)` Hz. `auto` notches the list in the [analysis](#get-apiepisodesidanalysis) `hum` (none when `[]`); `50`/`60` notch the first six harmonics | Notch `analysis.hum` for `auto` |
-| `rumble` | int (Hz) | `80` | 0 (off) to 400 | High-pass at this corner, two cascaded 12 dB/octave sections (24 dB/octave) | High-pass |
-| `denoise` | string | `"afftdn"` | `off`, `afftdn`, `rnnoise` (needs a model file on the server) | `afftdn=nr=12:nf=-45:tn=1`, or RNNoise mixed at 0.85 | `afftdn` and `rnnoise` both mean de-noise on |
-| `clarity` | bool | `true` | | Peaking EQ: −2.5 dB at 220 Hz (Q 0.8), +3 dB at 3.2 kHz (Q 1) | Voice EQ |
-| `deess` | bool | `true` | | `deesser=i=0.4:m=0.5:f=0.5` | De-esser |
-| `compress` | bool | `false` | | 3:1 above −24 dB, attack 8 ms, release 160 ms, 6 dB knee, makeup ×1.6 | Compressor |
-| `mono` | bool | `false` | | Downmix to mono before everything else | Downmix |
-| `trim` | bool | `false` | | Cut each silence in the analysis `silences`, keeping `keep` (0.30 s) split across both edges; gives a non-identity `timeline` | Skip the same spans, keeping 0.15 s at each edge |
-| `loudness` | number (LUFS) | `-16` | 0 (leave alone), or −40 to −5 | One static gain `target − integrated` (at most ±30 dB, none below −69.5 LUFS), then a look-ahead limiter at −1.5 dBFS. `integrated` is the loudness after cleaning, predicted before the render (the analysis `integrated_lufs` plus the change the cleaning makes on excerpts) and measured during it; if the measurement asks for a gain more than 1 dB away, the render runs again with it | Gain from `analysis.loudness.integrated_lufs` (measured on the original, so slightly different from the server's) plus a limiter |
-| `codec` | string | `"aac"` | `aac` (`audio/mp4`, `.m4a`) or `opus` (`audio/ogg; codecs=opus`) | Encoder | Ignored |
-| `bitrate` | string | `"96k"` | Such as `"48k"`. Empty means the codec default (aac 96k, opus 40k). Until 0.1.4 the AAC default was 64k, which cut everything above 12 kHz; a stored `aac` + `64k` was removed by migration 0024, since clients had copied it from the defaults | Encoder bitrate | Ignored |
-| `wake` | bool | `false` | | **Postponed: renders ignore it and the apps hide it; stored values were set to `false`.** Was "Don't wake assistants": treat each `wake` [word span](#get-apiepisodesidanalysis) as `wake_mode` says. Never changes the timeline | Treat the analysis `word_spans` of kind `wake` |
-| `wake_mode` | string | `"restore"` | `restore`, `duck` | `restore`: inside the span the word is chopped at 10 Hz (50 ms word, 50 ms pink noise at the span's speech level +3 dB, 5 ms raised-cosine ramps) with 12 ms crossfades inside the span edges. `word_spans` are already padded 80 ms, so `PAD_S` is 0. The +3 dB is one constant on the server. `duck`: 30 dB down (×0.0316) with 10 ms linear fades outside the span | Same treatment, same constants |
-| `bleep` | string | `"off"` | `off`, `mute`, `bleep` | "Bleep swearing": each `profanity` span muted, or replaced by a 1 kHz sine 6 dB under the measured loudness, with 10 ms fades. Spans closer than 20 ms are joined; mute or bleep wins over a duck. Never changes the timeline, and is not a skip | The same on `profanity` spans. Per show through the show's `audio` override |
-| `bleep_words` | string[] | `[]` | At most 200, each at most 40 characters | Extra words treated as swearing, whole words, case and accents ignored | Already merged into the analysis `word_spans` |
+- **Resolution:** the show's value, else the user's default, else the server's. Every [Show](#show) carries both stored values and `effective_sound_processing` / `effective_skip_silences`, so clients need not repeat the fallback.
+- **Sync:** the defaults merge per key, latest change wins ([Settings merge](#settings-merge)); per-show values are last write wins. Each client writes only its own keys, and signing in never writes settings.
+- **The standard rendition** (key `std1-c1-e2`): resample to 48 kHz; hum notches from the analysis (`hum: auto`); high-pass at 80 Hz, 24 dB/octave; the voice compressor (3:1 above −24 dB, attack 8 ms, release 160 ms, 6 dB knee, makeup ×1.6); one static gain to −16 LUFS and a look-ahead limiter at −1.5 dBFS; AAC 96 kb/s in MP4 with faststart. No de-noise, voice EQ, de-esser, mono, trim or bleeping. Nothing a person sets changes it. A change to the chain bumps its version (`std2-…`), and the new copy replaces the old.
+- **Migration 0027** set both new values from the old tile fields: `sound_processing` is on when any [tile](#player-tiles) was on (Voice, Hum, Bass, Level or Mono); `skip_silences` is the old `trim`. A user without `settings.audio` got the old defaults (processing on, Skip silences off). Per show, only an override that set a processing field got a `sound_processing` value (the tiles of what the person heard there: override, then their default, then the server's), and only one that set `trim` got a `skip_silences` value; the rest stay `null`. The new default keys carry the stamps of the audio settings they came from.
+
+#### Old audio settings (tile fields)
+
+The object in `settings.audio` and the show's `audio` override, which selected the rendition until 0.1.8. **It no longer selects any audio**: the server still stores it for old native builds, and reads only `bleep_words` (for the analysis `word_spans`). The fields, for reference (the native app applies them itself):
+
+| Field | Type | Default | Allowed | Meaning |
+|---|---|---|---|---|
+| `hum` | string | `"auto"` | `off`, `auto`, `50`, `60` | One `bandreject` per harmonic, width `max(12, f/4)` Hz. `auto` notches the [analysis](#get-apiepisodesidanalysis) `hum`; `50`/`60` the first six harmonics |
+| `rumble` | int (Hz) | `80` | 0 (off) to 400 | High-pass, two cascaded 12 dB/octave sections |
+| `denoise` | string | `"afftdn"` | `off`, `afftdn`, `rnnoise` | `afftdn=nr=12:nf=-45:tn=1`, or RNNoise mixed at 0.85 |
+| `clarity` | bool | `true` | | Peaking EQ: −2.5 dB at 220 Hz (Q 0.8), +3 dB at 3.2 kHz (Q 1) |
+| `deess` | bool | `true` | | `deesser=i=0.4:m=0.5:f=0.5` |
+| `compress` | bool | `false` | | 3:1 above −24 dB, attack 8 ms, release 160 ms, 6 dB knee, makeup ×1.6 |
+| `mono` | bool | `false` | | Downmix to mono |
+| `trim` | bool | `false` | | Shorten silences. Replaced by `skip_silences` |
+| `loudness` | number (LUFS) | `-16` | 0 (leave alone), or −40 to −5 | Static gain to the target plus a look-ahead limiter at −1.5 dBFS |
+| `codec`, `bitrate` | string | `"aac"`, `"96k"` | | Encoder |
+| `wake`, `wake_mode` | | `false`, `"restore"` | | Postponed wake-word treatment |
+| `bleep` | string | `"off"` | `off`, `mute`, `bleep` | Swearing, on `profanity` word spans (applied by the native app; the web proposal is muting at playback) |
+| `bleep_words` | string[] | `[]` | At most 200, each at most 40 characters | Extra words treated as swearing; merged into the analysis `word_spans` |
 
 Playback settings that are not audio processing (speed, skip intervals, skipping ads and sponsor reads) are in [`settings`](#me-and-settings).
 
 #### Processing off
 
-The settings ask for **no processing** when all of these hold: `hum` is `off`, `rumble` is `0`, `denoise` is `off`, `clarity`, `deess`, `compress`, `mono` and `trim` are `false`, `loudness` is `0`, and `bleep` is `off` (`wake` is ignored while postponed; `codec` and `bitrate` do not count). Then the user gets the **original file, byte for byte**: no render runs, nothing is re-encoded, `/audio/status` says `processing: "off"`, and `/audio` serves the original whatever `v` says. One field left on (the de-esser alone, say) is processing, and the user gets a rendition as before.
+Sound processing effectively **off** for a user on a show means the **original file, byte for byte**: no render runs, nothing is re-encoded, `/audio/status` says `processing: "off"` with `key: "original"`, and `/audio` serves the original (`v=original` does too, for anyone). The old tile fields no longer decide this.
 
 #### Player tiles
 
-The six clean-up tiles in the player (both clients) own every processing field, so that **all six off is [processing off](#processing-off)**. A tile reads as on when any field it owns is on.
+The native app's six clean-up tiles (device-local since the sound redesign; the web has the Sound processing and Skip silences switches instead). Migration 0027 used this table: any tile on meant processing on. A tile reads as on when any field it owns is on.
 
 | Tile | On when | Turning it on sets | Turning it off sets |
 |---|---|---|---|
@@ -1108,7 +1130,7 @@ The six clean-up tiles in the player (both clients) own every processing field, 
 | Silence | `trim` | `trim: true` | `trim: false` |
 | Mono | `mono` | `mono: true` | `mono: false` |
 
-The defaults show Voice, Hum and Level on. A tile writes only the fields in its row; never fill in the other defaults (`codec`, `bitrate` included) when saving. Settings › Audio still sets each field on its own. Bleeping swear words is separate ("Bleep swearing") and is processing when on.
+The defaults show Voice, Hum and Level on. A tile writes only the fields in its row; never fill in the other defaults (`codec`, `bitrate` included) when saving. Bleeping swear words is separate ("Bleep swearing").
 
 ---
 
@@ -1158,14 +1180,14 @@ Each result sends an SSE `change`. All three stop for the month when the server'
 For each person and show the server learns how likely a new episode is to be played, and prepares likely ones before anyone queues them.
 
 - **Share:** of the show's last 10 episodes delivered to that person, the ones they queued, started or finished, newer ones weighing more (each older one counts 0.85 of the next). Dismissing or never touching an episode counts against; one delivered in the last three days and not yet touched is not counted. A show needs 4 such episodes before it counts. It is the Show's `play_share`.
-- **80% or more:** a new episode gets everything at once: download, render with the person's audio settings, ad detection, transcript, chapters and sponsor reads. Its `prepared` is `2`, and devices should download it in the background like a queued episode (the web app does when "Download queued episodes" is on; a silent push follows the render).
+- **80% or more:** a new episode gets everything at once: download, the standard render (sound processing on, on the web), ad detection, transcript, chapters and sponsor reads. Its `prepared` is `2`, and devices should download it in the background like a queued episode (the web app does when "Download queued episodes" is on; a silent push follows the render).
 - **50% to 80%:** download and render only (`prepared` `1`); the AI roles wait until it is queued or played.
 - **Too few episodes to judge** (fewer than 4 counted: a new person, or a show they just followed): every new episode is downloaded and analysed (`prepared` `1`), soon after it is published, so the first tap plays at once. This is "no history yet", not a learned skip: it ends as soon as 4 episodes count, whatever they were.
 - **Below 50%:** only the show's newest episode is downloaded and analysed (`prepared` `1`), at background priority; an older episode delivered in the same fetch waits until it is queued or played.
 - **Following a show:** its newest episode is downloaded and analysed right away ([`POST /api/subscriptions`](#post-apisubscriptions)).
 - A new episode sent straight to the Queue (`sends_to_queue`) always gets everything.
 - The show's `prepare` setting overrides the share: `always` (everything for every new episode) or `never` (nothing ahead at all, not even the newest episode or while learning).
-- "Render" above means: for people with a client that plays renders (the web app). Every prepared episode is downloaded and [analysed](#get-apiepisodesidanalysis); someone whose clients all send [`Phon-Effects: device`](#clients-that-apply-audio-effects-themselves-x-phon-client-native) gets the original and analysis only.
+- "Render" above means: the standard rendition, once per episode, for people who play on the web with sound processing on for the show, right after the download. Every prepared episode is downloaded and [analysed](#get-apiepisodesidanalysis); someone whose clients all send [`Phon-Effects: device`](#clients-that-apply-audio-effects-themselves-x-phon-client-native) gets the original and analysis only.
 - **Budget:** AI for episodes nobody has queued yet stops when this month's AI spend reaches four fifths of `ai_month_micros`, or when the month's projection (spend so far carried to the end of the month; the first week counts as a week) reaches nine tenths of it. Those episodes are then downloaded and rendered only. Queued and played episodes keep their AI up to the limit.
 - Prepared but unplayed audio is cleaned up by the storage limit like any other.
 
@@ -1488,7 +1510,7 @@ data: {"episode_id": 42, "state": "ready", "key": "a1b2c3d4"}
 | `state` | `original` (the server has the download; `/audio` now serves the finished file instead of the growing one), `analysis` (the original's [analysis](#get-apiepisodesidanalysis) is ready) or `ready` (the rendition for the user's current settings) |
 | `key` | With `ready`: the rendition key (the same as `rendition.key` in [`/audio/status`](#get-apiepisodesidaudiostatus)) |
 
-A player on the original or the stream swaps to the rendition when `ready` arrives for its episode (fetch `/audio/status` for the timeline first). A downloader waiting on a `preparing` episode starts it. Several audio events may arrive before one `change`. Like `change`, they are not replayed after a reconnect, so keep a slow poll (the web app polls `/audio/status` every 15 s while not on the rendition) as the fallback.
+A player on the original or the stream swaps to the rendition when `ready` arrives for its episode, at the same position (the standard rendition has the original's timeline). A downloader waiting on a `preparing` episode starts it. Several audio events may arrive before one `change`. Like `change`, they are not replayed after a reconnect, so keep a slow poll (the web app polls `/audio/status` every 15 s while not on the rendition) as the fallback.
 
 **Live preparation: episode events.** Each piece of an episode's preparation sends an `episode` event, to everyone who has the episode (any state) or follows its show, so a player open on an episode that is still being prepared updates in place: it refetches only the piece named, never the whole screen.
 
@@ -2019,6 +2041,25 @@ What the clean-up of shows nobody follows removes at its next run (`PHON_UNFOLLO
 
 A show's week starts when housekeeping first sees it with no subscribers (`unfollowed_at`, Unix ms). Episodes that someone has in the Inbox, Queue or snoozed list, that have a listening position (finished or not), a bookmark, or a shared clip or link, or that the App Review demo account has, are left out.
 
+### `GET /api/admin/storage/legacy-renditions`
+
+Who can call it: admins. Read-only: lists what the legacy-renditions clean-up (`PHON_LEGACY_RENDITIONS`, [CONFIGURATION.md](CONFIGURATION.md)) removes, or in `dry-run` (the default) would remove, on its next housekeeping run (every five minutes). That is every rendition whose key is not the current standard key (renditions made before the sound redesign, or by an older standard chain), except one that is:
+
+- pending or running;
+- used in the last 24 h (`keep_hours`): a player may still be on it until it switches;
+- the only processed copy of an episode whose standard rendition is not ready (of several, the most recently used one is kept).
+
+```json
+{
+  "mode": "dry-run", "keep_hours": 24,
+  "renditions": 129, "episodes": 35, "bytes": 6412000000,
+  "items": [{"id": 77, "episode_id": 412, "episode": "Episode title", "show": "Show title",
+             "key": "3f1c…-77aa…", "status": "ready", "bytes": 52000000, "last_used_at": 1766000000000}]
+}
+```
+
+`items` is ordered by `last_used_at`, oldest first. Removing deletes the file and its row; the original stays.
+
 ### AI (server)
 
 The stack is fixed: Parakeet (open, the default) or Desert Ant Voz, Ear and Who in the optional `voz` service for transcripts, language and speakers (with Voz on, Parakeet is its fallback), and Anthropic for chapters (Claude Sonnet 5.5, low effort, batch) and sponsor reads (Claude Haiku 5.5). The server finds Parakeet at `PHON_PARAKEET_URL` and Voz at `PHON_VOZ_URL`; an empty value turns one off ([CONFIGURATION.md](CONFIGURATION.md#the-speech-services)). The Desert Ant server key is given to the voz service in its environment; it is never stored by Phon.
@@ -2288,7 +2329,11 @@ Any other path under `/api/` gives `401` when not signed in, and `404` (plain te
 | `sends_to_queue` | bool | Subscription setting |
 | `remember_skips` | bool | Subscription setting |
 | `notify` | bool | Subscription setting |
-| `audio` | object | Optional. Per-show [audio settings](#audio-settings). Left out when the user default applies. |
+| `sound_processing` | bool or `null` | The show's own Sound processing value; `null` follows the user default. See [Audio settings](#audio-settings). |
+| `skip_silences` | bool or `null` | The show's own Skip silences value; `null` follows the user default |
+| `effective_sound_processing` | bool | What applies: `sound_processing`, else `settings.sound_processing`, else `true` |
+| `effective_skip_silences` | bool | What applies: `skip_silences`, else `settings.skip_silences`, else `false` |
+| `audio` | object | Optional. The old per-show tile override (old native builds). Left out when unset. It no longer selects audio. |
 | `tags` | string[] | |
 | `subscribed_at` | int (ms) | |
 

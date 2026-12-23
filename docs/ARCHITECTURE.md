@@ -30,8 +30,9 @@ does on the device.
 ### The web app
 
 A SolidJS PWA in `web/`, built into `web/dist` and embedded in the binary.
-It uses only the API, plays the server's rendered audio, and relies on the
-server for all analysis. It is the reference for "a client that does little
+It uses only the API, plays the original or the server's one standard
+rendition (its Sound processing switch picks), skips silences from the
+server's silence map, and relies on the server for all analysis. It is the reference for "a client that does little
 on its own": service worker, IndexedDB for the library and an outbox for
 offline actions, Media Session, Web Push.
 
@@ -53,8 +54,10 @@ Not in this repository. It:
 1. **Episode knowledge**: the same for everyone (original audio,
    fingerprint, transcript, chapters, ads, speakers, language, analysis).
 2. **User state**: subscriptions, queue, positions, settings, rules.
-3. **Renders**: per user and audio settings, only for clients that ask for
-   them.
+3. **Renders**: at most one per episode, the standard rendition (a fixed
+   chain: hum notches, 80 Hz high-pass, compression, -16 LUFS, AAC 96k),
+   never trimmed, so it shares the original's timeline. Only for people
+   who play on the web with sound processing on.
 
 The API ([api.md](api.md)) is the contract. Clients differ only in how much
 of it they use.
@@ -68,7 +71,8 @@ of it they use.
    notification if they asked for one.
 3. How much is prepared ahead depends on how often that person plays the
    show: everything (download, render, AI) for shows they nearly always
-   play; download and render only for shows they usually play. While
+   play; download and render only for shows they usually play (the render
+   only for web listeners with sound processing on). While
    there is too little history to judge (a new person or a new follow),
    every new episode is downloaded and analysed; otherwise the show's
    newest episode still is, so the first tap rarely waits. Only a show set
@@ -76,11 +80,13 @@ of it they use.
    prepares its newest episode at once. The publisher's own transcript
    and chapters are fetched for every new episode.
 4. **media** downloads the enclosure once and runs the **analysis** (one
-   ffmpeg decoding pass: loudness, silences, waveform peaks). It renders a
-   per-user file only for clients that need one, in one more pass that
-   streams the cleaned audio through the cutter into the encoder; the
-   analysis gives it the silences to cut, the hum to notch and the loudness
-   its gain is predicted from.
+   ffmpeg decoding pass: loudness, silences, waveform peaks). Right after the
+   download it renders the episode's standard rendition, once, when someone
+   who has the episode plays on the web with sound processing on, in one
+   more pass that streams the cleaned audio into the encoder; the analysis
+   gives it the hum to notch and the loudness its gain is predicted from.
+   The analysis's silences become the silence map that both clients'
+   Skip silences uses at playback.
 5. **dai** finds dynamically inserted ads by comparing Phon's copy with a
    second download and with ads already seen on the show.
 6. **ai** fills the gaps the publisher left: a transcript (devices first,
@@ -93,7 +99,9 @@ of it they use.
 An hourly housekeeping job removes audio nobody needs any more, old rows
 and expired sessions. The media files of shows nobody has followed for a
 week go too (`PHON_UNFOLLOWED_MEDIA`, dry run by default); their rows and
-metadata stay.
+metadata stay. Renditions other than the current standard one (made
+before the sound redesign, or by an older chain) go once nobody can be
+playing them (`PHON_LEGACY_RENDITIONS`, dry run by default).
 
 ## Code map
 

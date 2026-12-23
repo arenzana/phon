@@ -55,6 +55,7 @@ See [The speech services](#the-speech-services) for what each one does.
 | `PODCASTINDEX_KEY`, `PODCASTINDEX_SECRET` | empty | no | Podcast Index API credentials (free at api.podcastindex.org). Search, trending and recommendations. Without them, search uses the Apple Podcasts directory |
 | `PHON_PODPING` | `on` | no | `off` stops listening to Podping. New episodes then arrive by polling only |
 | `PHON_UNFOLLOWED_MEDIA` | `dry-run` | no | Media files of shows nobody has followed for a week: `on` removes them (the show, episodes, transcripts and chapters stay, and audio is fetched again if someone follows the show and plays an episode), `dry-run` only logs what would go, `off` does nothing. Episodes someone has in the Inbox or Queue, with a listening position, a bookmark or a shared clip, or in the App Review demo account, are never touched. `GET /api/admin/storage/unfollowed` lists what would go |
+| `PHON_LEGACY_RENDITIONS` | `dry-run` | no | Renditions other than the current standard one (made before the sound redesign in 0.1.9, or by an older standard chain): `on` removes their files and rows, `dry-run` only logs what would go (when the count or size changes), `off` does nothing. Kept: renditions pending or running, used in the last 24 h (a player may still be on one), and the only processed copy of an episode whose standard rendition is not ready yet. Originals are never touched. `GET /api/admin/storage/legacy-renditions` lists what would go. Switch it to `on` once the dry run looks right |
 
 ### Web push
 
