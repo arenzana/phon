@@ -16,6 +16,12 @@ describe('phone timeline: where a scrub may start', () => {
     expect(startsScrub(top - above, top, bottom, above, below)).toBe(true);
     expect(startsScrub(bottom + below, top, bottom, above, below)).toBe(true);
   });
+  it('the wave ends 24 px above the safe area, and the controls grow by the same amount', async () => {
+    const { WAVE_TO_SAFE_AREA, PHONE_CONTROLS } = await import('./segments');
+    expect(WAVE_TO_SAFE_AREA).toBe(24);
+    expect(PHONE_TIMELINE.clear - (44 - bar) / 2).toBeCloseTo(24, 5);
+    expect(PHONE_CONTROLS).toBeCloseTo(172.55 - 22 + 42.4, 5);
+  });
   it('never below the hit area (the home-indicator swipe) nor above it (the chapter row)', () => {
     expect(startsScrub(bottom + below + 0.5, top, bottom, above, below)).toBe(false);
     expect(startsScrub(bottom + PHONE_TIMELINE.clear, top, bottom, above, below)).toBe(false);

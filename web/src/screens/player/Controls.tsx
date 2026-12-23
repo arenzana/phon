@@ -10,7 +10,7 @@ import { T as CELL } from '../../cellular';
 import { route, navigate } from '../../router';
 import { clipPress } from '../../clipshare';
 import { clock } from '../../format';
-import { segments, startsScrub, headFraction, type Segment } from './segments';
+import { segments, startsScrub, headFraction, PHONE_TIMELINE, PHONE_CONTROLS, type Segment } from './segments';
 import { phoneWidth } from '../../phone';
 import { PlayPause, SkipButton } from '../../ui/controls';
 import { Waveform } from '../../ui/Waveform';
@@ -187,13 +187,13 @@ export function PlayerControls() {
         {chapterRow()}
         {buttons()}
       </div>}>
-      {/* 6 + 79.35 (buttons) + 20 + 32 (compact chapter row) + 6 + 7.2 (bar) + 22
-          clear of the safe area = 172.55 px (--p-ctl), as native. The hit area (14 over
-          the bar, 4 under, 14 past each end) ends 18 px above the safe area. */}
-      <div style="position: relative; height: calc(172.55px + var(--safe-bottom)); box-sizing: border-box; background: var(--p-bg); padding: 6px 20px 0; color: var(--p-ink)">
+      {/* PHONE_CONTROLS (--p-ctl) tall above the safe area, as native: the wave's
+          bottom sits WAVE_TO_SAFE_AREA (24) above it. The hit area (14 over the bar,
+          4 under, 14 past each end) stays inside that gap, clear of the home swipe. */}
+      <div style={`position: relative; height: calc(${PHONE_CONTROLS}px + var(--safe-bottom)); box-sizing: border-box; background: var(--p-bg); padding: 6px 20px 0; color: var(--p-ink)`}>
         {buttons()}
         {chapterRow()}
-        <div style="position: absolute; left: 20px; right: 20px; bottom: calc(18px + var(--safe-bottom))">
+        <div style={`position: absolute; left: 20px; right: 20px; bottom: calc(${PHONE_TIMELINE.clear - PHONE_TIMELINE.below}px + var(--safe-bottom))`}>
           {timeline()}
         </div>
       </div>

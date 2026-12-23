@@ -18,12 +18,24 @@ export function segments(chapters: Chapter[], length: number): Segment[] {
   return out.length ? out : [{ start: 0, end: total, skip: false, chapter: null }];
 }
 
+/** The gap from the bottom of the timeline's wave graphic to the bottom safe
+ *  area (the home indicator; the screen edge where there is none), in CSS px.
+ *  Same value as the native app's Phone.waveToSafeArea. */
+export const WAVE_TO_SAFE_AREA = 24;
+/** The wave is a 44 px band centred on the 7.2 px bar. */
+const WAVE = 44, BAR = 7.2;
+
 /** The phone timeline at the bottom of the player (thumb reach), in CSS px at
  *  the default interface size, as the native app. The hit area runs from
  *  `above` over the bar to `below` under it (25.2 px) and `side` past either
- *  end; the bar's bottom edge sits `clear` above the bottom safe area (the home
- *  indicator in a standalone PWA), so the hit area never reaches it. */
-export const PHONE_TIMELINE = { bar: 7.2, above: 14, below: 4, side: 14, clear: 22 } as const;
+ *  end; the bar's bottom edge sits `clear` above the bottom safe area, which
+ *  puts the wave's bottom WAVE_TO_SAFE_AREA above it, so the hit area never
+ *  reaches the home-indicator swipe. */
+export const PHONE_TIMELINE = { bar: BAR, above: 14, below: 4, side: 14, clear: WAVE_TO_SAFE_AREA + (WAVE - BAR) / 2 } as const;
+
+/** The phone controls' height above the bottom safe area (--p-ctl): 6 + 79.35
+ *  (buttons) + 20 + 32 (compact chapter row) + 6 + the bar + `clear`. */
+export const PHONE_CONTROLS = 6 + 79.35 + 20 + 32 + 6 + BAR + PHONE_TIMELINE.clear;
 
 /** A pointer-down at `y` starts a scrub only on the bar or in its hit area
  *  (`above` over its top edge to `below` under its bottom edge). A drag that
@@ -55,3 +67,9 @@ export function chapterLength(chapters: Chapter[], i: number, length: number): n
   const end = c.end > c.start ? c.end : i + 1 < chapters.length ? chapters[i + 1].start : length;
   return Math.max(0, end - c.start);
 }
+
+/** The bottom of the artwork's box above the safe area: where layout 3.3 put it
+ *  (its controls height). The artwork, title and share row stay exactly in 3.3's
+ *  place; the larger bottom gap comes out of the space between the title row
+ *  and the controls (Isma, 2026-12-23). */
+export const PHONE_ART_FLOOR = 172.55;

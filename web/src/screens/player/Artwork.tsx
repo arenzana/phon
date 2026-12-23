@@ -97,7 +97,7 @@ export function Artwork() {
   // running under the controls.
   const hasNote = () => !!pendingNote() || audioState() === 'cellular' || (!chapters().length && chaptersHint() === 'needs_key');
   const artMax = () => (columnWidth() >= COLUMN ? '560px' : '420px');
-  const phoneSize = () => `min(${artMax()}, calc(min(100vw, 592px) - 32PX), calc(100dvh - 62px - var(--safe-top) - var(--p-ctl) - var(--safe-bottom) - ${hasNote() ? '124.8px' : '100.8px'}))`;
+  const phoneSize = () => `min(${artMax()}, calc(min(100vw, 592px) - 32PX), calc(100dvh - 62px - var(--safe-top) - var(--p-art) - var(--safe-bottom) - ${hasNote() ? '124.8px' : '100.8px'}))`;
   const [heights, setHeights] = createSignal({ box: 0, art: 0, title: 0 });
   const measured: { box?: HTMLElement; art?: HTMLElement; title?: HTMLElement } = {};
   let ro: ResizeObserver | undefined;
@@ -126,7 +126,7 @@ export function Artwork() {
     return { above: s.above * k, gap: s.gap * k, below: s.below * k + title - h.title };
   };
   const phoneArt = () => (
-    <div ref={(el) => { playerSwipe(el); watch('box')(el); }} style="position: absolute; top: calc(62px + var(--safe-top)); left: 0; right: 0; bottom: calc(var(--p-ctl) + var(--safe-bottom)); display: flex; flex-direction: column; align-items: center; box-sizing: border-box">
+    <div ref={(el) => { playerSwipe(el); watch('box')(el); }} style="position: absolute; top: calc(62px + var(--safe-top)); left: 0; right: 0; bottom: calc(var(--p-art) + var(--safe-bottom)); display: flex; flex-direction: column; align-items: center; box-sizing: border-box">
       <div data-spacer="top" style={`flex: none; height: ${split()?.above ?? 18}px`} />
       <div ref={watch('art')} style="position: relative; flex-shrink: 0">
         {art(phoneSize())}
