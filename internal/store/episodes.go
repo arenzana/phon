@@ -228,6 +228,14 @@ func setStateTx(tx *sql.Tx, userID, episodeID int64, state string, snoozeUntil, 
 	return err
 }
 
+// StateOf is a user's current state for an episode ("none" when there is no
+// row): read before a change, for the state-change log line.
+func (s *Store) StateOf(userID, episodeID int64) string {
+	state := StateNone
+	s.db.QueryRow(`SELECT state FROM user_episodes WHERE user_id = ? AND episode_id = ?`, userID, episodeID).Scan(&state)
+	return state
+}
+
 // SetState triages an episode: queue it, snooze it (until snoozeUntil, Unix
 // ms), dismiss it, mark it played, or return it to the Inbox.
 func (s *Store) SetState(userID, episodeID int64, state string, snoozeUntil int64) error {
