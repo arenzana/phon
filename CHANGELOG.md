@@ -8,6 +8,11 @@ raise `api_level` in `GET /api/server`.
 
 ## [Unreleased]
 
+### Fixed
+
+- The full-screen web player uses the thumb-reach layout at every width, including desktop windows with a mouse (0.1.6 applied it only under 600 px or on touch screens). Wider windows get the centred 592 px column.
+- A page left open in the full player now reloads into a new release at a quiet moment, as the rest of the app does (the player no longer counts as a dialog that holds the reload back).
+
 ## [0.1.6] - 2026-12-23
 
 No migrations.
