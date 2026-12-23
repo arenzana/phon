@@ -8,6 +8,10 @@ raise `api_level` in `GET /api/server`.
 
 ## [Unreleased]
 
+### Changed
+
+- The clean-up of shows nobody follows (still `dry-run` by default) no longer keeps an episode's files forever because of a listening position: a position protects them for 30 days after the episode was last played or the position changed. The position itself, and every other row, stays.
+
 ## [0.1.8] - 2026-12-23
 
 One migration (`0026_unfollowed.sql`: `shows.unfollowed_at`). `PHON_UNFOLLOWED_MEDIA` defaults to `dry-run`: nothing is deleted until it is set to `on`.

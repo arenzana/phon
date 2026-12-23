@@ -2017,7 +2017,7 @@ What the clean-up of shows nobody follows removes at its next run (`PHON_UNFOLLO
  "shows": [{"show_id": 13, "title": "Example Show", "unfollowed_at": 1766400000000, "episodes": 2, "bytes": 160000000}]}
 ```
 
-A show's week starts when housekeeping first sees it with no subscribers (`unfollowed_at`, Unix ms). Episodes that someone has in the Inbox, Queue or snoozed list, that have a listening position (finished or not), a bookmark, or a shared clip or link, or that the App Review demo account has, are left out.
+A show's week starts when housekeeping first sees it with no subscribers (`unfollowed_at`, Unix ms). Episodes that someone has in the Inbox, Queue or snoozed list, that have a listening position (finished or not) played or changed in the last 30 days, a bookmark, or a shared clip or link, or that the App Review demo account has, are left out.
 
 ### AI (server)
 
