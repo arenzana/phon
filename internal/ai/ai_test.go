@@ -57,6 +57,11 @@ func TestParseReplies(t *testing.T) {
 	if len(sp) != 1 || sp[0].Brand != "Tag" || sp[0].Start != 10 || sp[0].End != 19 {
 		t.Errorf("sponsors = %+v", sp)
 	}
+	// one stretch returned once per brand (end credits): one span naming them all
+	sp, err = ParseSponsors(`{"sponsors":[{"start_unit":1,"end_unit":1,"brand":"Zoc Doc"},{"start_unit":1,"end_unit":1,"brand":"Claude"},{"start_unit":1,"end_unit":1,"brand":"Claude"}]}`, us)
+	if err != nil || len(sp) != 1 || sp[0].Brand != "Zoc Doc, Claude" {
+		t.Errorf("merged = %+v %v", sp, err)
+	}
 	ch, err := ParseChapters(`{"chapters":[{"start_unit":2,"title":"Later"},{"start_unit":1,"title":" Intro "},{"start_unit":9,"title":"x"}]}`, []float64{0, 10, 19, 26})
 	if err != nil {
 		t.Fatal(err)

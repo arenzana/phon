@@ -544,7 +544,9 @@ func (m *Manager) saveSponsors(ep int64, spans []Span, stamp string, owner int64
 	chs := make([]store.NewChapter, 0, len(spans))
 	for _, s := range spans {
 		title := "Sponsor"
-		if s.Brand != "" {
+		if strings.Contains(s.Brand, ", ") {
+			title = "Sponsors: " + s.Brand
+		} else if s.Brand != "" {
 			title = "Sponsor: " + s.Brand
 		}
 		chs = append(chs, store.NewChapter{Kind: "sponsor", Title: title, Start: s.Start, End: s.End, Confidence: 0.9})

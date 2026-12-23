@@ -58,6 +58,9 @@ type Chapter struct {
 	Confidence    float64 `json:"confidence"`
 	Skip          bool    `json:"skip"`    // the player jumps over this chapter
 	SkipWhy       string  `json:"skip_by"` // choice | rule | default
+	// Held says why a sponsor chapter plays although sponsor reads are
+	// skipped: marker | no_cue | short (sponsorcheck.go). Empty otherwise.
+	Held string `json:"held,omitempty"`
 	// Location is the place the chapter is about (Podcasting 2.0 chapters), when known.
 	Location *ChapterLocation `json:"location,omitempty"`
 }
@@ -187,8 +190,11 @@ func TitleKey(title string) string {
 // included alongside.
 func (s *Store) Chapters(userID, episodeID int64) ([]Chapter, error) {
 	var showID int64
-	err := s.db.QueryRow(`SELECT e.show_id FROM episodes e LEFT JOIN user_episodes ue ON ue.episode_id = e.id AND ue.user_id = ?
-		WHERE e.id = ?`+canSee, userID, episodeID, userID).Scan(&showID)
+	var private bool
+	var showLink, feedHost string
+	err := s.db.QueryRow(`SELECT e.show_id, s.private, s.link, s.feed_host FROM episodes e JOIN shows s ON s.id = e.show_id
+		LEFT JOIN user_episodes ue ON ue.episode_id = e.id AND ue.user_id = ?
+		WHERE e.id = ?`+canSee, userID, episodeID, userID).Scan(&showID, &private, &showLink, &feedHost)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -227,13 +233,18 @@ func (s *Store) Chapters(userID, episodeID int64) ([]Chapter, error) {
 		}
 		c.Location = parseLocation(loc)
 		c.Skip, c.SkipWhy = defaults[c.Kind], "default"
+		byKind := true // decided by the kind (default or a show-wide kind rule): the sponsor check applies
 		for _, key := range []string{"kind:" + c.Kind, "title:" + TitleKey(c.Title), "fingerprint:" + strconv.FormatInt(c.FingerprintID, 10)} {
 			if key == "title:" || key == "fingerprint:0" {
 				continue
 			}
 			if a, ok := rule[key]; ok {
 				c.Skip, c.SkipWhy = a == "skip", "rule"
+				byKind = strings.HasPrefix(key, "kind:")
 			}
+		}
+		if !byKind {
+			c.Held = "-" // a title or fingerprint rule: not for the sponsor check
 		}
 		if choice != "" {
 			c.Skip, c.SkipWhy = choice == "skip", "choice"
@@ -267,7 +278,23 @@ func (s *Store) Chapters(userID, episodeID int64) ([]Chapter, error) {
 		}
 	}
 	s.closeChapterEnds(episodeID, out, best)
-	return out, nil
+	// Sponsor chapters must look like real reads before they are skipped by kind.
+	own, text := showDomains(showLink, feedHost), s.spanTexter(episodeID)
+	for i := range out {
+		c := &out[i]
+		if c.Kind == "sponsor" && c.Skip && c.SkipWhy != "choice" && c.Held == "" {
+			if why := sponsorHeld(*c, private, own, text); why != "" {
+				c.Skip, c.Held = false, why
+				if c.SkipWhy == "rule" {
+					c.SkipWhy = "default"
+				}
+			}
+		}
+		if c.Held == "-" {
+			c.Held = ""
+		}
+	}
+	return mergeSponsorSpans(out), nil
 }
 
 // closeChapterEnds gives every table-of-contents chapter (source best) an
