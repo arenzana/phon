@@ -8,6 +8,8 @@ raise `api_level` in `GET /api/server`.
 
 ## [Unreleased]
 
+## [0.1.9] - 2026-12-23
+
 One migration (`0027_sound_switch.sql`: `subscriptions.sound_processing` and `subscriptions.skip_silences`, plus the mapping of the old audio settings). `PHON_LEGACY_RENDITIONS` defaults to `dry-run`: no rendition is deleted until it is set to `on`.
 
 ### Added
