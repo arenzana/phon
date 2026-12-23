@@ -193,16 +193,6 @@ func cleanChain(s Settings, hum []int) string {
 	return strings.Join(p, ",")
 }
 
-// filterPath quotes a path for use as a filter option value: backslashes and
-// colons are escaped for the option parser, and the single quotes protect the
-// rest from the filter-graph parser. Paths containing a single quote are
-// rejected earlier.
-func filterPath(path string) string {
-	path = strings.ReplaceAll(path, `\`, `\\`)
-	path = strings.ReplaceAll(path, `:`, `\:`)
-	return "'" + path + "'"
-}
-
 // measureFilter measures a finished file, with its true peak. cleanMeasure
 // is what the cleaning pass measures: the integrated loudness the gain comes
 // from and the range. The true peak is left out: it needs 4x oversampling,
