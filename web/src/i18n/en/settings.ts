@@ -83,10 +83,11 @@ export default {
   'settings.playback.skip': 'Skip back · forward',
   // A skip choice: "15s · 30s"; {back} and {forward} are formatted durations.
   'settings.playback.skipValue': '{back} · {forward}',
-  // Opens the Sound page (the audio clean-up settings); same name as the player's Sound sheet.
+  // Opens the Sound page (Sound processing and Skip silences); same name as the player's Sound sheet.
   'settings.playback.cleanup': 'Sound',
-  'settings.playback.cleanup.custom': 'Custom',
-  'settings.playback.cleanup.default': 'Default',
+  // The row's value: whether Sound processing is on by default.
+  'settings.playback.cleanup.on': 'On',
+  'settings.playback.cleanup.off': 'Off',
   'settings.playback.continue': 'Continue through Queue',
   'settings.playback.bleep': 'Bleep swearing',
   'settings.playback.bleep.off': 'Off',
@@ -187,34 +188,12 @@ export default {
   'settings.account.delete.cancel': 'Cancel',
   'settings.account.toast.onlyAdmin': 'You are the only admin. Make someone else an admin first',
 
-  // Sound page (audio clean-up). The rows use the same names as the player's Sound tiles.
+  // Sound page: the defaults for Sound processing and Skip silences. Same names as the player's Sound panel.
   'settings.audio.title': 'Sound',
-  'settings.audio.group.voice': 'Voice',
-  'settings.audio.clarity': 'Clarity',
-  'settings.audio.deess': 'Soften sibilance',
-  'settings.audio.compress': 'Even volume',
-  'settings.audio.trim': 'Trim silence',
-  'settings.audio.group.noise': 'Noise',
-  'settings.audio.denoise': 'Noise reduction',
-  'settings.audio.off': 'Off',
-  'settings.audio.denoise.standard': 'Standard',
-  'settings.audio.denoise.strong': 'Strong',
-  // Mains hum (50 or 60 Hz).
-  'settings.audio.hum': 'Remove hum',
-  'settings.audio.hum.auto': 'Automatic',
-  'settings.audio.hum.hz': '{n} Hz',
-  // Low-frequency rumble filter.
-  'settings.audio.rumble': 'Less bass',
-  'settings.audio.rumble.below': 'Below {n} Hz',
-  'settings.audio.group.output': 'Output',
-  'settings.audio.loudness': 'Loudness',
-  'settings.audio.loudness.lufs': '{n} LUFS',
-  'settings.audio.loudness.none': 'Leave as is',
-  'settings.audio.mono': 'Mono',
-  'settings.audio.format': 'Format',
-  // An audio format: "AAC 64 kbps". {codec} is AAC or Opus.
-  'settings.audio.format.value': '{codec} {n} kbps',
-  'settings.audio.reset': 'Back to defaults',
+  'settings.audio.processing': 'Sound processing',
+  'settings.audio.processing.note': 'Removes hum and rumble and evens out the volume. Off plays the original file.',
+  'settings.audio.skipSilences': 'Skip silences',
+  'settings.audio.skipSilences.note': 'Jumps over pauses in speech while playing. Each show can have its own setting on its page or in the player.',
 
   // Voices page.
   'settings.voices.title': 'Voices',

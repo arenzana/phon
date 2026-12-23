@@ -13,18 +13,27 @@ import { attachMeter, kick as kickMeter } from './livelevel';
 import { navigate, route, back } from './router';
 import { t } from './i18n';
 import { pct } from './i18n/fmt';
+import { plan, silenceMap, skipTarget, nextSpan, timeLeft, type Span } from './skips';
+import { soundEffective } from './screens/player/sound';
 
 // The audio engine. Positions are in SOURCE time (the publisher's file),
-// which is what chapters, transcripts and the server use. The rendition the
-// phone plays may be shorter (silence trimmed), so a timeline map converts
-// both ways. Skipping chapters is done here, in the player, never by cutting
-// audio on the server.
+// which is what chapters, transcripts and the server use. The processed
+// rendition (std1) is never shortened, so both files share that timeline and
+// a switch keeps currentTime. Skipping (chapters marked to skip, and silences
+// with Skip silences on) is done here, in the player, by moving currentTime
+// (skips.ts), never by cutting audio on the server.
 //
 // Play starts at once with the best source there is: a download, the
-// rendition, the server's copy of the original, or else the publisher's file
-// streamed directly while the server works. When the rendition is ready it
-// is swapped in at the same place: a second <audio> element preloads it and
-// takes over (a short crossfade where the volume can be set; iOS fixes it).
+// rendition (when Sound processing is on for the show), the server's copy of
+// the original, or else the publisher's file streamed directly while the
+// server works. When the rendition is ready it is swapped in at the same
+// place: a second <audio> element preloads it and takes over (a short
+// crossfade where the volume can be set; iOS fixes it).
+//
+// Legacy: downloads made by older versions may hold a trimmed rendition with
+// a timeline map in their stored status. Until the download sync replaces
+// them, they play through that map (legacyToSource/legacyFromSource); every
+// other source has an empty timeline, where both are the identity.
 
 export const [current, setCurrent] = createSignal<Episode | null>(null);
 export const [playing, setPlaying] = createSignal(false);
@@ -44,7 +53,13 @@ export const [chaptersHint, setChaptersHint] = createSignal<'' | 'needs_key'>(''
 export const [downloadProgress, setDownloadProgress] = createSignal<number | null>(null);
 /** Bumped when the loaded episode's transcript, speakers or name fixes change: the transcript view refetches. */
 export const [transcriptRev, setTranscriptRev] = createSignal(0);
-const noteStatus = (st: AudioStatus) => { setProtection(st.protection ?? ''); setPending(st.pending ?? []); setChaptersHint(st.chapters_hint ?? ''); };
+/** The loaded episode's silence map (AudioStatus.silences); empty until it is analysed. */
+export const [silences, setSilences] = createSignal<Span[]>([]);
+const noteStatus = (st: AudioStatus) => {
+  setProtection(st.protection ?? ''); setPending(st.pending ?? []); setChaptersHint(st.chapters_hint ?? '');
+  const map = silenceMap(st);
+  if (map.length || st.silences_v === 1) setSilences(map);
+};
 export const [audioState, setAudioState] = createSignal<'idle' | 'preparing' | 'original' | 'stream' | 'ready' | 'error' | 'cellular'>('idle');
 export const [sleepAt, setSleepAt] = createSignal<number | 'chapter' | null>(null); // epoch ms, or end of chapter
 
@@ -80,7 +95,7 @@ function unlock() {
   }
 }
 
-let timeline: Range[] = []; // kept source ranges of the loaded file; empty = identical
+let timeline: Range[] = []; // legacy trimmed downloads only: kept source ranges of the loaded file; empty = identical
 let loadToken = 0;
 let lastSent = 0;
 let movedAt = 0; // when playback or a seek last moved the position
@@ -88,8 +103,8 @@ let reported: { id: number; pos: number } | null = null;
 let pendingSeek: number | null = null;
 let blind = false; // playing the plain URL, before the status says what it is: positions mean nothing yet
 
-// ---- timeline map (same semantics as the server's render.Timeline) ----
-function toSource(t: number, tl = timeline): number {
+// ---- legacy timeline map, for trimmed downloads made by older versions (same semantics as the server's render.Timeline) ----
+function legacyToSource(t: number, tl = timeline): number {
   const timeline = tl;
   if (!timeline.length) return t;
   let out = 0;
@@ -100,7 +115,7 @@ function toSource(t: number, tl = timeline): number {
   }
   return timeline[timeline.length - 1].end;
 }
-function fromSource(s: number, tl = timeline): number {
+function legacyFromSource(s: number, tl = timeline): number {
   const timeline = tl;
   if (!timeline.length) return s;
   let out = 0;
@@ -115,23 +130,33 @@ function fromSource(s: number, tl = timeline): number {
 export const chapterAt = (t: number) => chapters().find((c) => t >= c.start && (c.end <= c.start || t < c.end)) ?? null;
 export const currentChapter = () => chapterAt(position());
 
-/** Where playback should go from source time t: past any chapters marked to skip. */
-function afterSkips(t: number): number {
-  for (let i = 0; i < 20; i++) {
-    const c = chapters().find((c) => c.skip && !exempt.has(c.id) && c.end > c.start && t >= c.start - 0.05 && t < c.end);
-    if (!c) break;
-    t = c.end;
-  }
-  return t;
+/** Whether Skip silences is on for the loaded episode's show. */
+export const skippingSilences = () => { const ep = current(); return !!ep && soundEffective(ep.show_id, 'skip_silences'); };
+
+// What playback jumps over: chapters marked to skip (not those exempted
+// while playing) and, with Skip silences on, the silence map, merged.
+let planned: { chs: Chapter[]; sil: Span[] | null; ex: number; spans: Span[] } | null = null;
+let exemptRev = 0;
+function spans(): Span[] {
+  const chs = chapters(), sil = skippingSilences() ? silences() : null;
+  if (planned && planned.chs === chs && planned.sil === sil && planned.ex === exemptRev) return planned.spans;
+  const out = plan(chs.filter((c) => c.skip && !exempt.has(c.id)), sil ?? []);
+  planned = { chs, sil, ex: exemptRev, spans: out };
+  return out;
 }
 
-/** Listening time left, leaving out skipped chapters, at the current speed. */
+/** Where playback should go from source time t: past any skipped chapter or silence. */
+function afterSkips(t: number): number { return skipTarget(t, spans()); }
+
+/** Listening time left, leaving out skipped chapters and (with Skip silences on) the silences ahead, at the current speed. */
 export function remaining(): number {
-  const pos = position();
-  let left = Math.max(0, length() - pos);
-  for (const c of chapters()) if (c.skip && c.end > c.start) left -= Math.max(0, c.end - Math.max(c.start, pos));
-  return Math.max(0, left) / rate();
+  // Exempted chapters still play, but the old count left them out too: count every skipped chapter, as before.
+  const chs = chapters().filter((c) => c.skip);
+  return timeLeft(length(), position(), plan(chs, skippingSilences() ? silences() : []), rate());
 }
+
+/** Whether Sound processing is on for an episode's show (the rendition plays only then). */
+const processingFor = (ep: Episode | null) => !ep || soundEffective(ep.show_id, 'sound_processing');
 
 function savedRate(ep: Episode): number {
   const s = me()?.settings ?? {};
@@ -145,9 +170,12 @@ const serverUrl = (id: number, key: string, fresh?: boolean) => `/api/episodes/$
  * publisher's file, which the server passes through while it prepares its
  * copy (the enclosure URL may hold a private token, so it never leaves the server).
  */
-function choose(id: number, st: AudioStatus, opts: { fresh?: boolean; noServer?: boolean; noStream?: boolean } = {}): Source | null {
-  if (!opts.noServer && st.state === 'ready' && st.rendition) return { url: serverUrl(id, st.rendition.key, opts.fresh), kind: 'ready', timeline: st.rendition.timeline ?? [], key: st.rendition.key };
-  if (!opts.noServer && st.state === 'original') return { url: serverUrl(id, 'original', opts.fresh), kind: 'original', timeline: [], key: 'original' };
+export function choose(id: number, st: AudioStatus, opts: { fresh?: boolean; noServer?: boolean; noStream?: boolean; stored?: boolean; processing?: boolean } = {}): Source | null {
+  // A stored status plays the file that was downloaded (a legacy one may carry a timeline); the
+  // download sync replaces it when the setting changes. A server status never has a timeline.
+  const useRendition = opts.stored || opts.processing !== false;
+  if (!opts.noServer && st.state === 'ready' && st.rendition && useRendition) return { url: serverUrl(id, st.rendition.key, opts.fresh), kind: 'ready', timeline: opts.stored ? st.rendition.timeline ?? [] : [], key: st.rendition.key };
+  if (!opts.noServer && (st.state === 'original' || st.state === 'ready')) return { url: serverUrl(id, 'original', opts.fresh), kind: 'original', timeline: [], key: 'original' };
   if (!opts.noStream && (st.state === 'preparing' || st.state === 'failed')) return { url: serverUrl(id, 'stream', true), kind: 'stream', timeline: [], key: 'stream' };
   return null;
 }
@@ -168,7 +196,8 @@ export async function load(ep: Episode, opts: { autoplay?: boolean; at?: number;
   spare().pause();
   const start = opts.at ?? (ep.duration && ep.position > ep.duration - 15 ? 0 : ep.position);
   setCurrent(ep); setPosition(start); setLength(ep.duration); setChapters([]); setBuffering(true);
-  setPending([]); setChaptersHint(''); setDownloadProgress(null); exempt.clear();
+  setPending([]); setChaptersHint(''); setDownloadProgress(null); exempt.clear(); exemptRev++;
+  setSilences(silenceMap(playable(downloadOf(ep.id)))); // a download's stored map: skipping works offline
   setAudioState('preparing'); setRateSignal(savedRate(ep));
   flush(); // what follows (metadata, skips, the element's rate) reads the new episode
   localStorage.setItem('wilco.current', String(ep.id));
@@ -194,18 +223,18 @@ export async function load(ep: Episode, opts: { autoplay?: boolean; at?: number;
     attach(quick.src, start, quick.blind);
     startNow();
     debug('audio.source', { kind: quick.blind ? 'auto' : quick.src.kind, downloaded: !quick.blind, sync: true }, ep.id);
-    if (!quick.blind) { if (quick.src.kind !== 'ready') void awaitRendition(ep, token); return; }
+    if (!quick.blind) { if (quick.src.kind !== 'ready' && processingFor(ep)) void awaitRendition(ep, token); return; }
   }
   try {
     // Downloaded: the service worker serves the file at the same URL.
     const stored = quick || opts.retry || opts.noServer ? null : await storedStatus(ep.id).catch(() => null);
-    let src = stored ? choose(ep.id, stored) : null;
+    let src = stored ? choose(ep.id, stored, { stored: true }) : null;
     let st: AudioStatus | null = null;
     if (!src) {
       st = opts.retry ? await post<AudioStatus>(`/api/episodes/${ep.id}/audio/retry`) : await get<AudioStatus>(`/api/episodes/${ep.id}/audio/status`);
       if (token !== loadToken) return;
       noteStatus(st);
-      src = choose(ep.id, st, { fresh: opts.retry, noServer: opts.noServer, noStream: opts.noStream });
+      src = choose(ep.id, st, { fresh: opts.retry, noServer: opts.noServer, noStream: opts.noStream, processing: processingFor(ep) });
       // The publisher's file would not play here: wait for the server's copy (up to 3 minutes).
       for (let i = 0; !src && opts.noStream && st.state === 'preparing' && i < 60; i++) {
         await new Promise((r) => setTimeout(r, 3000));
@@ -213,7 +242,7 @@ export async function load(ep: Episode, opts: { autoplay?: boolean; at?: number;
         const again = await get<AudioStatus>(`/api/episodes/${ep.id}/audio/status`);
         if (token !== loadToken) return;
         if (again.state === 'failed') break;
-        src = choose(ep.id, again, { noStream: true });
+        src = choose(ep.id, again, { noStream: true, processing: processingFor(ep) });
       }
     }
     if (token !== loadToken) return;
@@ -222,14 +251,14 @@ export async function load(ep: Episode, opts: { autoplay?: boolean; at?: number;
       if (!src) { blind = false; setAudioState('error'); setBuffering(false); audio.muted = false; return; }
       settle(src, start);
       debug('audio.source', { kind: src.kind, downloaded: false, settled: true }, ep.id);
-      if (src.kind !== 'ready') void awaitRendition(ep, token);
+      if (src.kind !== 'ready' && processingFor(ep)) void awaitRendition(ep, token);
       return;
     }
     if (!src) { setAudioState('error'); setBuffering(false); return; }
     debug('audio.source', { kind: src.kind, downloaded: !!stored }, ep.id);
     attach(src, position());
     if (autoplay) await play();
-    if (src.kind !== 'ready') void awaitRendition(ep, token);
+    if (src.kind !== 'ready' && processingFor(ep)) void awaitRendition(ep, token);
   } catch {
     if (token === loadToken) { blind = false; setAudioState('error'); setBuffering(false); audio.muted = false; }
   }
@@ -240,7 +269,7 @@ export async function load(ep: Episode, opts: { autoplay?: boolean; at?: number;
 export function quickSource(id: number): { src: Source; blind: boolean } | null {
   const st = playable(downloadOf(id)); // a finished download, or the copy an upgrade is replacing
   if (st) {
-    const src = choose(id, st);
+    const src = choose(id, st, { stored: true });
     if (src && src.kind !== 'stream') return { src, blind: false };
   }
   return { src: { url: `/api/episodes/${id}/audio`, kind: 'stream', timeline: [], key: '' }, blind: true };
@@ -263,7 +292,7 @@ function settle(src: Source, start: number) {
   kind = src.kind;
   loadedKey = src.key;
   setAudioState(src.kind);
-  const target = fromSource(afterSkips(start));
+  const target = legacyFromSource(afterSkips(start));
   if (target < 0.5) { audio.muted = false; pendingSeek = null; return; }
   const unmute = () => { audio.muted = false; };
   if (audio.readyState >= 1) { audio.currentTime = target; audio.addEventListener('seeked', unmute, { once: true }); }
@@ -279,7 +308,7 @@ function attach(src: Source, at: number, isBlind = false) {
   if (!isBlind) setAudioState(src.kind);
   // Blind: the timeline is not known yet, so the seek waits for the status; a
   // resumed episode stays muted until it is there, instead of playing 0:00.
-  pendingSeek = isBlind ? null : fromSource(afterSkips(at)); // where it started, or where the listener moved it meanwhile
+  pendingSeek = isBlind ? null : legacyFromSource(afterSkips(at)); // where it started, or where the listener moved it meanwhile
   audio.muted = isBlind && at >= 0.5;
   audio.volume = 1;
   audio.src = src.url;
@@ -345,7 +374,7 @@ async function liveChapters(id: number) {
   if (current()?.id !== id) return;
   const t = position();
   const before = new Set(chapters().filter((c) => c.skip).map((c) => c.id));
-  for (const c of cs) if (c.skip && !before.has(c.id) && c.start <= t && t < c.end) exempt.add(c.id);
+  for (const c of cs) if (c.skip && !before.has(c.id) && c.start <= t && t < c.end) { exempt.add(c.id); exemptRev++; }
   setChapters(stabilize(chapters(), cs, (c) => c.id));
   flush();
   mediaMetadata();
@@ -356,12 +385,12 @@ async function awaitRendition(ep: Episode, token: number) {
   for (let i = 0; i < 120; i++) {
     await new Promise<void>((r) => { const t = setTimeout(r, i < 4 ? 5000 : 15000); wake = () => { clearTimeout(t); r(); }; });
     wake = null;
-    if (token !== loadToken || kind === 'ready') return;
+    if (token !== loadToken || kind === 'ready' || !processingFor(ep)) return;
     let st: AudioStatus;
     try { st = await get<AudioStatus>(`/api/episodes/${ep.id}/audio/status`); } catch { continue; }
     if (token !== loadToken) return;
     noteStatus(st);
-    if (st.state === 'ready' && st.rendition) { await swapTo(choose(ep.id, st)!, token); return; }
+    if (st.state === 'ready' && st.rendition) { await swapTo(choose(ep.id, st, { processing: processingFor(ep) })!, token); return; }
   }
 }
 
@@ -375,12 +404,12 @@ const once = (el: HTMLAudioElement, type: string, ms: number) => new Promise<boo
 /**
  * Where a swap may happen without cutting a word (design notes: the original →
  * rendition switch waits for a pause in speech or a chapter boundary): the
- * silences the rendition trimmed (gaps between its kept ranges, in source
- * time) and chapter boundaries. Sorted, source seconds.
+ * middle of each silence in the silence map and chapter boundaries. Sorted,
+ * source seconds.
  */
-export function switchPoints(tl: Range[] | undefined, chs: { start: number; end: number }[]): number[] {
+export function switchPoints(sil: Span[] | undefined, chs: { start: number; end: number }[]): number[] {
   const out: number[] = [];
-  for (let i = 0; tl && i + 1 < tl.length; i++) if (tl[i + 1].start - tl[i].end > 0.15) out.push(tl[i].end);
+  for (const [a, b] of sil ?? []) if (b > a) out.push((a + b) / 2);
   for (const c of chs) { out.push(c.start); if (c.end > c.start) out.push(c.end); }
   return out.filter((t) => t > 0).sort((a, b) => a - b);
 }
@@ -396,13 +425,13 @@ async function atSwitchPoint(to: HTMLAudioElement, src: Source, token: number): 
   const deadline = position() + SWITCH_LOOK;
   let target: number | undefined;
   while (token === loadToken && !audio.paused && position() < deadline) {
-    target ??= switchPoints(src.timeline, chapters()).find((t) => t > position() + 1.5 && t < deadline);
+    target ??= switchPoints(silences(), chapters()).find((t) => t > position() + 1.5 && t < deadline);
     if (target !== undefined && position() >= target - 1.2) break;
     await tick();
   }
   if (token !== loadToken) return false;
   if (target === undefined || audio.paused) return true; // no pause coming, or paused: now is fine
-  to.currentTime = fromSource(target, src.timeline);
+  to.currentTime = legacyFromSource(target, src.timeline);
   await once(to, 'canplay', 5000);
   while (token === loadToken && !audio.paused && position() < target - 0.03) await tick();
   return token === loadToken;
@@ -432,17 +461,17 @@ async function swapTo(src: Source, token: number) {
     to.playbackRate = rate();
     to.load();
     if (!(await once(to, 'loadedmetadata', 30_000)) || token !== loadToken) throw new Error('rendition did not load');
-    to.currentTime = fromSource(position(), src.timeline);
+    to.currentTime = legacyFromSource(position(), src.timeline);
     if (!(await once(to, 'canplay', 30_000)) || token !== loadToken) throw new Error('rendition not playable');
     if (!from.paused && !(await atSwitchPoint(to, src, token))) throw new Error('episode changed');
     const wasPlaying = !from.paused;
     const prev = { timeline, kind, loadedKey };
-    const want = fromSource(position(), src.timeline); // catch up with what played meanwhile
+    const want = legacyFromSource(position(), src.timeline); // catch up with what played meanwhile
     if (Math.abs(to.currentTime - want) > 0.25) to.currentTime = want; // at a switch point it is already there
     // Commit before touching the old element, so its events are ignored from now on.
     audio = to; timeline = src.timeline; kind = src.kind; loadedKey = src.key; pendingSeek = null;
     checkRoute();
-    setAudioState('ready');
+    setAudioState(src.kind);
     if (wasPlaying) {
       try { await to.play(); } catch (e) {
         audio = from; ({ timeline, kind, loadedKey } = prev); to.pause();
@@ -476,10 +505,12 @@ export function pause() { audio.pause(); }
 export function toggle() { if (audio.paused) play(); else pause(); }
 
 export function seekTo(sourceSeconds: number) {
-  const t = Math.max(0, Math.min(sourceSeconds, Math.max(0, length() - 0.5)));
+  const end = Math.max(0, length() - 0.5);
+  let t = Math.max(0, Math.min(sourceSeconds, end));
+  t = Math.min(afterSkips(t), end || Infinity); // a seek or drag into a skipped span lands at its end
   if (audio.src && audio.src !== SILENCE) moved();
   setPosition(t);
-  const target = fromSource(t);
+  const target = legacyFromSource(t);
   if (audio.readyState >= 1) audio.currentTime = target; else pendingSeek = target;
   positionState({ position: t });
 }
@@ -602,7 +633,7 @@ function on(type: string, fn: (el: HTMLAudioElement) => void) {
 }
 on('loadedmetadata', () => {
   if (pendingSeek !== null) { audio.currentTime = pendingSeek; pendingSeek = null; }
-  if (!length() && isFinite(audio.duration)) { setLength(toSource(audio.duration)); flush(); }
+  if (!length() && isFinite(audio.duration)) { setLength(legacyToSource(audio.duration)); flush(); }
   positionState();
 });
 on('durationchange', () => {
@@ -611,16 +642,78 @@ on('durationchange', () => {
     if (Math.abs(d - length()) > 2 || !length()) setLength(Math.max(d, length() && timeline.length ? length() : d));
   }
 });
-on('timeupdate', () => {
-  if (audio.seeking || audio.src === SILENCE || swapping && audio.paused) return;
-  if (pendingSeek !== null || blind) return; // a new file is loading: its 0:00 is not where we are
-  let t = toSource(audio.currentTime);
+// ---- skipping: chapters marked to skip and, with Skip silences on, silences ----
+// Checked on each timeupdate (~250 ms, and what runs in the background), on a
+// requestAnimationFrame loop while the page is visible and playing (within a
+// frame, ~16 ms), and by a timer set for a span that starts before the next
+// timeupdate. A jump only moves currentTime: the speed is untouched.
+let jumpingTo: number | null = null;
+let skipMuted: HTMLAudioElement | null = null;
+/** Jumps to source time target without a click: the volume ramps to 0 over ~10 ms and back where it can be set; on iOS (read-only volume) the element is muted for the jump. */
+function jumpTo(target: number) {
+  if (jumpingTo !== null) return;
+  const el = audio, fade = canFade && !swapping;
+  jumpingTo = target;
+  let done = false;
+  const restore = () => {
+    if (done) return;
+    done = true;
+    jumpingTo = null;
+    if (skipMuted === el) { el.muted = false; skipMuted = null; }
+    if (fade) { el.volume = 0.5; setTimeout(() => { if (!swapping) el.volume = 1; }, 5); }
+  };
+  const go = () => {
+    if (el !== audio) { restore(); return; }
+    if (!canFade && !el.muted) { el.muted = true; skipMuted = el; }
+    el.addEventListener('seeked', restore, { once: true });
+    setTimeout(restore, 1000); // never stay silent
+    el.currentTime = legacyFromSource(target);
+  };
+  if (fade) { el.volume = 0.5; setTimeout(() => { el.volume = 0; go(); }, 5); } else go();
+}
+
+/** Jumps out of a skipped span if playback is in one. Returns the source time playback is at, or null when it finished or should not be read. */
+function checkSkips(): number | null {
+  if (audio.seeking || audio.src === SILENCE || swapping && audio.paused) return null;
+  if (pendingSeek !== null || blind) return null; // a new file is loading: its 0:00 is not where we are
+  const t = legacyToSource(audio.currentTime);
+  if (jumpingTo !== null) return jumpingTo;
   const jump = afterSkips(t);
   if (jump > t + 0.05) {
-    if (jump >= length() - 0.5 && length() > 0) { audio.pause(); finished(); return; }
-    audio.currentTime = fromSource(jump);
-    t = jump;
+    if (jump >= length() - 0.5 && length() > 0) { audio.pause(); finished(); return null; }
+    jumpTo(jump);
+    return jump;
   }
+  return t;
+}
+
+let frame = 0;
+function frames() {
+  frame = 0;
+  if (audio.paused || document.hidden || !current()) return;
+  checkSkips();
+  frame = requestAnimationFrame(frames);
+}
+function startFrames() {
+  if (!frame && typeof requestAnimationFrame === 'function' && !document.hidden && !audio.paused && spans().length) frame = requestAnimationFrame(frames);
+}
+let aheadTimer: number | undefined;
+/** A span that starts before the next timeupdate gets a timer (the background, where frames don't run). */
+function lookAhead(t: number) {
+  clearTimeout(aheadTimer);
+  const next = nextSpan(t, spans());
+  if (!next || next[0] <= t) return;
+  const ms = ((next[0] - t) / (rate() || 1)) * 1000;
+  if (ms < 400) aheadTimer = window.setTimeout(() => { if (!audio.paused) checkSkips(); }, Math.max(0, ms - 40));
+}
+on('play', startFrames);
+on('playing', startFrames);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) startFrames(); });
+
+on('timeupdate', () => {
+  const t = checkSkips();
+  if (t === null) return;
+  if (!audio.paused) { lookAhead(t); startFrames(); }
   if (Math.abs(t - position()) > 0.01) moved();
   setPosition(t);
   flush(); // the sleep timer and the report below read it
@@ -775,9 +868,9 @@ for (const el of pool) {
 let loadedKey = ''; // the rendition the element is playing ('original' for the publisher's file); empty = nothing attached
 let refreshToken = 0;
 /**
- * After the audio clean-up settings changed: waits for the rendition made
- * with the new settings and swaps it in at the same place, playing or paused
- * as before. Until it is ready the current audio keeps playing.
+ * After Sound processing changed: swaps to what the server now serves (the
+ * rendition once it is ready, or the original) at the same place, playing or
+ * paused as before. Until the rendition is ready the current audio plays on.
  */
 export async function refreshAudio() {
   const ep = current();
@@ -788,9 +881,9 @@ export async function refreshAudio() {
     try { st = await get<AudioStatus>(`/api/episodes/${ep.id}/audio/status`); } catch { return; }
     if (token !== loadToken || mine !== refreshToken) return;
     noteStatus(st);
-    if (st.state === 'ready' && st.rendition) {
-      if (st.rendition.key === loadedKey) return;
-      await swapTo(choose(ep.id, st)!, token);
+    const src = st.state === 'ready' || st.state === 'original' ? choose(ep.id, st, { processing: processingFor(current()) }) : null;
+    if (src && (src.kind === 'ready' || !processingFor(current()) || st.processing === 'off' || st.error)) {
+      if (src.key !== loadedKey) await swapTo(src, token);
       return;
     }
     await new Promise((r) => setTimeout(r, 2500));

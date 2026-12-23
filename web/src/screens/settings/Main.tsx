@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { soundDefault } from '../player/sound';
 import { supported as cellularSupported, downloadOnCellular, streamOnCellular, setDownloadOnCellular, setStreamOnCellular } from '../../cellular';
 import { For, Show, createSignal, onCleanup, onSettled } from 'solid-js';
 import { createRequest } from '../../request';
@@ -234,7 +235,7 @@ export function Main() {
         <SelectRow label={t('settings.playback.skip')} value={`${s().skip_back ?? 15}/${s().skip_forward ?? 30}`}
           options={SKIPS.map(([b, f]) => ({ value: `${b}/${f}`, label: t('settings.playback.skipValue', { back: secs(b), forward: secs(f) }) }))}
           onChange={(v) => { const [b, f] = v.split('/').map(Number); setSettings({ skip_back: b, skip_forward: f }); }} />
-        <a class="row" {...link('/settings/audio')}>{t('settings.playback.cleanup')}<span class="val">{s().audio && Object.keys(s().audio).some((k) => !['wake', 'bleep', 'bleep_words'].includes(k)) ? t('settings.playback.cleanup.custom') : t('settings.playback.cleanup.default')}</span><Chevron /></a>
+        <a class="row" {...link('/settings/audio')}>{t('settings.playback.cleanup')}<span class="val">{soundDefault('sound_processing') ? t('settings.playback.cleanup.on') : t('settings.playback.cleanup.off')}</span><Chevron /></a>
         <SwitchRow label={t('settings.playback.continue')} on={s().continue_queue !== false} onChange={(on) => setSettings({ continue_queue: on })} />
         {/* "Don't wake assistants" is hidden while wake-word protection is postponed. */}
         <SelectRow label={t('settings.playback.bleep')} value={s().audio?.bleep || 'off'}
