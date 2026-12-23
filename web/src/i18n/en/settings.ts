@@ -65,7 +65,7 @@ export default {
   'settings.motion.system': 'On because of system setting',
   'settings.motion.hint': 'Keep rings and waves still',
   'settings.icon': 'App icon',
-  // App icon variants.
+  // App icon names: kept in English in every language, like the theme names (Isma).
   'settings.icon.dark': 'Dark',
   'settings.icon.light': 'Light',
   // Interface size.
