@@ -59,6 +59,8 @@ type Server struct {
 	PushKey string
 	// Prune frees cached audio and returns the bytes freed.
 	Prune func() int64
+	// UnfollowedMedia is the unfollowed-show clean-up mode (off, dry-run, on), for /admin.
+	UnfollowedMedia string
 	// PushTest sends a test notification to the user's devices and returns how many got it.
 	PushTest func(userID int64) int
 	// Speech reports the voz service and its fallback for the AI page:

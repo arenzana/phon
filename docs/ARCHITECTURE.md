@@ -91,7 +91,9 @@ of it they use.
    for open apps, silent pushes for the native app) and call `/api/sync`.
 
 An hourly housekeeping job removes audio nobody needs any more, old rows
-and expired sessions.
+and expired sessions. The media files of shows nobody has followed for a
+week go too (`PHON_UNFOLLOWED_MEDIA`, dry run by default); their rows and
+metadata stay.
 
 ## Code map
 

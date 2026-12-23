@@ -2008,6 +2008,17 @@ Response `202` with an empty body. Errors: `404`.
  "shows": 85, "episodes": 21000, "transcripts": 900, "transcript_bytes": 180000000}
 ```
 
+### `GET /api/admin/storage/unfollowed`
+
+What the clean-up of shows nobody follows removes at its next run (`PHON_UNFOLLOWED_MEDIA`): in `dry-run` mode, what it would remove. Read-only.
+
+```json
+{"mode": "dry-run", "keep_days": 7, "episodes": 2, "bytes": 160000000,
+ "shows": [{"show_id": 13, "title": "Example Show", "unfollowed_at": 1766400000000, "episodes": 2, "bytes": 160000000}]}
+```
+
+A show's week starts when housekeeping first sees it with no subscribers (`unfollowed_at`, Unix ms). Episodes that someone has in the Inbox, Queue or snoozed list, that have a listening position (finished or not), a bookmark, or a shared clip or link, or that the App Review demo account has, are left out.
+
 ### AI (server)
 
 The stack is fixed: Parakeet (open, the default) or Desert Ant Voz, Ear and Who in the optional `voz` service for transcripts, language and speakers (with Voz on, Parakeet is its fallback), and Anthropic for chapters (Claude Sonnet 5.5, low effort, batch) and sponsor reads (Claude Haiku 5.5). The server finds Parakeet at `PHON_PARAKEET_URL` and Voz at `PHON_VOZ_URL`; an empty value turns one off ([CONFIGURATION.md](CONFIGURATION.md#the-speech-services)). The Desert Ant server key is given to the voz service in its environment; it is never stored by Phon.

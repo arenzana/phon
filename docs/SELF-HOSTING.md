@@ -6,7 +6,7 @@ Phon's server is one Docker container: a Go binary with the web app built in, SQ
 
 - A machine with Docker and Compose, x86-64 or arm64 (the optional voz service is x86-64 only).
 - A domain name, and an HTTPS reverse proxy in front of Phon (Caddy, nginx, Traefik…). Passkeys only work over HTTPS.
-- Disk for audio. Phon downloads each episode that someone queues or plays, about 50–100 MB per hour of audio. It removes an episode's audio a week after nobody has it in their Inbox or Queue any more; transcripts and chapters stay. Storage limits per user are set in /admin.
+- Disk for audio. Phon downloads each episode that someone queues or plays, about 50–100 MB per hour of audio. It removes an episode's audio a week after nobody has it in their Inbox or Queue any more, and can remove the media of shows nobody has followed for a week (`PHON_UNFOLLOWED_MEDIA`, a dry run until set to `on`); transcripts and chapters stay. Storage limits per user are set in /admin.
 
 ### Hardware sizing
 

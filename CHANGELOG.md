@@ -8,11 +8,16 @@ raise `api_level` in `GET /api/server`.
 
 ## [Unreleased]
 
+### Added
+
+- Shows nobody follows no longer keep their media. A week after a show loses its last subscriber, housekeeping can remove its episodes' original copies and renditions; the show, its episodes, transcripts, chapters and analysis stay, and audio is fetched again if someone follows the show and plays an episode. Episodes in anyone's Inbox or Queue, with a listening position, a bookmark or a shared clip, and those of the App Review demo account are never touched. It starts as a dry run that only logs what it would remove (`PHON_UNFOLLOWED_MEDIA=on` turns it on); `GET /api/admin/storage/unfollowed` lists it.
+
 ### Changed
 
 - Full-screen player: the timeline's waveform now ends 24 px above the bottom edge (above the home indicator in an installed app), up from about 4, so it no longer crowds the screen edge. The controls, chapter row and timeline move up by the same amount; the artwork, title and share row stay where they were. One constant, `WAVE_TO_SAFE_AREA`, matches the native app.
 - Sponsor chapters are skipped only when they look like real reads. One found by Phon's sponsor detection needs to be at least 20 seconds long or have a promo cue in the transcript ("brought to you by", a sponsor's web address other than the show's own, a promo code, an offer); in a feed with a member token only the promo cue counts. A publisher's sponsor chapter shorter than 5 seconds (or with no length) is never skipped, and with a transcript it is skipped only where a sponsor is read. Held chapters still show as sponsor reads and play; a tick on the chapter still skips it. The check runs when chapters are read, so spans found before it are judged too.
 - Sponsor detection no longer counts a disclosure in passing ("X is a sponsor, disclaimer") or end credits listing the sponsors as a read, and one stretch naming several sponsors becomes one chapter, "Sponsors: A, B, C" (stored duplicates are merged when read).
+- The clean-up of audio nobody needs now also keeps episodes with a bookmark or a shared clip, and those of the App Review demo account.
 
 ## [0.1.7] - 2026-12-23
 

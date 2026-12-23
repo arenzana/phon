@@ -257,7 +257,9 @@ func (s *Store) AssetEpisodes() ([]int64, error) {
 //   - in nobody's Inbox, Queue or snoozed list,
 //   - not in progress for anyone (a position, not played or dismissed),
 //   - no user's state, position or play changed since cut,
-//   - no unfinished job, open device job or pending rendition needs it.
+//   - no unfinished job, open device job or pending rendition needs it,
+//   - no bookmark or shared clip points into it, and the App Review demo
+//     account doesn't have it (audioKept).
 //
 // Unsubscribing dismisses the show's Inbox items, so shows nobody follows
 // fall out too. Transcripts, chapters, speakers and metadata stay.
@@ -268,14 +270,7 @@ func (s *Store) UnusedAudio(cut time.Time, limit int) ([]StoredAudio, error) {
 			UNION ALL SELECT episode_id, last_used_at FROM renditions WHERE path != ''
 		) f
 		GROUP BY f.episode_id HAVING max(f.last_used_at) < ?1
-		AND NOT EXISTS (SELECT 1 FROM user_episodes ue WHERE ue.episode_id = f.episode_id AND (
-			ue.state IN ('inbox', 'queued', 'snoozed')
-			OR (ue.position > 0 AND ue.state NOT IN ('played', 'dismissed'))
-			OR max(ue.state_at, ue.position_at, ue.played_at) >= ?1))
-		AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.status IN ('queued', 'running')
-			AND json_extract(j.payload, '$.episode') = f.episode_id)
-		AND NOT EXISTS (SELECT 1 FROM edge_jobs ej WHERE ej.episode_id = f.episode_id AND ej.status = 'open')
-		AND NOT EXISTS (SELECT 1 FROM renditions r WHERE r.episode_id = f.episode_id AND r.status IN ('pending', 'running'))
+		AND NOT `+audioKept(`(ue.position > 0 AND ue.state NOT IN ('played', 'dismissed'))`)+`
 		ORDER BY max(f.last_used_at) LIMIT ?2`, c, limit)
 	if err != nil {
 		return nil, err
@@ -290,6 +285,11 @@ func (s *Store) UnusedAudio(cut time.Time, limit int) ([]StoredAudio, error) {
 		ids = append(ids, id)
 	}
 	rows.Close()
+	return s.storedAudio(ids)
+}
+
+// storedAudio lists the files (original copy and renditions) of episodes.
+func (s *Store) storedAudio(ids []int64) ([]StoredAudio, error) {
 	out := []StoredAudio{}
 	for _, id := range ids {
 		sa := StoredAudio{EpisodeID: id}
