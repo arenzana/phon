@@ -759,17 +759,44 @@ func (s *Server) setState(w http.ResponseWriter, r *http.Request, user int64) er
 	if err := readJSON(r, &in); err != nil {
 		return err
 	}
+	old := s.Store.StateOf(user, id)
 	if err := s.Store.SetState(user, id, in.State, in.SnoozeUntil); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			return err
 		}
 		return invalid(err)
 	}
+	s.logStateChange(r, user, id, old, in.State, "PUT /api/episodes/{id}/state")
 	if in.State == store.StateQueued && s.Queued != nil {
 		s.Queued(user, id, requestDevice(r))
 	}
 	s.changed(user)
 	return s.episode(w, r, user)
+}
+
+// logStateChange records who moved an episode between Inbox, Queue and the
+// rest: one line per change, with the device and kind of client that asked.
+// Nothing personal beyond ids; the user agent is cut to 100 characters.
+func (s *Server) logStateChange(r *http.Request, user, episode int64, from, to, source string) {
+	if s.Log == nil {
+		return
+	}
+	ua := r.UserAgent()
+	if len(ua) > 100 {
+		ua = ua[:100]
+	}
+	s.Log.Info("episode state", "user", user, "episode", episode, "from", from, "to", to,
+		"device", requestDevice(r), "client", clientKind(r), "source", source, "ua", ua)
+}
+
+// clientKind says which app sent a request: "native" (the Apple app marks
+// itself, or its user agent says so) or "web".
+func clientKind(r *http.Request) string {
+	ua := r.UserAgent()
+	if deviceEffects(r) || strings.HasSuffix(ua, " native") || strings.HasPrefix(ua, "Phon/") || strings.HasPrefix(ua, "Wilco/") {
+		return "native"
+	}
+	return "web"
 }
 
 type positionReport struct {
