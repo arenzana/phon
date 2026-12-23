@@ -3,6 +3,7 @@
 package store
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"sort"
@@ -474,5 +475,49 @@ func TestWantingStandard(t *testing.T) {
 	got := s.WantingStandard(e)
 	if fmt.Sprint(got) != fmt.Sprint(us[:3]) {
 		t.Fatalf("wanting %v, want %v", got, us[:3])
+	}
+}
+
+// Native builds up to 326 PATCH the whole settings object. They predate
+// sound_processing and skip_silences, so the server keeps its own values
+// and stamps for those two whatever the object carries.
+func TestWholeSettingsKeepsSoundKeys(t *testing.T) {
+	s := testStore(t)
+	clock := time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
+	s.Now = func() time.Time { return clock }
+	u, _ := s.CreateUser("u", true)
+	raw := json.RawMessage(`{"skip_silences":true,"sound_processing":false}`)
+	must(t, s.UpdateUser(u, UserPatch{SettingsPatch: &raw}))
+	var times0 string
+	must(t, s.db.QueryRow(`SELECT settings_times FROM users WHERE id = ?`, u).Scan(&times0))
+	clock = clock.Add(time.Hour)
+	for _, whole := range []string{
+		`{"speed":1.5}`, // keys missing
+		`{"speed":1.5,"skip_silences":false,"sound_processing":true}`, // stale echo
+		`{"speed":1.5,"skip_silences":null}`,
+	} {
+		w := json.RawMessage(whole)
+		must(t, s.UpdateUser(u, UserPatch{Settings: &w}))
+		var got, times string
+		must(t, s.db.QueryRow(`SELECT settings, settings_times FROM users WHERE id = ?`, u).Scan(&got, &times))
+		if want := `{"skip_silences":true,"sound_processing":false,"speed":1.5}`; got != want {
+			t.Fatalf("%s:\n got %s\nwant %s", whole, got, want)
+		}
+		var t0, t1 map[string]any
+		json.Unmarshal([]byte(times0), &t0)
+		json.Unmarshal([]byte(times), &t1)
+		for _, k := range soundKeys {
+			if t0[k] != t1[k] {
+				t.Fatalf("%s: stamp of %s changed: %v -> %v", whole, k, t0[k], t1[k])
+			}
+		}
+	}
+	// settings_patch still changes them.
+	p := json.RawMessage(`{"skip_silences":false}`)
+	must(t, s.UpdateUser(u, UserPatch{SettingsPatch: &p}))
+	var got string
+	must(t, s.db.QueryRow(`SELECT settings FROM users WHERE id = ?`, u).Scan(&got))
+	if !bytes.Contains([]byte(got), []byte(`"skip_silences":false`)) {
+		t.Fatalf("patch ignored: %s", got)
 	}
 }
