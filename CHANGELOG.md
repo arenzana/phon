@@ -8,9 +8,14 @@ raise `api_level` in `GET /api/server`.
 
 ## [Unreleased]
 
+### Added
+
+- Shows nobody follows no longer keep their media. A week after a show loses its last subscriber, housekeeping can remove its episodes' original copies and renditions; the show, its episodes, transcripts, chapters and analysis stay, and audio is fetched again if someone follows the show and plays an episode. Episodes in anyone's Inbox or Queue, with a listening position, a bookmark or a shared clip, and those of the App Review demo account are never touched. It starts as a dry run that only logs what it would remove (`PHON_UNFOLLOWED_MEDIA=on` turns it on); `GET /api/admin/storage/unfollowed` lists it.
+
 ### Changed
 
 - Full-screen player: the timeline's waveform now ends 24 px above the bottom edge (above the home indicator in an installed app), up from about 4, so it no longer crowds the screen edge. The controls, chapter row and timeline move up by the same amount; the artwork, title and share row stay where they were. One constant, `WAVE_TO_SAFE_AREA`, matches the native app.
+- The clean-up of audio nobody needs now also keeps episodes with a bookmark or a shared clip, and those of the App Review demo account.
 
 ## [0.1.7] - 2026-12-23
 

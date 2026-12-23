@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"phon/internal/store"
 )
 
 // Retention for files that would otherwise pile up.
@@ -75,4 +77,64 @@ func (m *Manager) PruneStale() (renditions, art int) {
 		}
 	}
 	return renditions, art
+}
+
+// Modes of the unfollowed-show clean-up (PHON_UNFOLLOWED_MEDIA).
+const (
+	UnfollowedOff    = "off"
+	UnfollowedDryRun = "dry-run" // the default: report, delete nothing
+	UnfollowedOn     = "on"
+)
+
+// PruneUnfollowed removes the media files of shows nobody has followed for
+// store.KeepUnfollowedAudio (store.UnfollowedAudio says which). The shows,
+// episodes and their metadata stay; the file rows go, so an episode is
+// fetched again if someone follows the show and plays it. In dry-run mode it
+// only counts. Returns what was (or would be) removed.
+func (m *Manager) PruneUnfollowed(mode string) (episodes int, bytes int64) {
+	if mode == UnfollowedOff {
+		return 0, 0
+	}
+	if err := m.Store.MarkUnfollowed(); err != nil {
+		return 0, 0
+	}
+	cut := time.Now().Add(-store.KeepUnfollowedAudio)
+	if mode != UnfollowedOn {
+		cands, err := m.Store.UnfollowedAudio(cut, 100000)
+		if err != nil {
+			return 0, 0
+		}
+		for _, c := range cands {
+			episodes++
+			bytes += c.Bytes
+		}
+		return episodes, bytes
+	}
+	for {
+		cands, err := m.Store.UnfollowedAudio(cut, 200)
+		if err != nil || len(cands) == 0 {
+			break
+		}
+		n := 0
+		for _, c := range cands {
+			if m.Store.ForgetAudio(c.EpisodeID) != nil {
+				continue
+			}
+			for _, p := range c.Paths {
+				if p != "" && strings.HasPrefix(p, m.Dir) {
+					os.Remove(p)
+				}
+			}
+			n++
+			bytes += c.Bytes
+		}
+		episodes += n
+		if n == 0 || len(cands) < 200 {
+			break
+		}
+	}
+	if episodes > 0 {
+		m.Store.AudioFreed(episodes, bytes)
+	}
+	return episodes, bytes
 }

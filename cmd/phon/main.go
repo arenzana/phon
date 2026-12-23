@@ -107,6 +107,9 @@ type config struct {
 	// AudioWorkers and AnalysisWorkers: renders and analyses run at once for
 	// backlog work (one more of each is kept for plays).
 	AudioWorkers, AnalysisWorkers int
+	// UnfollowedMedia: what housekeeping does with the media files of shows
+	// nobody has followed for a week: off | dry-run (log only) | on.
+	UnfollowedMedia string
 }
 
 // defaultWorkers is the backlog workers for renders and for analyses when
@@ -161,6 +164,12 @@ func loadConfig() (config, error) {
 		PushRelayURL:    strings.TrimRight(env("PHON_PUSH_RELAY_URL", relayclient.DefaultBaseURL), "/"),
 		PushRelayID:     envx.Get("PHON_PUSH_RELAY_ID"),
 		PushRelaySecret: envx.Get("PHON_PUSH_RELAY_SECRET"),
+		UnfollowedMedia: strings.ToLower(strings.TrimSpace(env("PHON_UNFOLLOWED_MEDIA", media.UnfollowedDryRun))),
+	}
+	switch c.UnfollowedMedia {
+	case media.UnfollowedOff, media.UnfollowedDryRun, media.UnfollowedOn:
+	default:
+		return c, fmt.Errorf("PHON_UNFOLLOWED_MEDIA must be off, dry-run or on, not %q", c.UnfollowedMedia)
 	}
 	if f := envx.Get("PHON_APNS_KEY_FILE"); f != "" && len(c.APNsKey) == 0 {
 		b, err := os.ReadFile(f)
@@ -389,10 +398,20 @@ func run(log *slog.Logger) error {
 	}
 	// The App Review demo account (opt-in: an admin sets it up in /admin).
 	demo := &appreview.Manager{Store: st, Log: log, Changed: hub.Notify}
+	var lastDry struct {
+		n int
+		b int64
+	}
 	runner.Handle("housekeeping", 1, 5*time.Minute, func(ctx context.Context, _ json.RawMessage) error {
 		demo.ResetIfDue(time.Now())
 		if n, b := med.PruneUnneeded(); n > 0 {
 			log.Info("housekeeping: removed audio nobody needs", "episodes", n, "freed_bytes", b)
+		}
+		if n, b := med.PruneUnfollowed(cfg.UnfollowedMedia); cfg.UnfollowedMedia == media.UnfollowedOn && n > 0 {
+			log.Info("housekeeping: removed media of shows nobody follows", "episodes", n, "freed_bytes", b)
+		} else if cfg.UnfollowedMedia == media.UnfollowedDryRun && (n != lastDry.n || b != lastDry.b) {
+			lastDry.n, lastDry.b = n, b // logged when it changes, not every five minutes
+			log.Info("housekeeping: dry run: would remove media of shows nobody follows", "episodes", n, "bytes", b)
 		}
 		med.Prune()
 		if r, a := med.PruneStale(); r+a > 0 {
@@ -498,7 +517,8 @@ func run(log *slog.Logger) error {
 		trending, lookup = dir.Trending, dir.Feed
 	}
 	srv := &api.Server{
-		Store: st, Hub: hub, Log: log,
+		UnfollowedMedia: cfg.UnfollowedMedia,
+		Store:           st, Hub: hub, Log: log,
 		UserID: func(r *http.Request) (int64, bool) {
 			u, ok := auth.UserFrom(r.Context())
 			return u.ID, ok

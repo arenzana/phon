@@ -8,6 +8,7 @@ import (
 	"math"
 	"net/http"
 	"strings"
+	"time"
 
 	"phon/internal/ai"
 	"phon/internal/store"
@@ -41,6 +42,7 @@ func (s *Server) adminRoutes(mux *http.ServeMux) {
 	admin("GET /api/admin/push", s.adminPush)
 	admin("GET /api/admin/debug/events", s.adminDebugEvents)
 	admin("POST /api/admin/storage/prune", s.adminPrune)
+	admin("GET /api/admin/storage/unfollowed", s.adminUnfollowed)
 	user("POST /api/debug/events", s.debugIngest)
 	admin("GET /api/admin/limits", s.adminLimits)
 	admin("PUT /api/admin/limits", s.adminSetLimits)
@@ -413,6 +415,25 @@ func (s *Server) adminPrune(w http.ResponseWriter, r *http.Request, _ int64) err
 		return apiError{http.StatusServiceUnavailable, "pruning is not available"}
 	}
 	writeJSON(w, http.StatusOK, map[string]int64{"freed_bytes": s.Prune()})
+	return nil
+}
+
+// adminUnfollowed lists what the unfollowed-show clean-up removes (or, in
+// dry-run mode, would remove) at its next run: per show, the episodes and
+// bytes whose files go. Read-only.
+func (s *Server) adminUnfollowed(w http.ResponseWriter, r *http.Request, _ int64) error {
+	plan, err := s.Store.UnfollowedPlan(time.Now().Add(-store.KeepUnfollowedAudio))
+	if err != nil {
+		return err
+	}
+	var eps int
+	var bytes int64
+	for _, p := range plan {
+		eps += p.Episodes
+		bytes += p.Bytes
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"mode": s.UnfollowedMedia, "keep_days": int(store.KeepUnfollowedAudio.Hours() / 24),
+		"episodes": eps, "bytes": bytes, "shows": plan})
 	return nil
 }
 
