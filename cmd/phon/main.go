@@ -150,23 +150,23 @@ func loadConfig() (config, error) {
 	}
 	store.WorkerToken = strings.TrimSpace(envx.Get("PHON_WORKER_TOKEN"))
 	c := config{
-		Addr:            env("PHON_ADDR", ":8080"),
-		DataDir:         env("PHON_DATA", "./data"),
-		Origin:          strings.TrimRight(env("PHON_ORIGIN", "http://localhost:8080"), "/"),
-		SetupToken:      envx.Get("PHON_SETUP_TOKEN"),
-		Podping:         env("PHON_PODPING", "on") != "off",
-		IndexKey:        os.Getenv("PODCASTINDEX_KEY"),
-		IndexSecret:     os.Getenv("PODCASTINDEX_SECRET"),
-		RNNoiseModel:    envx.Get("PHON_RNNOISE_MODEL"),
-		VAPID:           push.Keys{Public: envx.Get("PHON_VAPID_PUBLIC"), Private: envx.Get("PHON_VAPID_PRIVATE")},
-		APNsKey:         []byte(strings.ReplaceAll(envx.Get("PHON_APNS_KEY"), `\n`, "\n")),
-		APNsKeyID:       envx.Get("PHON_APNS_KEY_ID"),
-		APNsTeam:        env("PHON_APNS_TEAM_ID", "76L847LW9X"),
-		APNsTopic:       env("PHON_APNS_TOPIC", "fm.phon.app"),
-		PushRelay:       env("PHON_PUSH_RELAY", "on") != "off",
-		PushRelayURL:    strings.TrimRight(env("PHON_PUSH_RELAY_URL", relayclient.DefaultBaseURL), "/"),
-		PushRelayID:     envx.Get("PHON_PUSH_RELAY_ID"),
-		PushRelaySecret: envx.Get("PHON_PUSH_RELAY_SECRET"),
+		Addr:             env("PHON_ADDR", ":8080"),
+		DataDir:          env("PHON_DATA", "./data"),
+		Origin:           strings.TrimRight(env("PHON_ORIGIN", "http://localhost:8080"), "/"),
+		SetupToken:       envx.Get("PHON_SETUP_TOKEN"),
+		Podping:          env("PHON_PODPING", "on") != "off",
+		IndexKey:         os.Getenv("PODCASTINDEX_KEY"),
+		IndexSecret:      os.Getenv("PODCASTINDEX_SECRET"),
+		RNNoiseModel:     envx.Get("PHON_RNNOISE_MODEL"),
+		VAPID:            push.Keys{Public: envx.Get("PHON_VAPID_PUBLIC"), Private: envx.Get("PHON_VAPID_PRIVATE")},
+		APNsKey:          []byte(strings.ReplaceAll(envx.Get("PHON_APNS_KEY"), `\n`, "\n")),
+		APNsKeyID:        envx.Get("PHON_APNS_KEY_ID"),
+		APNsTeam:         env("PHON_APNS_TEAM_ID", "76L847LW9X"),
+		APNsTopic:        env("PHON_APNS_TOPIC", "fm.phon.app"),
+		PushRelay:        env("PHON_PUSH_RELAY", "on") != "off",
+		PushRelayURL:     strings.TrimRight(env("PHON_PUSH_RELAY_URL", relayclient.DefaultBaseURL), "/"),
+		PushRelayID:      envx.Get("PHON_PUSH_RELAY_ID"),
+		PushRelaySecret:  envx.Get("PHON_PUSH_RELAY_SECRET"),
 		UnfollowedMedia:  strings.ToLower(strings.TrimSpace(env("PHON_UNFOLLOWED_MEDIA", media.UnfollowedDryRun))),
 		LegacyRenditions: strings.ToLower(strings.TrimSpace(env("PHON_LEGACY_RENDITIONS", media.LegacyDryRun))),
 	}
@@ -536,7 +536,7 @@ func run(log *slog.Logger) error {
 			l, err := med.LegacyRenditions(100000)
 			return cfg.LegacyRenditions, l, err
 		},
-		Store:           st, Hub: hub, Log: log,
+		Store: st, Hub: hub, Log: log,
 		UserID: func(r *http.Request) (int64, bool) {
 			u, ok := auth.UserFrom(r.Context())
 			return u.ID, ok

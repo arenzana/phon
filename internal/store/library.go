@@ -52,7 +52,7 @@ type Subscription struct {
 	EffectiveSoundProcessing bool     `json:"effective_sound_processing"`
 	EffectiveSkipSilences    bool     `json:"effective_skip_silences"`
 	Tags                     []string `json:"tags"`
-	SubscribedAt  int64           `json:"subscribed_at"`
+	SubscribedAt             int64    `json:"subscribed_at"`
 	// Prepare is "Prepare new episodes": auto (learned), always or never.
 	Prepare string `json:"prepare"`
 	// PlayShare is the learned share of new episodes this person plays,
@@ -134,7 +134,7 @@ type SubscriptionPatch struct {
 	SoundProcessing OptionalJSON `json:"sound_processing"`
 	SkipSilences    OptionalJSON `json:"skip_silences"`
 	Tags            *[]string    `json:"tags"`
-	Prepare       *string      `json:"prepare"`
+	Prepare         *string      `json:"prepare"`
 }
 
 // OptionalJSON tells "absent" from "null" in a PATCH body: a pointer would
