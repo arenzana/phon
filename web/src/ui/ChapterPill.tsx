@@ -15,7 +15,9 @@ export function ChapterPill(p: { fallback?: () => string; title: () => string; l
   // compact: the phone player's chapter row (32 px tall), right on top of the timeline.
   const h = p.compact ? 'height: 32px' : 'height: 40px';
   const fs = () => (p.compact ? 'font-size: 14px' : `font-size: ${p.size ?? 16}px`);
-  const btn = (p.compact ? 'width: 36px; height: 32px;' : 'width: 36px; height: 40px;') + ' flex-shrink: 0; border: 0; padding: 0; background: none; color: var(--p-sub); cursor: pointer; display: flex; align-items: center; justify-content: center; border-radius: 12px';
+  // Compact: 44 x 44 taps that reach 6 px past the 32 px row (and 4 px into the
+  // text's side), drawn the same as before.
+  const btn = (p.compact ? 'width: 44px; height: 44px; margin: -6px -4px;' : 'width: 36px; height: 40px;') + ' flex-shrink: 0; border: 0; padding: 0; background: none; color: var(--p-sub); cursor: pointer; display: flex; align-items: center; justify-content: center; border-radius: 12px';
   return (
     <Show when={hasChapters()} fallback={
       // No chapters: the show's title, not a button (as native).

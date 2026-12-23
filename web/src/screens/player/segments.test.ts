@@ -16,6 +16,25 @@ describe('phone timeline: where a scrub may start', () => {
     expect(startsScrub(top - above, top, bottom, above, below)).toBe(true);
     expect(startsScrub(bottom + below, top, bottom, above, below)).toBe(true);
   });
+  it('the wave ends 24 px above the safe area, and the controls grow by the same amount', async () => {
+    const { WAVE_TO_SAFE_AREA, PHONE_CONTROLS } = await import('./segments');
+    expect(WAVE_TO_SAFE_AREA).toBe(24);
+    expect(PHONE_TIMELINE.clear - (44 - bar) / 2).toBeCloseTo(24, 5);
+    expect(PHONE_CONTROLS).toBeCloseTo(172.55 - 22 + 42.4 + 14, 5);
+  });
+  it('bottom spacing: full where there is room; the wave gap gives way first, then the chapter spacing', async () => {
+    const { bottomLayout, CHAPTER_EXTRA, CHAPTER_TO_BAR, ARROW_REACH } = await import('./segments');
+    expect(CHAPTER_TO_BAR).toBe(20);
+    expect(CHAPTER_TO_BAR - ARROW_REACH).toBe(above); // hit area meets the arrows' taps
+    expect(CHAPTER_TO_BAR - (44 - bar) / 2 + 10.5).toBeGreaterThanOrEqual(10); // wave top clear of the chapter ink
+    expect(bottomLayout(100)).toEqual({ gap: 24, extra: CHAPTER_EXTRA });
+    const tot = (l: { gap: number; extra: number }) => l.gap - 3.6 + l.extra;
+    for (const room of [0, 5, 12.65, 14.4, 20, 34.4, 50]) expect(tot(bottomLayout(room))).toBeLessThanOrEqual(Math.max(room, 0.4) + 1e-9);
+    expect(bottomLayout(24).extra).toBe(CHAPTER_EXTRA);
+    expect(bottomLayout(24).gap).toBeCloseTo(13.6, 5);
+    expect(bottomLayout(12.65).gap).toBe(4);
+    expect(bottomLayout(12.65).extra).toBeCloseTo(12.25, 5);
+  });
   it('never below the hit area (the home-indicator swipe) nor above it (the chapter row)', () => {
     expect(startsScrub(bottom + below + 0.5, top, bottom, above, below)).toBe(false);
     expect(startsScrub(bottom + PHONE_TIMELINE.clear, top, bottom, above, below)).toBe(false);

@@ -8,6 +8,10 @@ raise `api_level` in `GET /api/server`.
 
 ## [Unreleased]
 
+### Changed
+
+- Full-screen player: the timeline's waveform now ends 24 px above the bottom edge (above the home indicator in an installed app), up from about 4, so it no longer crowds the screen edge. The controls, chapter row and timeline move up by the same amount; the artwork, title and share row stay where they were. One constant, `WAVE_TO_SAFE_AREA`, matches the native app.
+
 ## [0.1.7] - 2026-12-23
 
 No migrations.

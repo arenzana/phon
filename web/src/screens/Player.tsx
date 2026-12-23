@@ -2,6 +2,8 @@
 import { Match, Switch, createEffect, createMemo, onCleanup } from 'solid-js';
 import { setTopColor } from '../statusbar';
 import { current } from '../player';
+import { PHONE_ART_FLOOR, controlsFor } from './player/segments';
+import { bottomNow } from './player/bottom';
 import { queue } from '../state';
 import { tones, toneVars } from './player/palette';
 import { PlayerHeader } from './player/Header';
@@ -20,14 +22,15 @@ export function Player() {
     const id = current()?.id;
     return tones(queue().find((e) => e.id === id)?.palette ?? current()?.palette);
   });
-  // --p-ctl: the controls' height above the bottom safe area. On a phone the
+  // --p-ctl: the controls' height above the bottom safe area; --p-art: where the
+  // artwork's box ends (3.3's place, so the art and title don't move). On a phone the
   // controls sit higher (thumb reach) with the timeline below them: see Controls.
   // The status bar takes the tint at the top of the player (bg2), edge to edge like the native app.
   createEffect(() => t().bg2, (c) => { setTopColor(c); });
   onCleanup(() => setTopColor(null));
   return (
     <div role="dialog" data-reloadable aria-modal="true" aria-label="Now playing"
-      style={`${toneVars(t())} --accent: var(--p-accent); --p-ctl: ${phoneWidth() ? '172.55px' : '158px'}; position: fixed; inset: 0; z-index: 50; overflow: hidden; background-color: var(--p-bg2); background-image: linear-gradient(180deg, var(--p-bg2) 0%, var(--p-bg) 58%); font-family: var(--sans); color: var(--p-ink); color-scheme: ${current()?.palette?.dark === false ? 'light' : 'dark'}`}>
+      style={`${toneVars(t())} --accent: var(--p-accent); --p-ctl: ${phoneWidth() ? controlsFor(bottomNow().gap, bottomNow().extra) + 'px' : '158px'}; --p-art: ${phoneWidth() ? PHONE_ART_FLOOR + 'px' : '158px'}; position: fixed; inset: 0; z-index: 50; overflow: hidden; background-color: var(--p-bg2); background-image: linear-gradient(180deg, var(--p-bg2) 0%, var(--p-bg) 58%); font-family: var(--sans); color: var(--p-ink); color-scheme: ${current()?.palette?.dark === false ? 'light' : 'dark'}`}>
       {/* Phone layout (phones and touch tablets, as native 3.2): the top bar spans the
           screen (close at the left edge, AirPlay at the right, the show centred on the
           screen) and the body is a centred column up to 592 px. Desktop: one 480 px column. */}
