@@ -10,7 +10,8 @@ import { T as CELL } from '../../cellular';
 import { route, navigate } from '../../router';
 import { clipPress } from '../../clipshare';
 import { clock } from '../../format';
-import { segments, type Segment } from './segments';
+import { segments, startsScrub, headFraction, type Segment } from './segments';
+import { phoneWidth } from '../../phone';
 import { PlayPause, SkipButton } from '../../ui/controls';
 import { Waveform } from '../../ui/Waveform';
 import { peaks } from '../../waveform';
@@ -31,7 +32,12 @@ export function swap(e: MouseEvent) {
 const HATCH = 'repeating-linear-gradient(135deg, var(--p-accent) 0 2px, transparent 2px 5px)';
 const REST = 'color-mix(in srgb, var(--p-ink) 25%, transparent)';
 
-// Progress, chapter name and the five buttons. design canvas PlayerControls
+// Progress, chapter name and the five buttons. design canvas PlayerControls.
+// Wider than a phone: timeline, chapter row, buttons (as designed). On a
+// phone (under 600 px), for thumb reach: buttons (Play 15% larger), chapter
+// row, and the timeline at the bottom, clear of the home indicator. Sizes
+// match the native app. The DOM order is the
+// reading order in both.
 export function PlayerControls() {
   const [drag, setDrag] = createSignal<number | null>(null);
   const shown = () => drag() ?? position();
@@ -39,6 +45,17 @@ export function PlayerControls() {
   // Light artwork draws the waveform a little fainter (the design's 0.85).
   const light = () => current()?.palette?.dark === false;
   const els: HTMLDivElement[] = [];
+  let barEl: HTMLDivElement | undefined;
+  const phone = phoneWidth;
+  // The waveform's playhead follows the bar's own layout (fixed gaps between
+  // chapters), so it meets the fill on episodes with many short chapters.
+  const head = () => {
+    const t = shown(), list = segs();
+    const bar = barEl?.getBoundingClientRect();
+    if (!bar || !bar.width) return length() ? t / length() : 0;
+    const boxes = list.map((_, i) => { const r = els[i]?.getBoundingClientRect(); return r ? { left: r.left - bar.left, width: r.width } : null; });
+    return headFraction(t, list, boxes.every(Boolean) ? (boxes as { left: number; width: number }[]) : [], bar.width);
+  };
 
   const segBg = (s: Segment) => {
     if (s.skip) return HATCH;
@@ -64,6 +81,12 @@ export function PlayerControls() {
   const press = clipPress();
   const onDown = (e: PointerEvent) => {
     if (!length() || e.button !== 0) return; // a right-click opens the clip editor, it does not seek
+    // Phone: only a press on the bar or the hit area above it scrubs; nothing
+    // below the bar, so the home-indicator swipe is never a scrub.
+    if (phone() && barEl) {
+      const r = barEl.getBoundingClientRect(), hit = (e.currentTarget as HTMLElement).getBoundingClientRect();
+      if (!startsScrub(e.clientY, r.top, r.bottom, r.top - hit.top, hit.bottom - r.bottom)) return;
+    }
     press.down(e);
     try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* not a live pointer */ }
     setDrag(timeAt(e.clientX));
@@ -111,47 +134,69 @@ export function PlayerControls() {
   const speedNote = () => { const r = rate(); if (Math.abs(r - 1) < 0.001) return ''; let f = String(Math.round(r * 100) / 100); if (f.startsWith('0')) f = f.slice(1); return f + '×'; };
   const soundLabel = () => ['Sound, speed and sleep', speedNote() && 'speed ' + speedNote(), sleepAt() !== null && 'sleep timer on'].filter(Boolean).join(', ');
 
-  return (
-    <div style="height: calc(158px + var(--safe-bottom)); box-sizing: border-box; background: var(--p-bg); padding: 14px 20px 0; color: var(--p-ink)">
-      <div role="slider" tabindex="0" aria-label="Position" aria-valuemin={0} aria-valuemax={Math.round(length())} aria-valuenow={Math.round(shown())}
-        aria-valuetext={`${clock(shown())} of ${clock(length())}`}
-        aria-keyshortcuts="C" aria-description="Hold, or press C, to share a clip"
-        onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { press.abort(); setDrag(null); }} onKeyDown={onKey} onContextMenu={(e) => press.context(e)}
-        style="padding: 10px 0; margin: -10px 0; touch-action: none; cursor: pointer; border-radius: 4px">
-        {/* Waveform A behind the bar (design canvas WaveA): a 44 px band centred on it. */}
-        <div style="position: relative">
-          <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: -18.4px; pointer-events: none">
-            <Waveform peaks={peaks} progress={() => (length() ? shown() / length() : 0)} w={350} h={44} lines={4} gap={1.8}
-              ink="var(--p-ink)" head="var(--p-accent)" played={light() ? 0.36 * 0.85 : 0.36} unplayed={light() ? 0.17 * 0.85 : 0.17} />
-          </div>
-        <div style="position: relative; display: flex; gap: 3px; height: 7.2px">
-          <For each={segs()}>
-            {(s, i) => <div ref={(el) => (els[i()] = el)} style={`height: 7.2px; border-radius: 3.6px; min-width: 2px; flex: ${Math.max(0.001, s.end - s.start)} 1 0; background: ${segBg(s)}`} />}
-          </For>
+  const timeline = () => (
+    <div role="slider" tabindex="0" aria-label="Position" aria-valuemin={0} aria-valuemax={Math.round(length())} aria-valuenow={Math.round(shown())}
+      aria-valuetext={`${clock(shown())} of ${clock(length())}`}
+      aria-keyshortcuts="C" aria-description="Hold, or press C, to share a clip"
+      onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { press.abort(); setDrag(null); }} onKeyDown={onKey} onContextMenu={(e) => press.context(e)}
+      style={phone() ? 'padding: 14px 14px 4px; margin: 0 -14px; touch-action: none; cursor: pointer; border-radius: 4px' : 'padding: 10px 0; margin: -10px 0; touch-action: none; cursor: pointer; border-radius: 4px'}>
+      {/* Waveform A behind the bar (design canvas WaveA): a 44 px band centred on it. */}
+      <div style="position: relative">
+        <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: -18.4px; pointer-events: none">
+          <Waveform peaks={peaks} progress={head} w={350} h={44} lines={4} gap={1.8}
+            ink="var(--p-ink)" head="var(--p-accent)" played={light() ? 0.36 * 0.85 : 0.36} unplayed={light() ? 0.17 * 0.85 : 0.17} />
         </div>
-        </div>
+      <div ref={barEl} style="position: relative; display: flex; gap: 3px; height: 7.2px">
+        <For each={segs()}>
+          {(s, i) => <div ref={(el) => (els[i()] = el)} style={`height: 7.2px; border-radius: 3.6px; min-width: 2px; flex: ${Math.max(0.001, s.end - s.start)} 1 0; background: ${segBg(s)}`} />}
+        </For>
       </div>
-      <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; font-variant-numeric: tabular-nums">
-        <span style="font-size: 12px; color: var(--p-sub); min-width: 44px; flex-shrink: 0; white-space: nowrap">{clock(shown())}</span>
-        <Show when={!status()} fallback={<span role="status" onClick={() => audioState() === 'error' && onPlay()} class={audioState() === 'preparing' ? 'p-wait fx-fade' : 'fx-fade'} style="min-width: 0; height: 40px; display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--p-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><Show when={audioState() !== 'cellular'}><span style="overflow: hidden; text-overflow: ellipsis">{status()}</span></Show><Show when={audioState() === 'cellular'}><button onClick={playAnyway} style="flex-shrink: 0; height: 32px; padding: 0 12px; border: 0; border-radius: 16px; background: var(--p-accent); color: var(--p-on); font: inherit; font-weight: 600; cursor: pointer">{CELL.playAnyway}</button></Show></span>}>
-          <ChapterPill fallback={() => current()?.show_title ?? ''} title={() => chapter()?.title ?? ''} href={view() === 'chapters' ? '/player' : '/player/chapters'} onOpen={swap}
-            current={view() === 'chapters'} label={chapter() ? `Chapter ${chapterNo()}, ${chapter()!.title}. Show chapters` : 'Show chapters'} />
-        </Show>
-        <span style="font-size: 12px; color: var(--p-sub); min-width: 44px; flex-shrink: 0; white-space: nowrap; text-align: right">−{clock(remaining())}</span>
-      </div>
-      <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 2px">
-        <a href={tr.href()} onClick={swap} aria-label="Transcript" aria-current={tr.cur()} style={tr.style()}><svg style="width: 22px; height: 22px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 5.5h15v10h-8l-4.5 4v-4H4.5zM8 9.5h8M8 12.5h5"></path></svg></a>
-        <SkipButton dir="back" seconds={skipBackSeconds} onClick={back15} label={`Back ${skipBackSeconds()} seconds`} size={30} style="width: 44px; height: 44px; border: 0; background: none; color: var(--p-ink); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0" />
-        <button aria-label={playing() ? 'Pause' : 'Play'} onClick={onPlay} class={waiting() ? 'p-wait' : ''} style="width: 69px; height: 69px; border-radius: 35px; border: 0; background: var(--p-accent); color: var(--p-on); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0">
-          <PlayPause playing={playing} size={28} />
-        </button>
-        <SkipButton dir="ahead" seconds={skipForwardSeconds} onClick={forward30} label={`Forward ${skipForwardSeconds()} seconds`} size={30} style="width: 44px; height: 44px; border: 0; background: none; color: var(--p-ink); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0" />
-        <a href={sn.href()} onClick={swap} aria-label={soundLabel()} aria-current={sn.cur()} style={sn.style() + '; position: relative'}><svg style="width: 22px; height: 22px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20v-6M5 10V4M12 20v-8M12 8V4M19 20v-4M19 12V4M3 14h4M10 8h4M17 16h4"></path></svg><Show when={view() !== 'audio' && (speedNote() || sleepAt() !== null)}>
-          <span aria-hidden="true" class="fx-fade" style="position: absolute; left: 0; right: 0; bottom: -7px; display: flex; justify-content: center; align-items: center; gap: 2px; font-size: 9px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--p-sub); white-space: nowrap">
-            {speedNote()}<Show when={sleepAt() !== null}><svg style="width: 8px; height: 8px" viewBox="0 0 24 24" fill="currentColor"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" /></svg></Show>
-          </span>
-        </Show></a>
       </div>
     </div>
+  );
+  const chapterRow = () => (
+    <div style={phone() ? 'display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 20px; font-variant-numeric: tabular-nums' : 'display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; font-variant-numeric: tabular-nums'}>
+      <span style={phone() ? 'font-size: 11px; color: var(--p-sub); min-width: 44px; flex-shrink: 0; white-space: nowrap' : 'font-size: 12px; color: var(--p-sub); min-width: 44px; flex-shrink: 0; white-space: nowrap'}>{clock(shown())}</span>
+      <Show when={!status()} fallback={<span role="status" onClick={() => audioState() === 'error' && onPlay()} class={audioState() === 'preparing' ? 'p-wait fx-fade' : 'fx-fade'} style={phone() ? 'min-width: 0; height: 32px; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--p-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis' : 'min-width: 0; height: 40px; display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--p-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis'}><Show when={audioState() !== 'cellular'}><span style="overflow: hidden; text-overflow: ellipsis">{status()}</span></Show><Show when={audioState() === 'cellular'}><button onClick={playAnyway} style="flex-shrink: 0; height: 32px; padding: 0 12px; border: 0; border-radius: 16px; background: var(--p-accent); color: var(--p-on); font: inherit; font-weight: 600; cursor: pointer">{CELL.playAnyway}</button></Show></span>}>
+        <ChapterPill fallback={() => current()?.show_title ?? ''} title={() => chapter()?.title ?? ''} href={view() === 'chapters' ? '/player' : '/player/chapters'} onOpen={swap} compact={phone()}
+          current={view() === 'chapters'} label={chapter() ? `Chapter ${chapterNo()}, ${chapter()!.title}. Show chapters` : 'Show chapters'} />
+      </Show>
+      <span style={phone() ? 'font-size: 11px; color: var(--p-sub); min-width: 44px; flex-shrink: 0; white-space: nowrap; text-align: right' : 'font-size: 12px; color: var(--p-sub); min-width: 44px; flex-shrink: 0; white-space: nowrap; text-align: right'}>−{clock(remaining())}</span>
+    </div>
+  );
+  const buttons = () => (
+    <div style={`display: flex; align-items: center; justify-content: space-between; ${phone() ? 'height: 79.35px' : 'margin-top: 2px'}`}>
+      <a href={tr.href()} onClick={swap} aria-label="Transcript" aria-current={tr.cur()} style={tr.style()}><svg style="width: 22px; height: 22px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 5.5h15v10h-8l-4.5 4v-4H4.5zM8 9.5h8M8 12.5h5"></path></svg></a>
+      <SkipButton dir="back" seconds={skipBackSeconds} onClick={back15} label={`Back ${skipBackSeconds()} seconds`} size={30} style="width: 44px; height: 44px; border: 0; background: none; color: var(--p-ink); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0" />
+      <button aria-label={playing() ? 'Pause' : 'Play'} onClick={onPlay} class={waiting() ? 'p-wait' : ''} style={`${phone() ? 'width: 79.35px; height: 79.35px; border-radius: 50%' : 'width: 69px; height: 69px; border-radius: 35px'}; border: 0; background: var(--p-accent); color: var(--p-on); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0`}>
+        <PlayPause playing={playing} size={phone() ? 32.2 : 28} />
+      </button>
+      <SkipButton dir="ahead" seconds={skipForwardSeconds} onClick={forward30} label={`Forward ${skipForwardSeconds()} seconds`} size={30} style="width: 44px; height: 44px; border: 0; background: none; color: var(--p-ink); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0" />
+      <a href={sn.href()} onClick={swap} aria-label={soundLabel()} aria-current={sn.cur()} style={sn.style() + '; position: relative'}><svg style="width: 22px; height: 22px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20v-6M5 10V4M12 20v-8M12 8V4M19 20v-4M19 12V4M3 14h4M10 8h4M17 16h4"></path></svg><Show when={view() !== 'audio' && (speedNote() || sleepAt() !== null)}>
+        <span aria-hidden="true" class="fx-fade" style="position: absolute; left: 0; right: 0; bottom: -7px; display: flex; justify-content: center; align-items: center; gap: 2px; font-size: 9px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--p-sub); white-space: nowrap">
+          {speedNote()}<Show when={sleepAt() !== null}><svg style="width: 8px; height: 8px" viewBox="0 0 24 24" fill="currentColor"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" /></svg></Show>
+        </span>
+      </Show></a>
+    </div>
+  );
+
+  return (
+    <Show when={phone()} fallback={
+      <div style="height: calc(158px + var(--safe-bottom)); box-sizing: border-box; background: var(--p-bg); padding: 14px 20px 0; color: var(--p-ink)">
+        {timeline()}
+        {chapterRow()}
+        {buttons()}
+      </div>}>
+      {/* 6 + 79.35 (buttons) + 20 + 32 (compact chapter row) + 6 + 7.2 (bar) + 22
+          clear of the safe area = 172.55 px (--p-ctl), as native. The hit area (14 over
+          the bar, 4 under, 14 past each end) ends 18 px above the safe area. */}
+      <div style="position: relative; height: calc(172.55px + var(--safe-bottom)); box-sizing: border-box; background: var(--p-bg); padding: 6px 20px 0; color: var(--p-ink)">
+        {buttons()}
+        {chapterRow()}
+        <div style="position: absolute; left: 20px; right: 20px; bottom: calc(18px + var(--safe-bottom))">
+          {timeline()}
+        </div>
+      </div>
+    </Show>
   );
 }

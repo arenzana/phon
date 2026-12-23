@@ -17,6 +17,7 @@ raise `api_level` in `GET /api/server`.
 ### Changed
 
 - Web downloads follow the same clean-up rule as the native app. Removing an episode from the Queue no longer drops its download at the next clean-up if it comes back: an automatic download is kept for 24 hours from when it left the Queue, and returning it to the Queue cancels the timer, so undo is free. Played episodes are removed 24 hours after (counted again from when one was last in the player). Downloads made by hand are never removed automatically, the episode in the player never is, and an unfinished automatic download of an episode that leaves the Queue is cancelled.
+- **Web player on a phone and tablet: controls within thumb reach, as in the native app.** Under 600 px wide, or on touch screens without hover, the full player puts the show's name in the top bar, the artwork 38 px under it (18 px when the screen is short; same size as before), the title row inset 6 px inside the artwork's edges, and the spare height between the title and the controls; the controls sit above the timeline at the bottom. Wider touch screens use a centred 592 px column with artwork up to 560 px. The artwork has a faint inside hairline.
 
 ## [0.1.5] - 2026-12-22
 

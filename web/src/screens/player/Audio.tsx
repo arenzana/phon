@@ -45,7 +45,7 @@ export function Audio() {
   };
 
   return (
-    <div class="hs" style="position: absolute; top: calc(62px + var(--safe-top)); left: 0; right: 0; bottom: calc(158px + var(--safe-bottom)); overflow-y: auto; padding: 0 16px 20px">
+    <div class="hs" style="position: absolute; top: calc(62px + var(--safe-top)); left: 0; right: 0; bottom: calc(var(--p-ctl) + var(--safe-bottom)); overflow-y: auto; padding: 0 16px 20px">
       <div style={LBL}>Speed</div>
       <div style={PILLS}>
         <For each={SPEEDS}>

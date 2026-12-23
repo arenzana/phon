@@ -56,7 +56,7 @@ export function Chapters() {
   const finding = () => (stepsPending().includes('chapters') ? 'Finding chapters' : stepsPending().includes('ads') ? 'Finding ads and sponsor reads' : '');
 
   return (
-    <div ref={[(el) => { list = el; }, keepScroll((el) => el)]} class="hs" style="position: absolute; top: calc(62px + var(--safe-top)); left: 0; right: 0; bottom: calc(158px + var(--safe-bottom)); overflow-y: auto; padding: 8px 12px 16px">
+    <div ref={[(el) => { list = el; }, keepScroll((el) => el)]} class="hs" style="position: absolute; top: calc(62px + var(--safe-top)); left: 0; right: 0; bottom: calc(var(--p-ctl) + var(--safe-bottom)); overflow-y: auto; padding: 8px 12px 16px">
       <div style="display: flex; align-items: center; gap: 12px; padding: 6px 8px 12px">
         <Show when={ep()}><img src={episodeArt(ep()!.id, 48)} alt="" style="width: 48px; height: 48px; border-radius: 12px; object-fit: cover; flex-shrink: 0" /></Show>
         <div style="flex: 1; min-width: 0">
