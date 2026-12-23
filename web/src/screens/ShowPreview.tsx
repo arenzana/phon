@@ -11,6 +11,7 @@ import { back, navigate, query } from '../router';
 import { metaLine } from '../format';
 import { funding } from './episode/details';
 import { LinkCard } from './episode/extras';
+import { t } from '../i18n';
 
 interface Preview {
   feed_url: string; show_id?: number; title?: string; author?: string; description?: string; image_url?: string;
@@ -39,24 +40,24 @@ export function ShowPreview() {
     try {
       const sh = await post<ShowT>('/api/subscriptions', { feed_url: p()?.feed_url || feed() });
       setLibrary((lib) => [...lib.filter((s) => s.id !== sh.id), sh]);
-      showToast({ text: 'Subscribed' });
+      showToast({ text: t('show.toast.subscribed') });
       navigate('/library/' + sh.id, { replace: true });
       refresh();
     } catch (e: any) {
-      showToast({ text: !online() ? 'You are offline' : e?.status === 400 ? 'That is not a podcast feed' : 'That did not work' });
+      showToast({ text: !online() ? t('common.error.offline') : e?.status === 400 ? t('show.preview.notAFeed') : t('common.error.failed') });
     } finally { setAdding(false); }
   };
 
   return (
     <div class="screen">
       <div style="display: flex; justify-content: space-between">
-        <button onClick={() => back('/search')} aria-label="Back"
+        <button onClick={() => back('/search')} aria-label={t('common.back')}
           style="width: 44px; height: 44px; border-radius: 22px; border: 0; background: var(--card); box-shadow: 0 1px 4px rgba(23,21,26,0.08); color: var(--ink); display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0">
           <svg style="width: 20px; height: 20px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7" /></svg>
         </button>
       </div>
       <Show when={p()} fallback={
-        <div style="text-align: center; color: var(--sub); font-size: 15px; padding: 32px 24px">{p.error ? (online() ? 'Couldn’t read this show’s feed.' : 'You are offline') : 'Loading…'}</div>
+        <div style="text-align: center; color: var(--sub); font-size: 15px; padding: 32px 24px">{p.error ? (online() ? t('show.preview.unreadable') : t('common.error.offline')) : t('show.preview.loading')}</div>
       }>
         {(s) => (
           <>
@@ -67,21 +68,21 @@ export function ShowPreview() {
               <div style="min-width: 0; padding-bottom: 4px">
                 <div style="font-size: 14px; color: var(--sub)">{s().author}</div>
                 <Show when={s().episode_count}>
-                  <div style="font-size: 13px; color: var(--faint); margin-top: 6px">{s().episode_count} {s().episode_count === 1 ? 'episode' : 'episodes'}</div>
+                  <div style="font-size: 13px; color: var(--faint); margin-top: 6px">{t('show.episodeCount', { n: s().episode_count! })}</div>
                 </Show>
               </div>
             </div>
-            <h1 class="serif" style="margin: 18px 4px 0; font-size: 24px; line-height: 1.2; letter-spacing: -0.2px">{s().title || 'Untitled show'}</h1>
+            <h1 class="serif" style="margin: 18px 4px 0; font-size: 24px; line-height: 1.2; letter-spacing: -0.2px">{s().title || t('show.preview.untitled')}</h1>
             <button class="acc" onClick={subscribe} disabled={adding()}
-              style={`margin-top: 16px; width: 100%; height: 52px; border-radius: 26px; border: 0; background: var(--accent); color: var(--on-accent); font: inherit; font-size: 17px; font-weight: 700; cursor: pointer; opacity: ${adding() ? 0.6 : 1}`}>Subscribe</button>
+              style={`margin-top: 16px; width: 100%; height: 52px; border-radius: 26px; border: 0; background: var(--accent); color: var(--on-accent); font: inherit; font-size: 17px; font-weight: 700; cursor: pointer; opacity: ${adding() ? 0.6 : 1}`}>{t('show.preview.subscribe')}</button>
             <Show when={about()}>
               <button onClick={() => setMore(!more())} aria-expanded={more() ? 'true' : 'false'}
                 style={{ display: '-webkit-box', '-webkit-box-orient': 'vertical', '-webkit-line-clamp': more() ? 'unset' : 3, overflow: 'hidden', 'text-align': 'left', background: 'none', border: 0, padding: 0, cursor: 'pointer',
                   'font-size': '15px', 'line-height': 1.5, color: 'var(--ink)', margin: '16px 4px 0', 'white-space': 'pre-line' }}>{about()}</button>
             </Show>
-            <Show when={links().length}><LinkCard label="Support the show" links={links()} /></Show>
+            <Show when={links().length}><LinkCard label={t('episode.support')} links={links()} /></Show>
             <Show when={s().episodes?.length}>
-              <div style="margin: 28px 8px 10px; font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--sub)">Latest episodes</div>
+              <div style="margin: 28px 8px 10px; font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--sub)">{t('show.preview.latest')}</div>
               <div style="display: flex; flex-direction: column; gap: 10px">
                 <For each={s().episodes}>{(e) => (
                   <div style="background: var(--card); border-radius: 22px; padding: 14px 16px">

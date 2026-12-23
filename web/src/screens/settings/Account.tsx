@@ -7,13 +7,17 @@ import { addPasskey, deviceLabel, passkeysSupported } from '../../passkey';
 import { ago } from '../../ui/units';
 import { wipeLocal, stopPush } from '../../signout';
 import { Group, Page, SubHeader, failed } from './parts';
+import { t, type PlainKey } from '../../i18n';
 
 // Settings › account: the name, the passkeys and the devices that sign this
 // account in ("Link a device" makes a one-time code for another device), and
 // deleting the account (two steps, no system dialog).
 interface Passkey { id: number; name: string; created_at: string; last_used_at: string | null; backed_up: boolean }
 interface Device { id: number; kind: 'device' | 'browser'; name: string; via: string; user_agent: string; created_at: string; last_used_at: string | null; current: boolean }
-const VIA: Record<string, string> = { passkey: 'passkey', invite: 'invite', link: 'linked', recovery: 'recovery code', access_code: 'access code' };
+const VIA: Record<string, PlainKey> = { passkey: 'settings.account.via.passkey', invite: 'settings.account.via.invite', link: 'settings.account.via.link', recovery: 'settings.account.via.recovery', access_code: 'settings.account.via.accessCode' };
+// Relative dates inside a line ("Added yesterday"): the lowercase, mid-sentence form.
+const when = (iso: string) => ago(Date.parse(iso), undefined, true);
+const deviceName = (d: Device) => d.name || (d.user_agent ? deviceLabel(d.user_agent) : d.kind === 'browser' ? t('settings.account.browser') : t('settings.account.device'));
 
 const small = 'height: 36px; padding: 0 12px; border-radius: 18px; border: 0; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; background: transparent; color: var(--sub)';
 
@@ -36,7 +40,7 @@ export function Account() {
     const l = link();
     if (!l) return '';
     const s = Math.max(0, Math.round((l.expires - now()) / 1000));
-    return s ? `Valid for ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : 'Expired';
+    return s ? t('settings.account.link.valid', { clock: `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }) : t('settings.account.link.expired');
   };
   const newLink = async () => {
     try {
@@ -45,8 +49,7 @@ export function Account() {
     } catch (e) { failed(e); }
   };
   const signOutDevice = async (d: Device) => {
-    const label = d.name || (d.user_agent ? deviceLabel(d.user_agent) : d.kind === 'browser' ? 'Browser' : 'Device');
-    if (!confirm(d.current ? 'Sign out this device?' : `Sign out “${label}”? It will need a new code or passkey to sign in again.`)) return;
+    if (!confirm(d.current ? t('settings.account.confirm.signOutThis') : t('settings.account.confirm.signOut', { name: deviceName(d) }))) return;
     try {
       if (d.current) await stopPush(); // while the session can still drop the server's copy
       await del(`/api/auth/devices/${d.id}`);
@@ -55,10 +58,9 @@ export function Account() {
     } catch (e) { failed(e); }
   };
   const deviceLine = (d: Device) => {
-    const when = (t: string) => ago(Date.parse(t)).replace(/^[A-Z]/, (c) => c.toLowerCase());
-    const parts = [d.current ? 'This device' : d.last_used_at ? 'Used ' + when(d.last_used_at) : 'Added ' + when(d.created_at)];
-    if (VIA[d.via]) parts.push(VIA[d.via]);
-    if (d.kind === 'browser') parts.push('signed in for 90 days');
+    const parts = [d.current ? t('settings.account.device.this') : d.last_used_at ? t('settings.account.device.used', { when: when(d.last_used_at) }) : t('settings.account.device.added', { when: when(d.created_at) })];
+    if (VIA[d.via]) parts.push(t(VIA[d.via]));
+    if (d.kind === 'browser') parts.push(t('settings.account.device.browser'));
     return parts.join(' · ');
   };
 
@@ -68,7 +70,7 @@ export function Account() {
       await del('/api/me');
     } catch (e) {
       setBusy(false);
-      if (e instanceof ApiError && e.status === 409) showToast({ text: 'You are the only admin. Make someone else an admin first' });
+      if (e instanceof ApiError && e.status === 409) showToast({ text: t('settings.account.toast.onlyAdmin') });
       else failed(e);
       return;
     }
@@ -92,45 +94,44 @@ export function Account() {
   };
 
   const remove = async (k: Passkey) => {
-    if (!confirm(`Remove the passkey “${k.name}”? It will no longer sign you in.`)) return;
+    if (!confirm(t('settings.account.confirm.removePasskey', { name: k.name }))) return;
     try {
       await del(`/api/auth/passkeys/${k.id}`);
       refetch();
     } catch (e) {
-      if (e instanceof ApiError && e.status === 409) showToast({ text: 'You need at least one passkey' });
+      if (e instanceof ApiError && e.status === 409) showToast({ text: t('settings.account.toast.lastPasskey') });
       else failed(e);
     }
   };
 
   const add = async () => {
     setAdding(true);
-    try { await addPasskey(); refetch(); showToast({ text: 'Passkey added' }); } catch (e) {
+    try { await addPasskey(); refetch(); showToast({ text: t('settings.account.toast.passkeyAdded') }); } catch (e) {
       if (e instanceof ApiError) failed(e);
       /* cancelled in the system sheet: nothing to say */
     } finally { setAdding(false); }
   };
 
   const line = (k: Passkey) => {
-    const when = (t: string) => ago(Date.parse(t)).replace(/^[A-Z]/, (c) => c.toLowerCase());
-    const parts = ['Added ' + when(k.created_at)];
-    if (k.last_used_at) parts.push('used ' + when(k.last_used_at));
-    if (k.backed_up) parts.push('synced');
+    const parts = [t('settings.account.passkey.added', { when: when(k.created_at) })];
+    if (k.last_used_at) parts.push(t('settings.account.passkey.used', { when: when(k.last_used_at) }));
+    if (k.backed_up) parts.push(t('settings.account.passkey.synced'));
     return parts.join(' · ');
   };
 
   return (
     <Page>
-      <SubHeader title="Account" />
+      <SubHeader title={t('settings.account.title')} />
 
       <div class="box" style="margin-top: 20px">
-        <label class="row">Name
-          <input class="inline" aria-label="Name" maxlength="80" autocomplete="name" value={name()} onInput={(e) => setName(e.currentTarget.value)}
+        <label class="row">{t('settings.account.name')}
+          <input class="inline" aria-label={t('settings.account.name')} maxlength="80" autocomplete="name" value={name()} onInput={(e) => setName(e.currentTarget.value)}
             onBlur={saveName} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { setName(me()?.name ?? ''); e.currentTarget.blur(); } }} />
         </label>
-        <div class="row">Role<span class="val">{me()?.is_admin ? 'Admin' : 'Member'}</span></div>
+        <div class="row">{t('settings.account.role')}<span class="val">{me()?.is_admin ? t('settings.account.roleAdmin') : t('settings.account.roleMember')}</span></div>
       </div>
 
-      <Group>Passkeys</Group>
+      <Group>{t('settings.account.passkeys')}</Group>
       <div class="box">
         <For each={keys() ?? []}>
           {(k) => (
@@ -140,41 +141,41 @@ export function Account() {
                   <div class="ellipsis">{k.name}</div>
                   <div class="ellipsis" style="font-size: 13px; color: var(--sub); margin-top: 2px">{line(k)}</div>
                 </div>}>
-                <input aria-label="Passkey name" maxlength="64" value={label()} ref={(el) => queueMicrotask(() => el.focus())}
+                <input aria-label={t('settings.account.passkeyName')} maxlength="64" value={label()} ref={(el) => queueMicrotask(() => el.focus())}
                   onInput={(e) => setLabel(e.currentTarget.value)} onBlur={() => rename(k)}
                   onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { setLabel(k.name); e.currentTarget.blur(); } }}
                   style="flex: 1; min-width: 0; height: 40px; border: 0; border-radius: 12px; background: var(--soft); color: var(--ink); font: inherit; font-size: 16px; padding: 0 12px" />
               </Show>
               <Show when={editing() !== k.id}>
-                <button style={small} onClick={() => { setLabel(k.name); setEditing(k.id); }} aria-label={`Rename ${k.name}`}>Rename</button>
-                <button style={small} onClick={() => remove(k)} aria-label={`Remove ${k.name}`}>Remove</button>
+                <button style={small} onClick={() => { setLabel(k.name); setEditing(k.id); }} aria-label={t('settings.account.a11y.rename', { name: k.name })}>{t('settings.account.rename')}</button>
+                <button style={small} onClick={() => remove(k)} aria-label={t('settings.account.a11y.remove', { name: k.name })}>{t('settings.account.remove')}</button>
               </Show>
             </div>
           )}
         </For>
-        <button class="row act" disabled={adding() || !passkeysSupported()} onClick={add} style={adding() || !passkeysSupported() ? 'opacity: 0.5' : ''}>Add a passkey</button>
+        <button class="row act" disabled={adding() || !passkeysSupported()} onClick={add} style={adding() || !passkeysSupported() ? 'opacity: 0.5' : ''}>{t('settings.account.addPasskey')}</button>
       </div>
 
-      <Group>Devices</Group>
+      <Group>{t('settings.account.devicesGroup')}</Group>
       <div class="box">
         <For each={devices() ?? []}>
           {(d) => (
             <div class="row" style="min-height: 64px">
               <div style="flex: 1; min-width: 0">
-                <div class="ellipsis">{d.name || (d.user_agent ? deviceLabel(d.user_agent) : d.kind === 'browser' ? 'Browser' : 'Device')}</div>
+                <div class="ellipsis">{deviceName(d)}</div>
                 <div class="ellipsis" style="font-size: 13px; color: var(--sub); margin-top: 2px">{deviceLine(d)}</div>
               </div>
-              <button style={small} onClick={() => signOutDevice(d)} aria-label={`Sign out ${d.name || (d.user_agent ? deviceLabel(d.user_agent) : d.kind === 'browser' ? 'Browser' : 'Device')}`}>Sign out</button>
+              <button style={small} onClick={() => signOutDevice(d)} aria-label={t('settings.account.a11y.signOut', { name: deviceName(d) })}>{t('settings.account.signOut')}</button>
             </div>
           )}
         </For>
-        <Show when={link()} fallback={<button class="row act" onClick={newLink}>Link a device</button>}>
+        <Show when={link()} fallback={<button class="row act" onClick={newLink}>{t('settings.account.link')}</button>}>
           {(l) => (
             <div style="padding: 16px">
               <div style="font-family: ui-monospace, Menlo, monospace; font-size: 28px; font-weight: 600; letter-spacing: 3px; text-align: center; user-select: all">{l().code}</div>
-              <div style="font-size: 14px; color: var(--sub); text-align: center; margin-top: 8px">On the other device, choose “Use a code” and enter it. {linkLeft()}</div>
+              <div style="font-size: 14px; color: var(--sub); text-align: center; margin-top: 8px">{t('settings.account.link.hint', { left: linkLeft() })}</div>
               <div style="display: flex; justify-content: center; margin-top: 10px">
-                <button style={small} onClick={() => { setLink(null); refetchDevices(); }}>Done</button>
+                <button style={small} onClick={() => { setLink(null); refetchDevices(); }}>{t('settings.account.link.done')}</button>
               </div>
             </div>
           )}
@@ -183,13 +184,13 @@ export function Account() {
 
       <div class="box" style="margin-top: 24px">
         <Show when={deleting()} fallback={
-          <button class="row" style="color: #C23A22; font-weight: 600" onClick={() => setDeleting(true)}>Delete account</button>}>
+          <button class="row" style="color: #C23A22; font-weight: 600" onClick={() => setDeleting(true)}>{t('settings.account.delete')}</button>}>
           <div style="padding: 16px">
-            <div style="font-size: 15px; color: var(--sub)">Your account, passkeys, shows, history, positions and settings are deleted from the server. This cannot be undone.</div>
+            <div style="font-size: 15px; color: var(--sub)">{t('settings.account.delete.warning')}</div>
             <div style="display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px">
-              <button style={small + '; color: var(--ink); height: 44px; padding: 0 16px'} disabled={busy()} onClick={() => setDeleting(false)}>Cancel</button>
+              <button style={small + '; color: var(--ink); height: 44px; padding: 0 16px'} disabled={busy()} onClick={() => setDeleting(false)}>{t('settings.account.delete.cancel')}</button>
               <button style={small + '; background: #C23A22; color: #FFFFFF; height: 44px; padding: 0 16px; border-radius: 22px' + (busy() ? '; opacity: 0.5' : '')}
-                disabled={busy()} onClick={deleteAccount} ref={(el) => queueMicrotask(() => el.focus())}>Delete account</button>
+                disabled={busy()} onClick={deleteAccount} ref={(el) => queueMicrotask(() => el.focus())}>{t('settings.account.delete')}</button>
             </div>
           </div>
         </Show>

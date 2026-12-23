@@ -6,7 +6,6 @@ import {
   toggleCurrent, load, nextChapter, previousChapter, chapterAt,
   protection, rate, sleepAt, playAnyway,
 } from '../../player';
-import { T as CELL } from '../../cellular';
 import { route, navigate } from '../../router';
 import { clipPress } from '../../clipshare';
 import { clock } from '../../format';
@@ -16,6 +15,8 @@ import { phoneWidth } from '../../phone';
 import { PlayPause, SkipButton } from '../../ui/controls';
 import { Waveform } from '../../ui/Waveform';
 import { peaks } from '../../waveform';
+import { t } from '../../i18n';
+import { speedNote } from '../../i18n/fmt';
 
 /** Which player page is showing. */
 export const view = () => {
@@ -113,7 +114,7 @@ export function PlayerControls() {
   const status = () => (audioState() === 'error' ? 'Audio not available · Retry'
     : audioState() === 'cellular' ? ' '
     : chapter() ? ''
-    : protection() === 'waiting' && current()?.id ? 'Bleeping starts when the transcript is ready' : '');
+    : protection() === 'waiting' && current()?.id ? t('player.status.bleepWaiting') : '');
   const waiting = () => audioState() === 'preparing' || (buffering() && playing());
 
   const onPlay = () => {
@@ -132,16 +133,17 @@ export function PlayerControls() {
   };
   const tr = side('transcript'), sn = side('audio');
   // As native SideButton: a speed other than 1× ("1.5×") and a moon while a sleep timer runs, under the icon.
-  const speedNote = () => { const r = rate(); if (Math.abs(r - 1) < 0.001) return ''; let f = String(Math.round(r * 100) / 100); if (f.startsWith('0')) f = f.slice(1); return f + '×'; };
-  const soundLabel = () => ['Sound, speed and sleep', speedNote() && 'speed ' + speedNote(), sleepAt() !== null && 'sleep timer on'].filter(Boolean).join(', ');
+  // English drops the leading zero (".8×") to fit under the icon; other locales keep it.
+  const speedBadge = () => { const r = rate(); if (Math.abs(r - 1) < 0.001) return ''; return speedNote(Math.round(r * 100) / 100); };
+  const soundLabel = () => [t('player.a11y.sound'), speedBadge() && t('player.a11y.soundSpeed', { speed: speedBadge() }), sleepAt() !== null && t('player.a11y.soundSleep')].filter(Boolean).join(', ');
 
   // The upward hit area ends where the chapter arrows' 44 px taps begin: 14 px,
   // less only when a short screen has taken some of the chapter spacing.
   const hitAbove = () => Math.min(PHONE_TIMELINE.above, CHAPTER_TO_BAR - CHAPTER_EXTRA + bottomNow().extra - ARROW_REACH);
   const timeline = () => (
-    <div role="slider" tabindex="0" aria-label="Position" aria-valuemin={0} aria-valuemax={Math.round(length())} aria-valuenow={Math.round(shown())}
-      aria-valuetext={`${clock(shown())} of ${clock(length())}`}
-      aria-keyshortcuts="C" aria-description="Hold, or press C, to share a clip"
+    <div role="slider" tabindex="0" aria-label={t('player.a11y.position')} aria-valuemin={0} aria-valuemax={Math.round(length())} aria-valuenow={Math.round(shown())}
+      aria-valuetext={t('player.a11y.positionValue', { at: clock(shown()), total: clock(length()) })}
+      aria-keyshortcuts="C" aria-description={t('player.a11y.clipHint')}
       onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { press.abort(); setDrag(null); }} onKeyDown={onKey} onContextMenu={(e) => press.context(e)}
       style={phone() ? `padding: ${hitAbove() / 16}rem 14px 4px; margin: 0 -14px; touch-action: none; cursor: pointer; border-radius: 4px` : 'padding: 10px 0; margin: -10px 0; touch-action: none; cursor: pointer; border-radius: 4px'}>
       {/* Waveform A behind the bar (design canvas WaveA): a 44 px band centred on it. */}
@@ -161,24 +163,24 @@ export function PlayerControls() {
   const chapterRow = () => (
     <div style={phone() ? 'display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 20px; font-variant-numeric: tabular-nums' : 'display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; font-variant-numeric: tabular-nums'}>
       <span style={phone() ? 'font-size: 11px; color: var(--p-sub); min-width: 44px; flex-shrink: 0; white-space: nowrap' : 'font-size: 12px; color: var(--p-sub); min-width: 44px; flex-shrink: 0; white-space: nowrap'}>{clock(shown())}</span>
-      <Show when={!status()} fallback={<span role="status" onClick={() => audioState() === 'error' && onPlay()} class={audioState() === 'preparing' ? 'p-wait fx-fade' : 'fx-fade'} style={phone() ? 'min-width: 0; height: 32px; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--p-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis' : 'min-width: 0; height: 40px; display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--p-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis'}><Show when={audioState() !== 'cellular'}><span style="overflow: hidden; text-overflow: ellipsis">{status()}</span></Show><Show when={audioState() === 'cellular'}><button onClick={playAnyway} style="flex-shrink: 0; height: 32px; padding: 0 12px; border: 0; border-radius: 16px; background: var(--p-accent); color: var(--p-on); font: inherit; font-weight: 600; cursor: pointer">{CELL.playAnyway}</button></Show></span>}>
+      <Show when={!status()} fallback={<span role="status" onClick={() => audioState() === 'error' && onPlay()} class={audioState() === 'preparing' ? 'p-wait fx-fade' : 'fx-fade'} style={phone() ? 'min-width: 0; height: 32px; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--p-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis' : 'min-width: 0; height: 40px; display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--p-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis'}><Show when={audioState() !== 'cellular'}><span style="overflow: hidden; text-overflow: ellipsis">{status()}</span></Show><Show when={audioState() === 'cellular'}><button onClick={playAnyway} style="flex-shrink: 0; height: 32px; padding: 0 12px; border: 0; border-radius: 16px; background: var(--p-accent); color: var(--p-on); font: inherit; font-weight: 600; cursor: pointer">{t('cellular.playAnyway')}</button></Show></span>}>
         <ChapterPill fallback={() => current()?.show_title ?? ''} title={() => chapter()?.title ?? ''} href={view() === 'chapters' ? '/player' : '/player/chapters'} onOpen={swap} compact={phone()}
-          current={view() === 'chapters'} label={chapter() ? `Chapter ${chapterNo()}, ${chapter()!.title}. Show chapters` : 'Show chapters'} />
+          current={view() === 'chapters'} label={chapter() ? t('player.a11y.chapterNumbered', { n: chapterNo(), title: chapter()!.title }) : t('player.a11y.showChapters')} />
       </Show>
       <span style={phone() ? 'font-size: 11px; color: var(--p-sub); min-width: 44px; flex-shrink: 0; white-space: nowrap; text-align: right' : 'font-size: 12px; color: var(--p-sub); min-width: 44px; flex-shrink: 0; white-space: nowrap; text-align: right'}>−{clock(remaining())}</span>
     </div>
   );
   const buttons = () => (
     <div style={`display: flex; align-items: center; justify-content: space-between; ${phone() ? 'height: 79.35px' : 'margin-top: 2px'}`}>
-      <a href={tr.href()} onClick={swap} aria-label="Transcript" aria-current={tr.cur()} style={tr.style()}><svg style="width: 22px; height: 22px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 5.5h15v10h-8l-4.5 4v-4H4.5zM8 9.5h8M8 12.5h5"></path></svg></a>
-      <SkipButton dir="back" seconds={skipBackSeconds} onClick={back15} label={`Back ${skipBackSeconds()} seconds`} size={30} style="width: 44px; height: 44px; border: 0; background: none; color: var(--p-ink); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0" />
-      <button aria-label={playing() ? 'Pause' : 'Play'} onClick={onPlay} class={waiting() ? 'p-wait' : ''} style={`${phone() ? 'width: 79.35px; height: 79.35px; border-radius: 50%' : 'width: 69px; height: 69px; border-radius: 35px'}; border: 0; background: var(--p-accent); color: var(--p-on); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0`}>
+      <a href={tr.href()} onClick={swap} aria-label={t('player.a11y.transcript')} aria-current={tr.cur()} style={tr.style()}><svg style="width: 22px; height: 22px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 5.5h15v10h-8l-4.5 4v-4H4.5zM8 9.5h8M8 12.5h5"></path></svg></a>
+      <SkipButton dir="back" seconds={skipBackSeconds} onClick={back15} label={t('player.a11y.skipBack', { n: skipBackSeconds() })} size={30} style="width: 44px; height: 44px; border: 0; background: none; color: var(--p-ink); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0" />
+      <button aria-label={playing() ? t('player.a11y.pause') : t('player.a11y.play')} onClick={onPlay} class={waiting() ? 'p-wait' : ''} style={`${phone() ? 'width: 79.35px; height: 79.35px; border-radius: 50%' : 'width: 69px; height: 69px; border-radius: 35px'}; border: 0; background: var(--p-accent); color: var(--p-on); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0`}>
         <PlayPause playing={playing} size={phone() ? 32.2 : 28} />
       </button>
-      <SkipButton dir="ahead" seconds={skipForwardSeconds} onClick={forward30} label={`Forward ${skipForwardSeconds()} seconds`} size={30} style="width: 44px; height: 44px; border: 0; background: none; color: var(--p-ink); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0" />
-      <a href={sn.href()} onClick={swap} aria-label={soundLabel()} aria-current={sn.cur()} style={sn.style() + '; position: relative'}><svg style="width: 22px; height: 22px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20v-6M5 10V4M12 20v-8M12 8V4M19 20v-4M19 12V4M3 14h4M10 8h4M17 16h4"></path></svg><Show when={view() !== 'audio' && (speedNote() || sleepAt() !== null)}>
+      <SkipButton dir="ahead" seconds={skipForwardSeconds} onClick={forward30} label={t('player.a11y.skipForward', { n: skipForwardSeconds() })} size={30} style="width: 44px; height: 44px; border: 0; background: none; color: var(--p-ink); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0" />
+      <a href={sn.href()} onClick={swap} aria-label={soundLabel()} aria-current={sn.cur()} style={sn.style() + '; position: relative'}><svg style="width: 22px; height: 22px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20v-6M5 10V4M12 20v-8M12 8V4M19 20v-4M19 12V4M3 14h4M10 8h4M17 16h4"></path></svg><Show when={view() !== 'audio' && (speedBadge() || sleepAt() !== null)}>
         <span aria-hidden="true" class="fx-fade" style="position: absolute; left: 0; right: 0; bottom: -7px; display: flex; justify-content: center; align-items: center; gap: 2px; font-size: 9px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--p-sub); white-space: nowrap">
-          {speedNote()}<Show when={sleepAt() !== null}><svg style="width: 8px; height: 8px" viewBox="0 0 24 24" fill="currentColor"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" /></svg></Show>
+          {speedBadge()}<Show when={sleepAt() !== null}><svg style="width: 8px; height: 8px" viewBox="0 0 24 24" fill="currentColor"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" /></svg></Show>
         </span>
       </Show></a>
     </div>

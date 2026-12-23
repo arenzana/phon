@@ -8,6 +8,8 @@ import { inbox, queue, ready, setState, showToast, triage } from '../state';
 import { current, load, play, playing, position } from '../player';
 import { back, match, navigate } from '../router';
 import { duration } from '../format';
+import { t } from '../i18n';
+import { languageName, pct } from '../i18n/fmt';
 import { notes } from './episode/notes';
 import { clip, playAt, playClip, stopClip } from './episode/clip';
 import { PersonSheet, pastel, roleName, Avatar } from './episode/people';
@@ -17,16 +19,12 @@ import { LinkCard } from './episode/extras';
 import { playingTrailer, toggleTrailer } from '../trailer';
 import './episode/episode.css';
 import { platform } from '../platform';
-import { T as CELL } from '../cellular';
 import { DownloadGlyph, Ring as DownloadRingBase, downloadInfo, progressOf } from '../ui/DownloadGlyph';
 import type { DownloadInfo } from '../platform';
 const DownloadRing = (p: { info: DownloadInfo }) => <DownloadRingBase d={p.info} size={16} />;
 
 // Episode info: the notes, comments, people, places and details of one episode.
 // design canvas EpisodeInfo
-const langName = (code: string) => {
-  try { return new Intl.DisplayNames([navigator.language || 'en'], { type: 'language' }).of(code) ?? code; } catch { return code; }
-};
 
 export function EpisodeInfo() {
   const id = createMemo(() => Number(match('/episode/:id')?.id) || 0);
@@ -64,9 +62,9 @@ export function EpisodeInfo() {
   const toggleQueue = () => {
     const e = ep();
     if (!e) return;
-    if (state() === 'queued') change(e, 'none', 'Removed from Queue');
+    if (state() === 'queued') change(e, 'none', t('episode.toast.removedFromQueue'));
     else if (state() === 'inbox') triage.queue(e);
-    else change(e, 'queued', 'Added to Queue');
+    else change(e, 'queued', t('episode.toast.addedToQueue'));
   };
 
   const playEpisode = () => {
@@ -120,7 +118,8 @@ export function EpisodeInfo() {
   const BARS = [['6px', '11px', '8px', '14px', '7px'], ['9px', '15px', '6px', '13px', '10px'], ['12px', '8px', '14px', '7px', '11px'], ['7px', '13px', '10px', '9px', '15px']];
   const bars = () => (clipOn() ? BARS[1 + (tick() % 3)] : BARS[0]);
   const clipLeft = () => { const c = clip(); return c ? Math.max(0, Math.ceil(c.end - Math.max(position(), c.start))) : 0; };
-  const clipLength = () => { const b = bite(); if (!b) return ''; const s = Math.round(b.duration); return s < 120 ? `${s} second` : `${Math.round(s / 60)} minute`; };
+  // The whole sentence is one message: "a 30 second clip" is a compound adjective in English.
+  const clipAria = () => { const b = bite(); if (!b) return ''; const s = Math.round(b.duration); return s < 120 ? t('episode.a11y.playClipSeconds', { n: s }) : t('episode.a11y.playClipMinutes', { n: Math.round(s / 60) }); };
   const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   const tapClip = () => { const e = ep(), b = bite(); if (!e || !b) return; if (clipOn()) stopClip(); else playClip(e, b); };
 
@@ -137,20 +136,20 @@ export function EpisodeInfo() {
     const out: Row[] = [];
     const s = seasonRow(e);
     if (s) out.push({ k: s[0], v: s[1] });
-    if (e.published_at) out.push({ k: 'Published', v: published(e.published_at) });
+    if (e.published_at) out.push({ k: t('episode.details.published'), v: published(e.published_at) });
     const len = lengthText(e.duration, chapters() ?? []);
-    if (len) out.push({ k: 'Length', v: len });
-    if (e.spoken_language) out.push({ k: 'Spoken in', v: langName(e.spoken_language) });
+    if (len) out.push({ k: t('episode.details.length'), v: len });
+    if (e.spoken_language) out.push({ k: t('episode.details.spokenIn'), v: languageName(e.spoken_language) });
     const f = frequency(sh(), (recent() ?? []).filter((x) => x.kind !== 'trailer').slice(0, 9).map((x) => x.published_at));
-    if (f) out.push({ k: 'New episodes', v: f });
+    if (f) out.push({ k: t('episode.details.newEpisodes'), v: f });
     const trailer = (recent() ?? []).find((x) => x.kind === 'trailer' && x.has_audio && x.id !== e.id);
-    if (trailer) out.push({ k: 'Show trailer', v: 'Play', accent: true, onClick: () => { load(trailer); navigate('/player'); } });
+    if (trailer) out.push({ k: t('episode.details.trailer'), v: t('episode.details.trailer.play'), accent: true, onClick: () => { load(trailer); navigate('/player'); } });
     else {
-      const t = trailers(sh())[0], s = sh();
-      if (t && s) out.push({ k: 'Show trailer', v: playingTrailer() === `${s.id}/${t.n}` ? 'Pause' : 'Play', accent: true, onClick: () => toggleTrailer(s.id, t.n) });
+      const tr = trailers(sh())[0], s = sh();
+      if (tr && s) out.push({ k: t('episode.details.trailer'), v: playingTrailer() === `${s.id}/${tr.n}` ? t('episode.details.trailer.pause') : t('episode.details.trailer.play'), accent: true, onClick: () => toggleTrailer(s.id, tr.n) });
     }
     const l = license(e, sh());
-    if (l) out.push({ k: 'Licence', v: l.text, href: l.url || undefined });
+    if (l) out.push({ k: t('episode.details.license'), v: l.text, href: l.url || undefined });
     return out;
   });
 
@@ -158,7 +157,7 @@ export function EpisodeInfo() {
   const marks = createMemo(() => bookmarksFor(id()));
   const chapterAt = (t: number) => (chapters() ?? []).find((c) => c.start <= t && t < c.end)?.title ?? '';
   const unmark = (b: Parameters<typeof removeBookmark>[0]) =>
-    removeBookmark(b).then(() => showToast({ text: 'Bookmark removed' }), () => showToast({ text: 'That did not work' }));
+    removeBookmark(b).then(() => showToast({ text: t('episode.toast.bookmarkRemoved') }), () => showToast({ text: t('common.error.failed') }));
   const queued = () => state() === 'queued';
   const [more, setMore] = createSignal(false);
   createEffect(id, () => { setMore(false); });
@@ -166,23 +165,23 @@ export function EpisodeInfo() {
   return (
     <div class="screen" style="padding-top: calc(18px + var(--safe-top))">
       <div style="display: flex; justify-content: space-between">
-        <a class="ep-ic" href="/" aria-label="Back" onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; e.preventDefault(); back('/'); }}>
+        <a class="ep-ic" href="/" aria-label={t('common.back')} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; e.preventDefault(); back('/'); }}>
           <svg style="width: 20px; height: 20px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7" /></svg>
         </a>
-        <button class="ep-ic" aria-label="More" disabled={!ep()} onClick={() => setMore(true)}>
+        <button class="ep-ic" aria-label={t('episode.a11y.more')} disabled={!ep()} onClick={() => setMore(true)}>
           <svg style="width: 20px; height: 20px" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1.9" /><circle cx="12" cy="12" r="1.9" /><circle cx="19" cy="12" r="1.9" /></svg>
         </button>
       </div>
 
       <Show when={ep()} fallback={
         <Show when={fetched.state === 'errored'}>
-          <div style="text-align: center; padding: 90px 24px 0"><div class="serif" style="font-size: 26px">Episode not found</div></div>
+          <div style="text-align: center; padding: 90px 24px 0"><div class="serif" style="font-size: 26px">{t('episode.notFound')}</div></div>
         </Show>
       }>
         {(e) => (
           <>
             <div style="display: flex; gap: 16px; margin-top: 18px; align-items: flex-end">
-              <button aria-label="Play episode" onClick={playEpisode}
+              <button aria-label={t('episode.a11y.play')} onClick={playEpisode}
                 style="position: relative; display: block; flex-shrink: 0; border-radius: 22px; border: 0; padding: 0; background: var(--soft); cursor: pointer">
                 <img src={art('episode', e().id, 384)} alt="" style="width: 128px; height: 128px; border-radius: 22px; object-fit: cover; display: block; box-shadow: 0 12px 30px rgba(23,21,26,0.2)" />
                 <span style="position: absolute; right: 8px; bottom: 8px; width: 36px; height: 36px; border-radius: 18px; background: rgba(255,255,255,0.92); color: #17151A; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(0,0,0,0.2)">
@@ -198,32 +197,36 @@ export function EpisodeInfo() {
 
             <div style="display: flex; gap: 8px; margin-top: 16px">
               <Show when={bite()}>
-                <button onClick={tapClip} aria-label={clipOn() ? 'Stop clip' : `Play a ${clipLength()} clip`}
+                <button onClick={tapClip} aria-label={clipOn() ? t('episode.a11y.stopClip') : clipAria()}
                   style={`height: 40px; padding: 0 14px 0 10px; border-radius: 20px; border: 0; cursor: pointer; font: inherit; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; background: ${clipOn() ? 'var(--sel)' : 'var(--card)'}; color: ${clipOn() ? 'var(--on-sel)' : 'var(--ink)'}; font-variant-numeric: tabular-nums`}>
                   <span style="display: flex; align-items: flex-end; gap: 2px; height: 16px" aria-hidden="true">
                     <For each={bars()}>{(b) => <span style={`width: 3px; border-radius: 2px; background: currentColor; height: ${b}`} />}</For>
                   </span>
-                  {clipOn() ? clock(clipLeft()) : 'Clip'}
+                  {clipOn() ? clock(clipLeft()) : t('episode.action.clip')}
                 </button>
               </Show>
-              <button class={{ acc: !queued() }} onClick={toggleQueue} aria-label={queued() ? 'Remove from Queue' : 'Add to Queue'} aria-pressed={queued() ? 'true' : 'false'}
+              <button class={{ acc: !queued() }} onClick={toggleQueue} aria-label={queued() ? t('episode.a11y.removeFromQueue') : t('episode.a11y.addToQueue')} aria-pressed={queued() ? 'true' : 'false'}
                 style={`height: 40px; padding: 0 14px; border-radius: 20px; border: 0; cursor: pointer; font: inherit; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 6px; background: ${queued() ? 'var(--tint)' : 'var(--accent)'}; color: ${queued() ? 'var(--accent-text)' : 'var(--on-accent)'}`}>
                 <Show when={queued()} fallback={
                   <svg style="width: 16px; height: 16px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
                 }>
                   <svg style="width: 16px; height: 16px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
                 </Show>
-                {queued() ? 'Queued' : 'Queue'}
+                {queued() ? t('episode.action.queued') : t('episode.action.queue')}
               </button>
               <Show when={e().has_audio}>
                 {(() => {
                   const d = () => downloadInfo(e().id);
+                  // The button's state as an id; label and spoken text both come from it.
+                  type DL = 'none' | 'done' | 'downloading' | 'queued' | 'preparing' | 'paused' | 'failed';
+                  const st = (): DL => { const x = d(); return x && ['done', 'downloading', 'queued', 'preparing', 'paused', 'failed'].includes(x.state) ? (x.state as DL) : 'none'; };
+                  const percent = () => { const x = d(); return x ? pct(Math.round(progressOf(x) * 100)) : ''; };
                   const label = () => {
                     const x = d();
                     if (!x) return 'Download';
                     if (x.state === 'done') return 'Downloaded';
                     if (x.state === 'downloading') return Math.round(progressOf(x) * 100) + '%';
-                    if (x.state === 'queued' && platform.downloads.waitingForWifi(e().id)) return CELL.waiting;
+                    if (x.state === 'queued' && platform.downloads.waitingForWifi(e().id)) return t('cellular.waiting');
                     return { queued: 'Waiting', preparing: 'Preparing', paused: 'Paused', failed: 'Retry' }[x.state] ?? 'Download';
                   };
                   const tap = () => {
@@ -231,10 +234,10 @@ export function EpisodeInfo() {
                     if (!x) void platform.downloads.start(e());
                     else if (x.state === 'failed' || x.state === 'paused') void platform.downloads.resume(e().id);
                     else if (x.state === 'downloading') void platform.downloads.pause(e().id);
-                    else if (x.state === 'done') void platform.downloads.remove(e().id).then(() => showToast({ text: 'Download removed', undo: () => void platform.downloads.start(e()) }));
+                    else if (x.state === 'done') void platform.downloads.remove(e().id).then(() => showToast({ text: t('episode.toast.downloadRemoved'), undo: () => void platform.downloads.start(e()) }));
                     else void platform.downloads.remove(e().id);
                   };
-                  const aria = () => ({ Download: 'Download', Downloaded: 'Downloaded, tap to remove', Waiting: 'Waiting to download, tap to cancel', [CELL.waiting]: `${CELL.waiting}, tap to cancel`, Preparing: 'Being prepared, tap to cancel', Paused: 'Paused, tap to resume', Retry: 'Download failed, tap to retry' } as Record<string, string>)[label()] ?? `Downloading ${label()}, tap to pause`;
+                  const aria = () => ({ Download: 'Download', Downloaded: 'Downloaded, tap to remove', Waiting: 'Waiting to download, tap to cancel', [t('cellular.waiting')]: `${t('cellular.waiting')}, tap to cancel`, Preparing: 'Being prepared, tap to cancel', Paused: 'Paused, tap to resume', Retry: 'Download failed, tap to retry' } as Record<string, string>)[label()] ?? `Downloading ${label()}, tap to pause`;
                   return (
                     <button onClick={tap} aria-label={aria()}
                       style="height: 40px; padding: 0 14px 0 12px; border-radius: 20px; border: 0; cursor: pointer; font: inherit; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 7px; background: var(--card); color: var(--ink); font-variant-numeric: tabular-nums">
@@ -252,7 +255,7 @@ export function EpisodeInfo() {
               <div ref={notesEl} class={['ep-notes', { plain: body().plain, clamped: !open() }]} onClick={tapNotes}>
                 {body().nodes}
                 <Show when={!open() && overflows()}>
-                  <button class="ep-more" onClick={(ev) => { ev.stopPropagation(); setOpen(true); }}>More</button>
+                  <button class="ep-more" onClick={(ev) => { ev.stopPropagation(); setOpen(true); }}>{t('episode.notes.more')}</button>
                 </Show>
               </div>
             </Show>
@@ -262,7 +265,7 @@ export function EpisodeInfo() {
             </Show>
 
             <Show when={people().length}>
-              <Label>People</Label>
+              <Label>{t('episode.people')}</Label>
               <div class="hs" style="display: flex; gap: 18px; overflow-x: auto; margin: 0 -16px; padding: 0 20px">
                 <For each={people()} keyed={false}>
                   {(p, i) => {
@@ -284,11 +287,11 @@ export function EpisodeInfo() {
             </Show>
 
             <Show when={funding(e(), sh()).length}>
-              <LinkCard label="Support the show" links={funding(e(), sh())} />
+              <LinkCard label={t('episode.support')} links={funding(e(), sh())} />
             </Show>
 
             <Show when={contentLinks(e().meta).length}>
-              <LinkCard label="Links" links={contentLinks(e().meta)} />
+              <LinkCard label={t('episode.links')} links={contentLinks(e().meta)} />
             </Show>
 
             <Show when={marks().length}>
@@ -300,7 +303,7 @@ export function EpisodeInfo() {
             </Show>
 
             <Show when={recs().length}>
-              <Label>Recommended by {e().show_title}</Label>
+              <Label>{t('episode.recommendedBy', { show: e().show_title })}</Label>
               <ShowTiles list={recs()} />
             </Show>
 

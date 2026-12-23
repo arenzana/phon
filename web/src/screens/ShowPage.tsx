@@ -16,35 +16,38 @@ import { DownloadGlyph } from '../ui/DownloadGlyph';
 import { CardBar, withNote } from '../ui/CardBar';
 import { longPress } from '../ui/EpisodeMenu';
 import { platform } from '../platform';
+import { t, type PlainKey } from '../i18n';
 
 const PAGE = 30;
 const CHECK = 'M5 12.5l4.5 4.5L19 7.5';
 
 type Toggle = 'sends_to_queue' | 'notify' | 'remember_skips';
-const TOGGLES: { key: Toggle; label: string }[] = [
-  { key: 'sends_to_queue', label: 'Add new episodes to Queue' },
-  { key: 'notify', label: 'Notifications' },
-  { key: 'remember_skips', label: 'Remember skips' },
+const TOGGLES: { key: Toggle; label: PlainKey }[] = [
+  { key: 'sends_to_queue', label: 'show.setting.sendsToQueue' },
+  { key: 'notify', label: 'show.setting.notify' },
+  { key: 'remember_skips', label: 'show.setting.rememberSkips' },
 ];
 
 type Prepare = 'auto' | 'always' | 'never';
-const PREPARE: { value: Prepare; label: string }[] = [
-  { value: 'auto', label: 'Automatic' },
-  { value: 'always', label: 'Always' },
-  { value: 'never', label: 'Never' },
+const PREPARE: { value: Prepare; label: PlainKey }[] = [
+  { value: 'auto', label: 'show.prepare.auto' },
+  { value: 'always', label: 'show.prepare.always' },
+  { value: 'never', label: 'show.prepare.never' },
 ];
 
-const BLEEP = [{ value: '', label: 'As in Settings' }, { value: 'off', label: 'Leave as is' }, { value: 'mute', label: 'Mute' }, { value: 'bleep', label: 'Bleep' }];
+const BLEEP: { value: string; label: PlainKey }[] = [
+  { value: '', label: 'show.bleep.default' }, { value: 'off', label: 'show.bleep.off' }, { value: 'mute', label: 'show.bleep.mute' }, { value: 'bleep', label: 'show.bleep.bleep' },
+];
 
 /** What "Prepare new episodes" does for this show, in a few words. */
 function prepareNote(s: ShowT): string {
-  if (s.prepare === 'always') return 'Downloaded, cleaned up and chaptered as soon as they come out';
-  if (s.prepare === 'never') return 'Only once you queue or play one';
+  if (s.prepare === 'always') return t('show.prepare.note.always');
+  if (s.prepare === 'never') return t('show.prepare.note.never');
   const p = s.play_share;
-  if (p == null) return 'Learns from what you play';
-  if (p >= 0.8) return 'You play almost every episode: ready as soon as they come out';
-  if (p >= 0.5) return 'You play most episodes: downloaded ahead';
-  return 'You play some episodes: prepared when you queue one';
+  if (p == null) return t('show.prepare.note.learning');
+  if (p >= 0.8) return t('show.prepare.note.almostAll');
+  if (p >= 0.5) return t('show.prepare.note.most');
+  return t('show.prepare.note.some');
 }
 
 /** Feed descriptions are often HTML; show them as plain text. */
@@ -118,7 +121,7 @@ export function ShowPage() {
       put(await patch<ShowT>('/api/shows/' + s.id, { prepare: value }));
     } catch {
       put(s);
-      showToast({ text: online() ? 'That did not work' : 'You are offline' });
+      showToast({ text: online() ? t('common.error.failed') : t('common.error.offline') });
     }
   };
 
@@ -131,7 +134,7 @@ export function ShowPage() {
       put(await patch<ShowT>('/api/shows/' + s.id, { [key]: value }));
     } catch {
       put(s);
-      showToast({ text: online() ? 'That did not work' : 'You are offline' });
+      showToast({ text: online() ? t('common.error.failed') : t('common.error.offline') });
     }
   };
 
@@ -143,20 +146,20 @@ export function ShowPage() {
       await del('/api/shows/' + s.id);
       setLibrary((list) => list.filter((x) => x.id !== s.id));
       navigate('/library', { replace: true });
-      showToast({ text: 'Unsubscribed' });
+      showToast({ text: t('show.toast.unsubscribed') });
     } catch {
       setConfirm(false);
-      showToast({ text: online() ? 'That did not work' : 'You are offline' });
+      showToast({ text: online() ? t('common.error.failed') : t('common.error.offline') });
     }
   };
 
   const queued = (e: Episode) => queue().some((q) => q.id === e.id);
   const toggleQueue = (e: Episode) => {
-    if (queued(e)) setState(e, 'none').then(() => showToast({ text: 'Removed from Queue', undo: () => setState(e, 'queued') }), () => {});
-    else setState(e, 'queued').then(() => showToast({ text: 'Added to Queue', undo: () => setState(e, e.state === 'queued' ? 'none' : e.state) }), () => {});
+    if (queued(e)) setState(e, 'none').then(() => showToast({ text: t('show.toast.removedFromQueue'), undo: () => setState(e, 'queued') }), () => {});
+    else setState(e, 'queued').then(() => showToast({ text: t('show.toast.addedToQueue'), undo: () => setState(e, e.state === 'queued' ? 'none' : e.state) }), () => {});
   };
   const meta = (e: Episode) => {
-    if (e.state === 'played') return [metaLine(e.published_at, 0), 'Played'].filter(Boolean).join(' · ');
+    if (e.state === 'played') return [metaLine(e.published_at, 0), t('show.episode.played')].filter(Boolean).join(' · ');
     if (e.position > 0 && e.duration > e.position) return [metaLine(e.published_at, 0), timeLeft(e.duration - e.position)].filter(Boolean).join(' · ');
     return metaLine(e.published_at, e.duration);
   };
@@ -166,13 +169,13 @@ export function ShowPage() {
   return (
     <div class="screen">
       <div style="display: flex; justify-content: space-between">
-        <a {...link('/library')} onClick={(ev) => { if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button !== 0) return; ev.preventDefault(); back('/library'); }} aria-label="Back"
+        <a {...link('/library')} onClick={(ev) => { if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button !== 0) return; ev.preventDefault(); back('/library'); }} aria-label={t('common.back')}
           style="width: 44px; height: 44px; border-radius: 22px; border: 0; background: var(--card); box-shadow: 0 1px 4px rgba(23,21,26,0.08); color: var(--ink); display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; text-decoration: none">
           <svg style="width: 20px; height: 20px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7" /></svg>
         </a>
       </div>
 
-      <Show when={show()} fallback={<Show when={missing()}><div style="text-align: center; color: var(--sub); font-size: 15px; padding: 24px">Nothing here yet.</div></Show>}>
+      <Show when={show()} fallback={<Show when={missing()}><div style="text-align: center; color: var(--sub); font-size: 15px; padding: 24px">{t('show.notFound')}</div></Show>}>
         {(s) => (
           <>
             <div style="display: flex; gap: 16px; margin-top: 18px; align-items: flex-end">
@@ -182,7 +185,7 @@ export function ShowPage() {
               <div style="min-width: 0; padding-bottom: 4px">
                 <div style="font-size: 14px; color: var(--sub)">{s().author}</div>
                 <Show when={count() || frequency(s())}>
-                  <div style="font-size: 13px; color: var(--faint); margin-top: 6px">{[count() ? `${count()} ${count() === 1 ? 'episode' : 'episodes'}` : '', frequency(s())].filter(Boolean).join(' · ')}</div>
+                  <div style="font-size: 13px; color: var(--faint); margin-top: 6px">{[count() ? t('show.episodeCount', { n: count() }) : '', frequency(s())].filter(Boolean).join(' · ')}</div>
                 </Show>
                 <Show when={statusLine(s())}>
                   <div style="font-size: 13px; color: var(--faint); margin-top: 4px">{statusLine(s())}</div>
@@ -198,7 +201,7 @@ export function ShowPage() {
             </Show>
 
             <Show when={funding(undefined, s()).length}>
-              <LinkCard label="Support the show" links={funding(undefined, s())} />
+              <LinkCard label={t('episode.support')} links={funding(undefined, s())} />
             </Show>
             <Show when={trailers(s()).length}>
               <TrailerCard showId={s().id} list={trailers(s())} />
@@ -206,37 +209,37 @@ export function ShowPage() {
 
             <div style="background: var(--card); border-radius: 22px; overflow: hidden; margin-top: 20px">
               <For each={TOGGLES}>
-                {(t, i) => (
+                {(o, i) => (
                   <div style={{ 'min-height': '52px', display: 'flex', 'align-items': 'center', gap: '12px', padding: '0 16px', 'border-top': i() ? '1px solid var(--line)' : '0', 'font-size': '16px' }}>
-                    {t.label}
-                    <Switch label={t.label} on={!!s()[t.key]} onChange={(v) => flip(t.key, v)} />
+                    {t(o.label)}
+                    <Switch label={t(o.label)} on={!!s()[o.key]} onChange={(v) => flip(o.key, v)} />
                   </div>
                 )}
               </For>
               <div style="position: relative; min-height: 60px; display: flex; align-items: center; gap: 12px; padding: 9px 16px; border-top: 1px solid var(--line)">
                 <div style="flex: 1; min-width: 0">
-                  <div style="font-size: 16px">Prepare new episodes</div>
+                  <div style="font-size: 16px">{t('show.prepare')}</div>
                   <div style="font-size: 13px; color: var(--faint); margin-top: 2px">{prepareNote(s())}</div>
                 </div>
-                <span style="font-size: 16px; color: var(--sub)">{PREPARE.find((o) => o.value === (s().prepare ?? 'auto'))?.label}</span>
-                <select aria-label="Prepare new episodes" value={s().prepare ?? 'auto'} onChange={(e) => setPrepare(e.currentTarget.value as Prepare)}
+                <span style="font-size: 16px; color: var(--sub)">{t(PREPARE.find((o) => o.value === (s().prepare ?? 'auto'))?.label ?? 'show.prepare.auto')}</span>
+                <select aria-label={t('show.prepare')} value={s().prepare ?? 'auto'} onChange={(e) => setPrepare(e.currentTarget.value as Prepare)}
                   style="position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px">
-                  <For each={PREPARE}>{(o) => <option value={o.value}>{o.label}</option>}</For>
+                  <For each={PREPARE}>{(o) => <option value={o.value}>{t(o.label)}</option>}</For>
                 </select>
               </div>
               <div style="position: relative; min-height: 52px; display: flex; align-items: center; gap: 12px; padding: 0 16px; border-top: 1px solid var(--line)">
-                <div style="flex: 1; font-size: 16px">Swearing</div>
-                <span style="font-size: 16px; color: var(--sub)">{BLEEP.find((o) => o.value === bleepOf(s()))?.label}</span>
-                <select aria-label="Swearing" value={bleepOf(s())} onChange={(e) => setBleep(e.currentTarget.value)}
+                <div style="flex: 1; font-size: 16px">{t('show.bleep')}</div>
+                <span style="font-size: 16px; color: var(--sub)">{(() => { const o = BLEEP.find((x) => x.value === bleepOf(s())); return o ? t(o.label) : ''; })()}</span>
+                <select aria-label={t('show.bleep')} value={bleepOf(s())} onChange={(e) => setBleep(e.currentTarget.value)}
                   style="position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px">
-                  <For each={BLEEP}>{(o) => <option value={o.value}>{o.label}</option>}</For>
+                  <For each={BLEEP}>{(o) => <option value={o.value}>{t(o.label)}</option>}</For>
                 </select>
               </div>
             </div>
             <div style="background: var(--card); border-radius: 22px; overflow: hidden; margin-top: 10px">
               <button onClick={unsubscribe} onBlur={() => setConfirm(false)}
                 style="width: 100%; min-height: 52px; display: flex; align-items: center; padding: 0 16px; border: 0; background: none; font: inherit; font-size: 16px; font-weight: 600; color: var(--accent-text); cursor: pointer; text-align: left">
-                {confirm() ? 'Unsubscribe from ' + s().title + '?' : 'Unsubscribe'}
+                {confirm() ? t('show.unsubscribe.confirm', { title: s().title }) : t('show.unsubscribe')}
               </button>
             </div>
           </>
@@ -244,7 +247,7 @@ export function ShowPage() {
       </Show>
 
       <Show when={episodes().length}>
-        <div style="font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--sub); margin: 26px 12px 10px">Episodes</div>
+        <div style="font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--sub); margin: 26px 12px 10px">{t('show.episodes')}</div>
       </Show>
       <div style="display: flex; flex-direction: column; gap: 8px">
         <For each={episodes()}>
@@ -254,7 +257,7 @@ export function ShowPage() {
               <div ref={(el) => longPress(el, () => e)} style={{ position: 'relative', background: 'var(--card)', 'border-radius': '22px', padding: '10px', display: 'flex', gap: '14px', 'align-items': 'center',
                 opacity: !online() && !platform.downloads.isDownloaded(e.id) ? 0.5 : 1 }}>
                 <CardBar id={e.id} />
-                <button aria-label={'Play ' + e.title} onClick={() => playNow(e)} style="display: flex; flex-shrink: 0; border-radius: 14px; border: 0; padding: 0; background: var(--soft); cursor: pointer">
+                <button aria-label={t('show.a11y.playEpisode', { title: e.title })} onClick={() => playNow(e)} style="display: flex; flex-shrink: 0; border-radius: 14px; border: 0; padding: 0; background: var(--soft); cursor: pointer">
                   <img src={art(e.id, 120)} alt="" loading="lazy" style={{ width: '60px', height: '60px', 'border-radius': '14px', 'object-fit': 'cover', 'flex-shrink': 0, opacity: played() ? 0.6 : 1 }} />
                 </button>
                 <a {...link('/episode/' + e.id)} style="flex: 1; min-width: 0; display: block; text-decoration: none; color: inherit">
@@ -262,7 +265,7 @@ export function ShowPage() {
                   <div style="font-size: 13px; color: var(--sub); margin-top: 2px; display: flex; align-items: center; gap: 6px"><DownloadGlyph id={e.id} size={14} /><span class="ellipsis">{withNote(e.id, meta(e))}</span></div>
                 </a>
                 <Show when={e.has_audio}>
-                  <button class={["rb", { acc: !queued(e) }]} aria-label={queued(e) ? 'Remove from Queue' : 'Add to Queue'} aria-pressed={queued(e) ? 'true' : 'false'} onClick={() => toggleQueue(e)}
+                  <button class={["rb", { acc: !queued(e) }]} aria-label={queued(e) ? t('show.a11y.removeFromQueue') : t('show.a11y.addToQueue')} aria-pressed={queued(e) ? 'true' : 'false'} onClick={() => toggleQueue(e)}
                     style={queued(e) ? 'background: var(--sel); color: var(--on-sel)' : 'background: var(--accent); color: var(--on-accent)'}>
                     <Show when={queued(e)} fallback={<Stroke d={PLUS} size={17} width={2.4} join={false} />}><Stroke d={CHECK} size={17} width={2.4} /></Show>
                   </button>
@@ -276,7 +279,7 @@ export function ShowPage() {
 
       {/* The show's podroll, under the last episode. Built like "Recommended by" on Episode info. */}
       <Show when={done() && podroll().length && show()}>
-        <div style="font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--sub); margin: 26px 12px 10px">Recommended by {show()!.title}</div>
+        <div style="font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--sub); margin: 26px 12px 10px">{t('episode.recommendedBy', { show: show()!.title })}</div>
         <ShowTiles list={podroll()} />
       </Show>
     </div>

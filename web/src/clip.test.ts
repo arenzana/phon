@@ -101,7 +101,7 @@ describe('labels', () => {
   it('names the file with total minutes', () => {
     expect(clipName('Winter Ops at Svalbard', 3458)).toBe('Winter Ops at Svalbard, 57:38');
     expect(mmss(3723)).toBe('62:03');
-    expect(lengthLabel(30)).toBe('30 s');
+    expect(lengthLabel(30)).toBe('30s'); // the narrow duration style (fmt.DURATION_STYLE)
     expect(lengthLabel(90)).toBe('1:30');
   });
   it('lists the sentences in the clip', () => {

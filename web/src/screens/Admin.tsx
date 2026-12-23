@@ -10,13 +10,14 @@ import { KeysPage } from './admin/KeysPage';
 import { AccessCodesCard } from './admin/AccessCodes';
 import { ServerCard, LimitsCard, type Feed, type Job, type JobCount, type Limits, type Storage, type NativePush } from './admin/ServerCard';
 import './admin/admin.css';
+import { t, type PlainKey } from '../i18n';
 
 // /admin: users, AI providers, server. Admins only; everyone else gets an
 // empty page and no admin request is made. design canvas Admin
-const NAV = [
-  { id: 'users', label: 'Users', d: 'M9 11a4 4 0 1 0 0-8a4 4 0 0 0 0 8zM2.5 20.5c.9-3.4 3.4-5.5 6.5-5.5s5.6 2.1 6.5 5.5M16 4a4 4 0 0 1 0 7M18.5 15c1.8.8 3 2.6 3.5 5.5' },
-  { id: 'ai', label: 'AI', d: 'M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z' },
-  { id: 'server', label: 'Server', d: 'M4 5h16v5H4zM4 14h16v5H4zM8 7.5h.01M8 16.5h.01' },
+const NAV: { id: string; label: PlainKey; d: string }[] = [
+  { id: 'users', label: 'admin.nav.users', d: 'M9 11a4 4 0 1 0 0-8a4 4 0 0 0 0 8zM2.5 20.5c.9-3.4 3.4-5.5 6.5-5.5s5.6 2.1 6.5 5.5M16 4a4 4 0 0 1 0 7M18.5 15c1.8.8 3 2.6 3.5 5.5' },
+  { id: 'ai', label: 'admin.nav.ai', d: 'M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z' },
+  { id: 'server', label: 'admin.nav.server', d: 'M4 5h16v5H4zM4 14h16v5H4zM8 7.5h.01M8 16.5h.01' },
 ];
 
 export function Admin() {
@@ -72,7 +73,7 @@ function AdminPage() {
         <div class="brand" style="display: flex; align-items: center; gap: 10px; padding: 0 12px 22px">
           <span class="phon-mark" aria-hidden="true" style="width: 30px; height: 30px" />
           <span class="serif" style="font-size: 26px; font-weight: 600">Phon</span>
-          <span style="font-size: 13px; font-weight: 600; color: var(--faint)">admin</span>
+          <span style="font-size: 13px; font-weight: 600; color: var(--faint)">{t('admin.brand')}</span>
         </div>
         <For each={NAV}>
           {(n) => {
@@ -83,13 +84,13 @@ function AdminPage() {
                 style={{ background: cur() ? 'var(--card)' : 'transparent', color: 'var(--ink)', 'box-shadow': cur() ? '0 1px 3px rgba(23,21,26,0.06)' : 'none' }}>
                 <span style={{ display: 'flex', color: cur() ? 'var(--accent-line)' : 'var(--icon)' }}>
                   <svg style="width: 22px; height: 22px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d={n.d} /></svg>
-                </span>{n.label}
+                </span>{t(n.label)}
               </a>
             );
           }}
         </For>
         <a class="nav backlink" {...link('/')} style="margin-top: auto; color: var(--sub)">
-          <svg style="width: 22px; height: 22px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7" /></svg>Back to Phon
+          <svg style="width: 22px; height: 22px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7" /></svg>{t('admin.nav.back')}
         </a>
       </aside>
       <Show when={page() === 'main'}>
@@ -104,7 +105,7 @@ function AdminPage() {
       </Show>
       <Show when={page() === 'ai'}>
         <main class="ai">
-          <Show when={ai()} fallback={<section class="card" style="grid-column: 1 / -1"><h2 class="h2">AI this month</h2></section>}>
+          <Show when={ai()} fallback={<section class="card" style="grid-column: 1 / -1"><h2 class="h2">{t('admin.ai.month')}</h2></section>}>
             <AiPage ai={ai()!} setAi={setAi} limits={limits()} setLimits={setLimits} />
           </Show>
         </main>

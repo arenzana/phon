@@ -19,6 +19,8 @@ import {
 import { ClipEditor } from './ClipEditor';
 import { epOf, openShare } from '../share';
 import { Waveform } from './Waveform';
+import { t, type PlainKey } from '../i18n';
+import { pct, secs } from '../i18n/fmt';
 
 const isHex = (s?: string) => !!s && /^#[0-9a-f]{6}$/i.test(s);
 const rgb = (h: string) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
@@ -69,7 +71,7 @@ function flow(s: () => ClipSession) {
 
   const finish = (how: 'shared' | 'saved') => {
     closeClip();
-    if (how === 'saved') showToast({ text: 'Clip saved' });
+    if (how === 'saved') showToast({ text: t('share.clip.toast.saved') });
   };
   const share = async (from: Step) => {
     back = from;
@@ -87,13 +89,13 @@ function flow(s: () => ClipSession) {
     } catch (e: any) {
       clearInterval(tick);
       if (e?.name === 'AbortError') { setStep(back); return; }
-      setError(e instanceof ClipError ? e.message : 'That did not work. Try again. Your clip is kept.');
+      setError(e instanceof ClipError ? e.message : t('share.clip.error.retry'));
       setStep('error');
     } finally { ctrl = null; }
   };
   const shareReady = async () => {
     if (!ready) return;
-    try { const how = await deliver(ready); if (how !== 'tap') finish(how); } catch { setError('That did not work. Try again. Your clip is kept.'); setStep('error'); }
+    try { const how = await deliver(ready); if (how !== 'tap') finish(how); } catch { setError(t('share.clip.error.retry')); setStep('error'); }
   };
   const cancel = () => ctrl?.abort();
   const togglePreview = () => (previewing() ? stopPreview() : startPreview(clip()));
@@ -108,7 +110,7 @@ const Icon = (p: { d: string; size: number; width?: number }) => (
   <svg width={p.size} height={p.size} viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width={p.width ?? 2.2} stroke-linecap="round" stroke-linejoin="round"><path d={p.d} /></svg>
 );
 const closeBtn = (size: number, icon: number) => (
-  <button aria-label="Close" onClick={closeClip}
+  <button aria-label={t('common.close')} onClick={closeClip}
     style={`width: ${size}px; height: ${size}px; border-radius: ${size / 2}px; border: 0; background: var(--soft); color: var(--sub); display: flex; align-items: center; justify-content: center; padding: 0; cursor: pointer; flex-shrink: 0`}>
     <svg width={icon} height={icon} viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" /></svg>
   </button>
@@ -119,9 +121,9 @@ const quiet = 'width: 100%; height: 48px; border: 0; background: none; color: va
 function Rendering(p: { f: ReturnType<typeof flow> }) {
   return (
     <div style="margin-top: 18px" role="status" aria-live="polite">
-      <div style="display: flex; justify-content: space-between; font-size: 14px; font-weight: 600"><span>Making your clip…</span><span style="color: var(--sub); font-variant-numeric: tabular-nums">{Math.round(p.f.progress())}%</span></div>
+      <div style="display: flex; justify-content: space-between; font-size: 14px; font-weight: 600"><span>{t('share.clip.making')}</span><span style="color: var(--sub); font-variant-numeric: tabular-nums">{pct(Math.round(p.f.progress()))}</span></div>
       <div style="height: 6px; border-radius: 3px; background: var(--soft2); margin-top: 10px; overflow: hidden"><div style={`width: ${p.f.progress()}%; height: 6px; border-radius: 3px; background: var(--c-accent); transition: width 0.1s linear`} /></div>
-      <div style="display: flex; justify-content: center; margin-top: 8px"><button onClick={p.f.cancel} style="height: 44px; border: 0; background: none; color: var(--sub); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer">Cancel</button></div>
+      <div style="display: flex; justify-content: center; margin-top: 8px"><button onClick={p.f.cancel} style="height: 44px; border: 0; background: none; color: var(--sub); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer">{t('common.cancel')}</button></div>
     </div>
   );
 }
@@ -133,8 +135,8 @@ function Failed(p: { f: ReturnType<typeof flow>; retryFrom: Step }) {
         <span style="width: 44px; height: 44px; border-radius: 22px; background: var(--soft); color: #C23A22; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><Icon size={22} d="M12 8v5M12 16.5h.01M10.3 3.9L2.6 17.5a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /></span>
         <div style="font-size: 15px; line-height: 1.45; color: var(--sub)">{p.f.error()}</div>
       </div>
-      <button style={primary + '; margin-top: 22px'} onClick={() => void p.f.share(p.retryFrom)}>Try again</button>
-      <button style={quiet + '; margin-top: 6px'} onClick={() => p.f.setStep('edit')}>Back to the clip</button>
+      <button style={primary + '; margin-top: 22px'} onClick={() => void p.f.share(p.retryFrom)}>{t('common.retry')}</button>
+      <button style={quiet + '; margin-top: 6px'} onClick={() => p.f.setStep('edit')}>{t('share.clip.backToClip')}</button>
     </>
   );
 }
@@ -143,8 +145,8 @@ function Failed(p: { f: ReturnType<typeof flow>; retryFrom: Step }) {
 function Ready(p: { f: ReturnType<typeof flow> }) {
   return (
     <>
-      <div style="font-size: 15px; line-height: 1.45; color: var(--sub); margin-top: 10px">Your clip is ready.</div>
-      <button style={primary + '; margin-top: 18px'} onClick={() => void p.f.shareReady()}><Icon size={18} d={SHARE_ICON} />Share</button>
+      <div style="font-size: 15px; line-height: 1.45; color: var(--sub); margin-top: 10px">{t('share.clip.ready')}</div>
+      <button style={primary + '; margin-top: 18px'} onClick={() => void p.f.shareReady()}><Icon size={18} d={SHARE_ICON} />{t('share.clip.share')}</button>
     </>
   );
 }
@@ -152,26 +154,26 @@ function Ready(p: { f: ReturnType<typeof flow> }) {
 // ---- phone: the bottom sheet ----
 
 function Thumb(p: { s: ClipSession; tw: number; th: number; art: number }) {
-  const t = createMemo(() => tones(p.s.ep.palette));
+  const tn = createMemo(() => tones(p.s.ep.palette));
   const bars = [[5, 1], [9, 1], [12, 1], [7, 0], [10, 0], [4, 0], [8, 0]];
   return (
     <span aria-hidden="true" style="height: 112px; display: flex; align-items: center; justify-content: center">
-      <span style={`position: relative; width: ${p.tw}px; height: ${p.th}px; border-radius: 8px; overflow: hidden; background: linear-gradient(180deg, ${t().bg2} 0%, ${t().bg} 70%); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px`}>
+      <span style={`position: relative; width: ${p.tw}px; height: ${p.th}px; border-radius: 8px; overflow: hidden; background: linear-gradient(180deg, ${tn().bg2} 0%, ${tn().bg} 70%); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px`}>
         <img src={episodeArt(p.s.ep.id, p.art)} alt="" style={`width: ${p.art}px; height: ${p.art}px; border-radius: 5px; object-fit: cover`} />
-        <span style={`width: ${Math.round(p.tw * 0.55)}px; height: 2px; border-radius: 1px; background: color-mix(in srgb, ${t().ink} 70%, transparent)`} />
-        <span style={`width: ${Math.round(p.tw * 0.38)}px; height: 2px; border-radius: 1px; background: color-mix(in srgb, ${t().ink} 35%, transparent)`} />
+        <span style={`width: ${Math.round(p.tw * 0.55)}px; height: 2px; border-radius: 1px; background: color-mix(in srgb, ${tn().ink} 70%, transparent)`} />
+        <span style={`width: ${Math.round(p.tw * 0.38)}px; height: 2px; border-radius: 1px; background: color-mix(in srgb, ${tn().ink} 35%, transparent)`} />
         <span style="display: flex; gap: 2px; align-items: center; height: 12px">
-          <For each={bars}>{([h, a]) => <span style={`width: 1px; height: ${h}px; background: ${a ? t().accent : `color-mix(in srgb, ${t().ink} 60%, transparent)`}`} />}</For>
+          <For each={bars}>{([h, a]) => <span style={`width: 1px; height: ${h}px; background: ${a ? tn().accent : `color-mix(in srgb, ${tn().ink} 60%, transparent)`}`} />}</For>
         </span>
       </span>
     </span>
   );
 }
 
-const FORMATS: { id: Format; label: string; sub: string; tw: number; th: number; art: number }[] = [
-  { id: 'square', label: 'Square', sub: 'Video 1:1', tw: 84, th: 84, art: 30 },
-  { id: 'story', label: 'Story', sub: 'Video 9:16', tw: 60, th: 106, art: 30 },
-  { id: 'audio', label: 'Audio', sub: '.m4a', tw: 84, th: 84, art: 46 },
+const FORMATS: { id: Format; label: PlainKey; sub: () => string; tw: number; th: number; art: number }[] = [
+  { id: 'square', label: 'share.clip.format.square', sub: () => t('share.clip.format.square.sub'), tw: 84, th: 84, art: 30 },
+  { id: 'story', label: 'share.clip.format.story', sub: () => t('share.clip.format.story.sub'), tw: 60, th: 106, art: 30 },
+  { id: 'audio', label: 'share.clip.format.audio', sub: () => '.m4a', tw: 84, th: 84, art: 46 },
 ];
 
 function ClipSheet(p: { s: ClipSession }) {
@@ -183,7 +185,8 @@ function ClipSheet(p: { s: ClipSession }) {
   const prev = document.activeElement as HTMLElement | null;
   onSettled(() => { document.addEventListener('keydown', key); panel.focus(); });
   onCleanup(() => { document.removeEventListener('keydown', key); prev?.focus?.(); });
-  const heading = () => ({ edit: 'Share a clip', format: 'Format', rendering: 'Format', error: 'Couldn’t make the clip', ready: 'Share a clip' } as const)[f.step()];
+  const HEADINGS = { edit: 'share.clip.title', format: 'share.clip.format', rendering: 'share.clip.format', error: 'share.clip.failed', ready: 'share.clip.title' } as const;
+  const heading = () => t(HEADINGS[f.step()]);
   const formatLike = () => f.step() === 'format' || f.step() === 'rendering';
   const summary = () => {
     const c = f.clip(), ch = chapterAt(c.start);
@@ -193,12 +196,12 @@ function ClipSheet(p: { s: ClipSession }) {
     <Portal>
       <div style={`position: fixed; inset: 0; z-index: 70; ${th().vars}; font-family: var(--sans); color: var(--ink)`}>
         <div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(6,12,26,0.42); animation: ep-fade 0.18s ease-out" onClick={() => f.step() !== 'rendering' && closeClip()} />
-        <section ref={panel} role="dialog" aria-modal="true" aria-label="Share a clip" tabindex="-1"
+        <section ref={panel} role="dialog" aria-modal="true" aria-label={t('share.clip.title')} tabindex="-1"
           style={`position: absolute; left: 0; right: 0; bottom: 0; max-width: 560px; margin: 0 auto; max-height: 92%; overflow-y: auto; box-sizing: border-box; border-radius: 30px 30px 0 0; background: ${th().sheet}; padding: 8px 20px calc(20px + var(--safe-bottom)); box-shadow: 0 -10px 40px rgba(0,0,0,0.25); outline: none; animation: ep-sheet-up 0.22s ease-out`}>
           <div aria-hidden="true" style="width: 36px; height: 5px; border-radius: 3px; background: var(--soft2); margin: 0 auto 10px" />
           <div style="display: flex; align-items: center; gap: 10px; height: 44px">
             <Show when={formatLike()}>
-              <button aria-label="Back to the clip" onClick={() => { f.cancel(); f.setStep('edit'); }} style="width: 36px; height: 36px; margin-left: -6px; border-radius: 18px; border: 0; background: none; color: var(--ink); display: flex; align-items: center; justify-content: center; padding: 0; cursor: pointer"><Icon size={20} width={2.4} d="M15 5l-7 7 7 7" /></button>
+              <button aria-label={t('share.clip.backToClip')} onClick={() => { f.cancel(); f.setStep('edit'); }} style="width: 36px; height: 36px; margin-left: -6px; border-radius: 18px; border: 0; background: none; color: var(--ink); display: flex; align-items: center; justify-content: center; padding: 0; cursor: pointer"><Icon size={20} width={2.4} d="M15 5l-7 7 7 7" /></button>
             </Show>
             <h2 style="margin: 0; flex: 1; font-family: var(--serif); font-size: 23px; font-weight: 600; letter-spacing: -0.2px">{heading()}</h2>
             {closeBtn(36, 14)}
@@ -210,38 +213,38 @@ function ClipSheet(p: { s: ClipSession }) {
                 <ClipEditor s={p.s} clip={f.clip} setClip={f.setClip} w={w} clamp={3} previewing={previewing} ink={th().dark ? '#E8E2D9' : '#17151A'} />
               </div>
               <div style="display: flex; gap: 10px; margin-top: 18px">
-                <button aria-label={previewing() ? 'Pause preview' : 'Preview the clip'} onClick={f.togglePreview}
+                <button aria-label={previewing() ? t('share.clip.a11y.pausePreview') : t('share.clip.a11y.preview')} onClick={f.togglePreview}
                   style="width: 54px; height: 54px; border-radius: 27px; border: 0; background: var(--soft); color: var(--ink); display: flex; align-items: center; justify-content: center; padding: 0; cursor: pointer; flex-shrink: 0">
                   <Show when={previewing()} fallback={<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M7 4.5v15l12-7.5z" /></svg>}>
                     <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.2" /><rect x="14" y="5" width="4" height="14" rx="1.2" /></svg>
                   </Show>
                 </button>
-                <button style={primary + '; flex: 1; width: auto'} onClick={() => { stopPreview(); f.setStep('format'); }}>Next</button>
+                <button style={primary + '; flex: 1; width: auto'} onClick={() => { stopPreview(); f.setStep('format'); }}>{t('share.clip.next')}</button>
               </div>
             </Match>
             <Match when={formatLike()}>
               <div style="font-size: 14px; color: var(--sub); font-variant-numeric: tabular-nums; margin-top: 2px">{summary()}</div>
-              <div role="radiogroup" aria-label="Format" style={`display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 16px; opacity: ${f.step() === 'rendering' ? 0.45 : 1}`}>
+              <div role="radiogroup" aria-label={t('share.clip.format')} style={`display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 16px; opacity: ${f.step() === 'rendering' ? 0.45 : 1}`}>
                 <For each={FORMATS}>{(x) => (
                   <button role="radio" aria-checked={f.format() === x.id ? 'true' : 'false'} disabled={f.step() === 'rendering'} onClick={() => f.setFormat(x.id)}
                     style={`border: 0; padding: 10px 8px 12px; border-radius: 18px; background: var(--soft); box-shadow: ${f.format() === x.id ? 'inset 0 0 0 2px var(--c-accent)' : 'none'}; color: var(--ink); font: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 8px`}>
                     <Thumb s={p.s} tw={x.tw} th={x.th} art={x.art} />
-                    <span style="font-size: 15px; font-weight: 600">{x.label}</span>
-                    <span style="font-size: 12px; color: var(--sub); margin-top: -6px">{x.sub}</span>
+                    <span style="font-size: 15px; font-weight: 600">{t(x.label)}</span>
+                    <span style="font-size: 12px; color: var(--sub); margin-top: -6px">{x.sub()}</span>
                   </button>
                 )}</For>
               </div>
               <div style={`display: flex; align-items: center; justify-content: space-between; height: 52px; margin-top: 10px; border-bottom: 1px solid var(--soft2); opacity: ${f.step() === 'rendering' ? 0.45 : 1}`}>
-                <span style="display: flex; flex-direction: column"><span style="font-size: 16px; font-weight: 600">Captions</span>
-                  <span style="font-size: 12px; color: var(--sub)">{!f.hasTr() ? 'Needs a transcript' : f.format() === 'audio' ? 'Video only' : 'From the transcript, word by word'}</span></span>
-                <button role="switch" aria-checked={f.captions() ? 'true' : 'false'} aria-label="Captions" disabled={!f.capsAllowed() || f.step() === 'rendering'} onClick={() => f.setCaptions(!f.captions())}
+                <span style="display: flex; flex-direction: column"><span style="font-size: 16px; font-weight: 600">{t('share.clip.captions')}</span>
+                  <span style="font-size: 12px; color: var(--sub)">{!f.hasTr() ? t('share.clip.captions.needsTranscript') : f.format() === 'audio' ? t('share.clip.captions.videoOnly') : t('share.clip.captions.fromTranscript')}</span></span>
+                <button role="switch" aria-checked={f.captions() ? 'true' : 'false'} aria-label={t('share.clip.captions')} disabled={!f.capsAllowed() || f.step() === 'rendering'} onClick={() => f.setCaptions(!f.captions())}
                   style={`width: 50px; height: 30px; border-radius: 15px; border: 0; padding: 0; background: ${f.captions() ? 'var(--c-accent)' : 'var(--soft2)'}; position: relative; flex-shrink: 0; cursor: ${f.capsAllowed() ? 'pointer' : 'default'}`}>
                   <span style={`position: absolute; top: 3px; left: ${f.captions() ? 23 : 3}px; width: 24px; height: 24px; border-radius: 12px; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,0.25); transition: left 0.15s`} />
                 </button>
               </div>
               <Show when={f.step() === 'format'} fallback={<Rendering f={f} />}>
-                <button style={primary + '; margin-top: 18px'} onClick={() => void f.share('format')}><Icon size={18} d={SHARE_ICON} />Share</button>
-                <button style={quiet + '; margin-top: 6px'} onClick={f.shareCard}>Share as a card with a link…</button>
+                <button style={primary + '; margin-top: 18px'} onClick={() => void f.share('format')}><Icon size={18} d={SHARE_ICON} />{t('share.clip.share')}</button>
+                <button style={quiet + '; margin-top: 6px'} onClick={f.shareCard}>{t('share.clip.asCard')}</button>
               </Show>
             </Match>
             <Match when={f.step() === 'error'}><Failed f={f} retryFrom="format" /></Match>
@@ -272,8 +275,8 @@ function ClipPopover(p: { s: ClipSession; anchor: DOMRect }) {
   const key = (e: KeyboardEvent) => {
     if (e.key === 'Escape') { e.preventDefault(); closeClip(); return; }
     if (e.key === ' ' && f.step() === 'edit') {
-      const t = e.target instanceof Element ? e.target : null;
-      if (t && (t.closest('input, textarea, [role="radio"]') || (t.tagName === 'BUTTON' && t.getAttribute('role') !== 'slider' && panel.contains(t)))) return;
+      const tg = e.target instanceof Element ? e.target : null;
+      if (tg && (tg.closest('input, textarea, [role="radio"]') || (tg.tagName === 'BUTTON' && tg.getAttribute('role') !== 'slider' && panel.contains(tg)))) return;
       e.preventDefault();
       f.togglePreview();
     }
@@ -294,12 +297,12 @@ function ClipPopover(p: { s: ClipSession; anchor: DOMRect }) {
     <Portal>
       <div style={`${th().vars}; font-family: var(--sans); color: var(--ink)`}>
         <div aria-hidden="true" style={`position: fixed; z-index: 69; left: ${p.anchor.left - 8}px; top: ${mid() - 14}px; width: ${p.anchor.width + 16}px; height: 28px; border-radius: 14px; box-shadow: 0 0 0 2px var(--c-accent), 0 8px 24px rgba(0,0,0,0.18); pointer-events: none`} />
-        <section ref={panel} role="dialog" aria-label="Share a clip" tabindex="-1"
+        <section ref={panel} role="dialog" aria-label={t('share.clip.title')} tabindex="-1"
           style={`position: fixed; z-index: 70; right: ${right()}px; top: ${top()}px; width: 520px; max-height: calc(100vh - 24px); box-sizing: border-box; padding: 18px 24px 22px; border-radius: 24px; background: ${th().pop}; box-shadow: 0 40px 90px -20px rgba(10,14,26,0.45), 0 0 0 1px var(--edge); outline: none; animation: ep-fade 0.15s ease-out`}>
           <div aria-hidden="true" style={`position: absolute; right: -9px; top: ${arrow()}px; width: 18px; height: 18px; transform: rotate(45deg); background: var(--card); box-shadow: 1px -1px 0 var(--edge)`} />
           <div style="display: flex; align-items: center; gap: 10px; height: 40px">
-            <h2 style="margin: 0; flex: 1; font-family: var(--serif); font-size: 23px; font-weight: 600; letter-spacing: -0.2px">{f.step() === 'error' ? 'Couldn’t make the clip' : 'Share a clip'}</h2>
-            <span style="font-size: 12px; color: var(--sub)">Esc to close</span>
+            <h2 style="margin: 0; flex: 1; font-family: var(--serif); font-size: 23px; font-weight: 600; letter-spacing: -0.2px">{f.step() === 'error' ? t('share.clip.failed') : t('share.clip.title')}</h2>
+            <span style="font-size: 12px; color: var(--sub)">{t('share.clip.escToClose')}</span>
             {closeBtn(32, 13)}
           </div>
           <Switch>
@@ -311,14 +314,14 @@ function ClipPopover(p: { s: ClipSession; anchor: DOMRect }) {
                 <ClipEditor s={p.s} clip={f.clip} setClip={f.setClip} w={472} clamp={2} previewing={previewing} ink={th().dark ? '#E8E2D9' : '#17151A'} />
               </div>
               <div style={`display: flex; align-items: center; gap: 12px; margin-top: 16px; ${f.step() === 'rendering' ? 'opacity: 0.45; pointer-events: none' : ''}`}>
-                <div role="radiogroup" aria-label="Format" style="flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 14px; background: var(--soft)">
+                <div role="radiogroup" aria-label={t('share.clip.format')} style="flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 14px; background: var(--soft)">
                   <For each={FORMATS}>{(x) => (
                     <button role="radio" aria-checked={f.format() === x.id ? 'true' : 'false'} onClick={() => f.setFormat(x.id)}
-                      style={`height: 36px; border: 0; border-radius: 10px; background: ${f.format() === x.id ? 'var(--card)' : 'transparent'}; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; box-shadow: ${f.format() === x.id ? '0 1px 3px rgba(0,0,0,0.12)' : 'none'}`}>{x.label}</button>
+                      style={`height: 36px; border: 0; border-radius: 10px; background: ${f.format() === x.id ? 'var(--card)' : 'transparent'}; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; box-shadow: ${f.format() === x.id ? '0 1px 3px rgba(0,0,0,0.12)' : 'none'}`}>{t(x.label)}</button>
                   )}</For>
                 </div>
-                <label title={f.hasTr() ? undefined : 'Needs a transcript'} style={`display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; cursor: ${f.capsAllowed() ? 'pointer' : 'default'}; height: 44px; opacity: ${f.capsAllowed() ? 1 : 0.45}`}>
-                  <input type="checkbox" checked={f.captions()} disabled={!f.capsAllowed()} onChange={(e) => f.setCaptions(e.currentTarget.checked)} style={`width: 18px; height: 18px; accent-color: ${th().accent}; margin: 0`} />Captions
+                <label title={f.hasTr() ? undefined : t('share.clip.captions.needsTranscript')} style={`display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; cursor: ${f.capsAllowed() ? 'pointer' : 'default'}; height: 44px; opacity: ${f.capsAllowed() ? 1 : 0.45}`}>
+                  <input type="checkbox" checked={f.captions()} disabled={!f.capsAllowed()} onChange={(e) => f.setCaptions(e.currentTarget.checked)} style={`width: 18px; height: 18px; accent-color: ${th().accent}; margin: 0`} />{t('share.clip.captions')}
                 </label>
               </div>
               <Show when={f.step() === 'rendering'} fallback={
@@ -327,11 +330,11 @@ function ClipPopover(p: { s: ClipSession; anchor: DOMRect }) {
                     <Show when={previewing()} fallback={<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M7 4.5v15l12-7.5z" /></svg>}>
                       <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.2" /><rect x="14" y="5" width="4" height="14" rx="1.2" /></svg>
                     </Show>
-                    {previewing() ? 'Pause' : 'Preview'}<span style="font-size: 12px; color: var(--sub); font-weight: 500">Space</span>
+                    {previewing() ? t('share.clip.pause') : t('share.clip.preview')}<span style="font-size: 12px; color: var(--sub); font-weight: 500">{t('share.clip.key.space')}</span>
                   </button>
                   <span style="flex: 1" />
-                  <button onClick={f.shareCard} title="Share the clip as a card with a link" style="height: 46px; padding: 0 18px; border-radius: 23px; border: 0; background: var(--soft); color: var(--ink); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer">Card…</button>
-                  <button onClick={() => void f.share('edit')} style="height: 46px; padding: 0 22px; border-radius: 23px; border: 0; background: var(--c-accent); color: var(--c-on); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 8px"><Icon size={16} d={SHARE_ICON} />Share…</button>
+                  <button onClick={f.shareCard} title={t('share.clip.cardTitle')} style="height: 46px; padding: 0 18px; border-radius: 23px; border: 0; background: var(--soft); color: var(--ink); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer">{t('share.clip.card')}</button>
+                  <button onClick={() => void f.share('edit')} style="height: 46px; padding: 0 22px; border-radius: 23px; border: 0; background: var(--c-accent); color: var(--c-on); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 8px"><Icon size={16} d={SHARE_ICON} />{t('share.clip.shareEllipsis')}</button>
                 </div>
               }><Rendering f={f} /></Show>
             </Match>
@@ -346,17 +349,17 @@ function ClipPopover(p: { s: ClipSession; anchor: DOMRect }) {
 
 /** The show's soundbites (podcast:soundbite), ready to share: tap one to take it. */
 function Suggestions(p: { s: ClipSession; f: { clip: () => Clip; setClip: (c: Clip) => void }; onPick?: () => void }) {
-  const len = (b: Clip) => `${Math.round(b.end - b.start)} s`;
+  const len = (b: Clip) => secs(Math.round(b.end - b.start));
   const on = (b: Clip) => Math.abs(p.f.clip().start - b.start) < 0.5 && Math.abs(p.f.clip().end - b.end) < 0.5;
   return (
     <Show when={p.s.bites.length}>
-      <div style="font-size: 12px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; color: var(--sub); margin: 6px 2px 8px">Suggested by the show</div>
+      <div style="font-size: 12px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; color: var(--sub); margin: 6px 2px 8px">{t('share.clip.suggested')}</div>
       <div class="hs" role="list" style="display: flex; gap: 8px; overflow-x: auto; margin-bottom: 6px; padding-bottom: 2px">
         <For each={p.s.bites}>{(b) => (
-          <button role="listitem" aria-pressed={on(b) ? 'true' : 'false'} aria-label={`${b.title || 'Soundbite'}, ${clockOf(b.start)}, ${len(b)}`}
+          <button role="listitem" aria-pressed={on(b) ? 'true' : 'false'} aria-label={t('share.clip.a11y.soundbite', { title: b.title || t('share.clip.soundbite'), time: clockOf(b.start), length: len(b) })}
             onClick={() => { p.f.setClip({ start: b.start, end: b.end }); p.onPick?.(); }}
             style={`flex-shrink: 0; max-width: 240px; min-height: 44px; padding: 8px 14px; border-radius: 14px; border: 0; cursor: pointer; font: inherit; text-align: left; background: ${on(b) ? 'var(--c-accent)' : 'var(--soft)'}; color: ${on(b) ? 'var(--c-on)' : 'var(--ink)'}`}>
-            <div class="ellipsis" style="font-size: 14px; font-weight: 600">{b.title || 'Soundbite'}</div>
+            <div class="ellipsis" style="font-size: 14px; font-weight: 600">{b.title || t('share.clip.soundbite')}</div>
             <div style="font-size: 12px; opacity: 0.75; font-variant-numeric: tabular-nums">{clockOf(b.start)} · {len(b)}</div>
           </button>
         )}</For>
@@ -391,7 +394,7 @@ export function ClipHost() {
 /** While the finger is still down after the long press: the bar, magnified,
  *  around the press (design canvas ClipSheet, press). Release opens the sheet. */
 function PressOverlay(p: { at: number }) {
-  const t = createMemo(() => tones(current()?.palette));
+  const tn = createMemo(() => tones(current()?.palette));
   const dur = () => length() || current()?.duration || 0;
   const from = () => Math.max(0, p.at - 92), to = () => Math.min(dur(), p.at + 112);
   const zp = createMemo(() => {
@@ -410,17 +413,17 @@ function PressOverlay(p: { at: number }) {
     <Portal>
       <div aria-hidden="true" style="position: fixed; inset: 0; z-index: 70; pointer-events: none">
         <div style="position: absolute; inset: 0; background: rgba(6,12,26,0.38); animation: ep-fade 0.15s ease-out" />
-        <div style={`position: absolute; left: 10px; right: 10px; bottom: calc(112px + var(--safe-bottom)); height: 128px; max-width: 540px; margin: 0 auto; border-radius: 26px; background: ${t().bg2}; box-shadow: 0 24px 50px -12px rgba(0,0,0,0.6), inset 0 0 0 1px rgba(255,255,255,0.07); color: ${t().ink}; animation: ep-fade 0.15s ease-out`}>
-          <div style={`position: absolute; left: 0; right: 0; top: 14px; text-align: center; font-size: 13px; font-weight: 600; color: ${t().sub}`}>Release to pick a clip</div>
+        <div style={`position: absolute; left: 10px; right: 10px; bottom: calc(112px + var(--safe-bottom)); height: 128px; max-width: 540px; margin: 0 auto; border-radius: 26px; background: ${tn().bg2}; box-shadow: 0 24px 50px -12px rgba(0,0,0,0.6), inset 0 0 0 1px rgba(255,255,255,0.07); color: ${tn().ink}; animation: ep-fade 0.15s ease-out`}>
+          <div style={`position: absolute; left: 0; right: 0; top: 14px; text-align: center; font-size: 13px; font-weight: 600; color: ${tn().sub}`}>{t('share.clip.release')}</div>
           <div style={`position: absolute; left: 0; right: 0; top: 38px; height: 72px; display: flex; justify-content: center`}>
             <div style={`position: relative; width: ${w}px; height: 72px`}>
-              <Waveform peaks={zp} progress={() => 1} w={w} h={72} lines={6} gap={2.6} ink={t().ink} head="transparent" played={0.5} unplayed={0.5} live={false} />
-              <div style={`position: absolute; left: ${pct(p.at - 4)}%; width: ${pct(p.at + 26) - pct(p.at - 4)}%; top: 0; height: 72px; border-radius: 10px; background: color-mix(in srgb, ${t().accent} 16%, transparent); box-shadow: inset 2px 0 0 ${t().accent}, inset -2px 0 0 ${t().accent}`} />
-              <div style={`position: absolute; left: calc(${pct(p.at)}% - 22px); top: 14px; width: 44px; height: 44px; border-radius: 22px; background: color-mix(in srgb, ${t().accent} 22%, transparent); box-shadow: 0 0 0 8px color-mix(in srgb, ${t().accent} 10%, transparent)`} />
+              <Waveform peaks={zp} progress={() => 1} w={w} h={72} lines={6} gap={2.6} ink={tn().ink} head="transparent" played={0.5} unplayed={0.5} live={false} />
+              <div style={`position: absolute; left: ${pct(p.at - 4)}%; width: ${pct(p.at + 26) - pct(p.at - 4)}%; top: 0; height: 72px; border-radius: 10px; background: color-mix(in srgb, ${tn().accent} 16%, transparent); box-shadow: inset 2px 0 0 ${tn().accent}, inset -2px 0 0 ${tn().accent}`} />
+              <div style={`position: absolute; left: calc(${pct(p.at)}% - 22px); top: 14px; width: 44px; height: 44px; border-radius: 22px; background: color-mix(in srgb, ${tn().accent} 22%, transparent); box-shadow: 0 0 0 8px color-mix(in srgb, ${tn().accent} 10%, transparent)`} />
             </div>
           </div>
-          <div style={`position: absolute; left: 14px; right: 14px; bottom: 10px; display: flex; justify-content: space-between; font-size: 11px; color: ${t().faint}; font-variant-numeric: tabular-nums`}>
-            <span>{mmss(from())}</span><span style={`color: ${t().accent}; font-weight: 700`}>{mmss(p.at)}</span><span>{mmss(to())}</span>
+          <div style={`position: absolute; left: 14px; right: 14px; bottom: 10px; display: flex; justify-content: space-between; font-size: 11px; color: ${tn().faint}; font-variant-numeric: tabular-nums`}>
+            <span>{mmss(from())}</span><span style={`color: ${tn().accent}; font-weight: 700`}>{mmss(p.at)}</span><span>{mmss(to())}</span>
           </div>
         </div>
       </div>

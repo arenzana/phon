@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Chapter, Episode, Show } from '../../api';
 import { duration } from '../../format';
+import { t, type PlainKey } from '../../i18n';
+import { date, list, shortDate, weekday } from '../../i18n/fmt';
 import { cadence } from '../../ui/shows';
 import type { Person } from './people';
 
@@ -15,9 +17,9 @@ export const art = (kind: 'episode' | 'show', id: number, px: number) => `/api/a
 /** "Today", "Wed", "12 Dec", "12 Dec 2025". */
 export function dayLabel(ms: number, now = new Date()): string {
   const d = new Date(ms), today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  if (ms >= today) return 'Today';
-  if (ms >= today - 6 * 86400000) return d.toLocaleDateString(undefined, { weekday: 'short' });
-  return d.toLocaleDateString(undefined, d.getFullYear() === now.getFullYear() ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' });
+  if (ms >= today) return t('episode.day.today');
+  if (ms >= today - 6 * 86400000) return weekday(d.getTime());
+  return shortDate(d.getTime(), now);
 }
 
 function numbers(ep: Episode): { season: number; seasonName: string; episode: string } {
@@ -30,20 +32,20 @@ function numbers(ep: Episode): { season: number; seasonName: string; episode: st
 /** "S3 E214", "E214", "S3" or ''. */
 export function shortNumber(ep: Episode): string {
   const { season, episode } = numbers(ep);
-  return [season ? 'S' + season : '', episode ? 'E' + episode : ''].filter(Boolean).join(' ');
+  return [season ? t('episode.number.season', { season }) : '', episode ? t('episode.number.episode', { episode }) : ''].filter(Boolean).join(' ');
 }
 
 /** The Details row about the season: [key, value] or null. */
 export function seasonRow(ep: Episode): [string, string] | null {
   const { season, seasonName, episode } = numbers(ep);
-  const s = seasonName || (season ? 'Season ' + season : '');
-  if (s && episode) return ['Season', `${s}, episode ${episode}`];
-  if (s) return ['Season', s];
-  if (episode) return ['Episode', 'Episode ' + episode];
+  const s = seasonName || (season ? t('episode.details.seasonN', { season }) : '');
+  if (s && episode) return [t('episode.details.season'), t('episode.details.seasonEpisode', { season: s, episode })];
+  if (s) return [t('episode.details.season'), s];
+  if (episode) return [t('episode.details.episode'), t('episode.details.episodeN', { episode })];
   return null;
 }
 
-export const published = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+export const published = (ms: number) => date(ms, { day: 'numeric', month: 'short', year: 'numeric' });
 
 /** "1 h 45 m (1 h 38 m without skips)", or just the length when nothing is skipped. */
 export function lengthText(total: number, chapters: Chapter[]): string {
@@ -51,26 +53,29 @@ export function lengthText(total: number, chapters: Chapter[]): string {
   let skipped = 0;
   for (const c of chapters) if (c.skip && c.end > c.start) skipped += Math.min(c.end, total) - Math.max(0, c.start);
   const full = duration(total), kept = duration(total - skipped);
-  return skipped >= 30 && kept !== full ? `${full} (${kept} without skips)` : full;
+  return skipped >= 30 && kept !== full ? t('episode.details.lengthKept', { full, kept }) : full;
 }
 
-const DAYS: Record<string, string> = { MO: 'Mondays', TU: 'Tuesdays', WE: 'Wednesdays', TH: 'Thursdays', FR: 'Fridays', SA: 'Saturdays', SU: 'Sundays' };
+// Weekdays as a habit ("on Fridays"): their own words, not DateTimeFormat names.
+const DAYS: Record<string, PlainKey> = { MO: 'episode.freq.day.mo', TU: 'episode.freq.day.tu', WE: 'episode.freq.day.we', TH: 'episode.freq.day.th', FR: 'episode.freq.day.fr', SA: 'episode.freq.day.sa', SU: 'episode.freq.day.su' };
+// The locale's list ("A, B and C"); English keeps its old look without the serial comma.
+const dayList = (items: string[]) => list(items).replace(/, (and [^,]*)$/, ' $1');
 
 /** "Weekly, Fridays" from podcast:updateFrequency; the gaps between recent episodes when the feed says nothing. */
 export function frequency(show: Show | undefined, recent: number[]): string {
   const u = show?.meta?.update_frequency;
-  if (u?.complete) return 'Complete';
+  if (u?.complete) return t('episode.freq.complete');
   const rule = str(u?.rrule);
   if (rule) {
     const f = /FREQ=(\w+)/i.exec(rule)?.[1]?.toUpperCase(), n = Number(/INTERVAL=(\d+)/i.exec(rule)?.[1] ?? 1);
-    const days = (/BYDAY=([\w,]+)/i.exec(rule)?.[1] ?? '').split(',').map((d) => DAYS[d.slice(-2).toUpperCase()]).filter(Boolean);
-    const on = days.length === 1 ? ', ' + days[0] : days.length > 1 && days.length < 5 ? ', ' + days.slice(0, -1).join(', ') + ' and ' + days[days.length - 1] : '';
-    let base = '';
-    if (f === 'DAILY') base = n === 1 ? (days.length >= 5 ? 'Weekdays' : 'Daily') : `Every ${n} days`;
-    else if (f === 'WEEKLY') base = n === 1 ? (days.length === 2 ? 'Twice a week' : days.length > 2 ? days.length + ' times a week' : 'Weekly') : n === 2 ? 'Every two weeks' : `Every ${n} weeks`;
-    else if (f === 'MONTHLY') base = n === 1 ? 'Monthly' : `Every ${n} months`;
-    else if (f === 'YEARLY') base = 'Yearly';
-    if (base) return base === 'Weekdays' ? base : base + on;
+    const days = (/BYDAY=([\w,]+)/i.exec(rule)?.[1] ?? '').split(',').map((d) => DAYS[d.slice(-2).toUpperCase()]).filter(Boolean).map((k) => t(k));
+    const on = days.length >= 1 && days.length < 5 ? dayList(days) : '';
+    let base = '', weekdays = false;
+    if (f === 'DAILY') { weekdays = n === 1 && days.length >= 5; base = n === 1 ? (weekdays ? t('show.freq.weekdays') : t('show.freq.daily')) : t('episode.freq.everyNDays', { n }); }
+    else if (f === 'WEEKLY') base = n === 1 ? (days.length === 2 ? t('show.freq.twiceAWeek') : days.length > 2 ? t('episode.freq.timesAWeek', { n: days.length }) : t('show.freq.weekly')) : n === 2 ? t('show.freq.everyTwoWeeks') : t('episode.freq.everyNWeeks', { n });
+    else if (f === 'MONTHLY') base = n === 1 ? t('show.freq.monthly') : t('episode.freq.everyNMonths', { n });
+    else if (f === 'YEARLY') base = t('episode.freq.yearly');
+    if (base) return weekdays || !on ? base : t('episode.freq.onDays', { base, days: on });
   }
   return show?.frequency?.label || str(u?.text) || cadence(recent);
 }
@@ -79,7 +84,7 @@ export function frequency(show: Show | undefined, recent: number[]): string {
 export function license(ep: Episode, show: Show | undefined): { text: string; url: string } | null {
   const l = ep.meta?.license ?? show?.meta?.license;
   const text = str(l?.id), url = safeUrl(l?.url);
-  return text || url ? { text: text || 'Licence', url } : null;
+  return text || url ? { text: text || t('episode.details.license'), url } : null;
 }
 
 export function safeUrl(raw: unknown): string {
@@ -118,7 +123,7 @@ export function places(ep: Episode, show: Show | undefined): Place[] {
       const creator = str(l?.rel).toLowerCase() === 'creator';
       out.push({
         name: full ? shortPlace(full) : `${lat.toFixed(3)}, ${lon.toFixed(3)}`, full: full || `${lat}, ${lon}`,
-        sub: creator ? (own ? 'Where the episode was recorded' : 'Where the show is recorded') : 'Mentioned',
+        sub: creator ? (own ? t('episode.places.recordedEpisode') : t('episode.places.recordedShow')) : t('episode.places.mentioned'),
         lat: has ? lat : undefined, lon: has ? lon : undefined, href: osmLink(l ?? {}, full),
       });
     }
@@ -183,7 +188,7 @@ export function contentLinks(meta: Record<string, any> | undefined): Link[] {
     const url = safeUrl(c?.url);
     if (!url || out.some((x) => x.url === url)) continue;
     const host = new URL(url).hostname.replace(/^www\./, '');
-    const fallback = /(^|\.)(youtube\.com|youtu\.be)$/.test(host) ? 'Watch on YouTube' : /(^|\.)vimeo\.com$/.test(host) ? 'Watch on Vimeo' : 'Read the article';
+    const fallback = /(^|\.)(youtube\.com|youtu\.be)$/.test(host) ? t('episode.links.watchOn', { site: 'YouTube' }) : /(^|\.)vimeo\.com$/.test(host) ? t('episode.links.watchOn', { site: 'Vimeo' }) : t('episode.links.article');
     out.push({ url, text: str(c?.text) || fallback });
   }
   return out;
@@ -191,7 +196,7 @@ export function contentLinks(meta: Record<string, any> | undefined): Link[] {
 
 /** The show's podcast:trailer entries that have audio, with their index (the server's /trailers/{n}). */
 export function trailers(show: Show | undefined): { n: number; title: string }[] {
-  return arr(show?.meta?.trailers).map((t, n) => ({ n, title: str(t?.title) || 'Trailer', ok: !!safeUrl(t?.url) })).filter((t) => t.ok).map(({ n, title }) => ({ n, title }));
+  return arr(show?.meta?.trailers).map((tr, n) => ({ n, title: str(tr?.title) || t('episode.trailers.untitled'), ok: !!safeUrl(tr?.url) })).filter((x) => x.ok).map(({ n, title }) => ({ n, title }));
 }
 
 export interface Bite { start: number; duration: number; title: string }

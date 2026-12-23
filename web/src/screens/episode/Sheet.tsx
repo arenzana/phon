@@ -2,6 +2,7 @@
 import { createSignal, onCleanup, onSettled } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { Portal } from '@solidjs/web';
+import { t } from '../../i18n';
 
 let opened = 0;
 
@@ -98,7 +99,7 @@ export function Sheet(p: { label: string; onClose: () => void; children: JSX.Ele
             aria-hidden="true" style="position: absolute; left: 50%; top: 0; width: 120px; height: 24px; margin-left: -60px; display: flex; align-items: center; justify-content: center; cursor: grab; touch-action: none">
             <div style="width: 36px; height: 5px; border-radius: 3px; background: var(--soft2)" />
           </div>
-          <button aria-label="Close" onClick={dismiss}
+          <button aria-label={t('common.close')} onClick={dismiss}
             style="position: absolute; right: -4px; top: -2px; width: 32px; height: 32px; border-radius: 16px; border: 0; background: var(--soft); color: var(--ink); display: flex; align-items: center; justify-content: center; padding: 0; cursor: pointer">
             <svg style="width: 13px; height: 13px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>

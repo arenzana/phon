@@ -21,25 +21,7 @@ export interface Connection {
 export const DOWNLOAD_KEY = 'wilco.cellular.download';
 export const STREAM_KEY = 'wilco.cellular.stream';
 
-// The native app's strings, word for word (its String Catalog keys are the
-// English text), for localization.
-export const T = {
-  group: 'Cellular data',
-  downloadSetting: 'Download on cellular',
-  downloadFooter: 'When off, downloads wait for Wi-Fi',
-  streamSetting: 'Stream on cellular',
-  streamFooter: 'When off, streaming needs Wi-Fi',
-  waiting: 'Waiting for Wi-Fi',
-  askTitle: 'Download now over cellular?',
-  askMessage: 'Download on cellular is off in Settings. This episode can download now over cellular, or wait for Wi-Fi.',
-  askDownload: 'Download',
-  askWait: 'Wait for Wi-Fi',
-  streamOff: 'Streaming over cellular is off',
-  streamMessage: "This episode isn't downloaded, and Stream on cellular is off in Settings. Play anyway streams this episode over cellular.",
-  playAnyway: 'Play anyway',
-  settings: 'Settings',
-  notNow: 'Not now',
-};
+// Its strings are in the catalog (i18n/en/cellular.ts), word for word the native app's.
 
 // ---- the decisions (pure, for tests) ----
 

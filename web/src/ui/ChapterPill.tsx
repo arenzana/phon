@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { Show } from 'solid-js';
 import { canNextChapter, currentChapter, hasChapters, nextChapter, previousChapter } from '../player';
+import { t } from '../i18n';
 
 const Chevron = (p: { d: string; small?: boolean }) => (
   <svg style={p.small ? 'width: 14px; height: 14px' : 'width: 16px; height: 16px'} viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d={p.d} /></svg>
@@ -25,14 +26,14 @@ export function ChapterPill(p: { fallback?: () => string; title: () => string; l
         <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{p.fallback?.() ?? ''}</span>
       </span>}>
       <div style="min-width: 0; display: flex; align-items: center; justify-content: center">
-        <button aria-label="Previous chapter" title="Previous chapter (Shift+Left)" onClick={previousChapter} style={btn}><Chevron d="M15 5l-7 7 7 7" small={p.compact} /></button>
+        <button aria-label={t('player.chapters.previous')} title={t('player.chapters.previousHint')} onClick={previousChapter} style={btn}><Chevron d="M15 5l-7 7 7 7" small={p.compact} /></button>
         <a href={p.href} onClick={p.onOpen} aria-current={p.current ? 'page' : undefined} aria-label={p.label}
           style={`min-width: 0; ${h}; display: flex; align-items: center; text-decoration: none; color: var(--p-ink); ${fs()}; font-weight: 600`}>
           <Show when={currentChapter()?.id ?? 0} keyed>
             {(_id) => <span class="fx-fade" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{p.title()}</span>}
           </Show>
         </a>
-        <button aria-label="Next chapter" title="Next chapter (Shift+Right)" onClick={nextChapter} disabled={!canNextChapter()}
+        <button aria-label={t('player.chapters.next')} title={t('player.chapters.nextHint')} onClick={nextChapter} disabled={!canNextChapter()}
           style={btn + (canNextChapter() ? '' : '; opacity: 0.35; cursor: default')}><Chevron d="M9 5l7 7-7 7" small={p.compact} /></button>
       </div>
     </Show>

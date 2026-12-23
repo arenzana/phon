@@ -3,6 +3,7 @@ import { For, Show } from 'solid-js';
 import { createRequest } from '../../request';
 import { del, get, type Voice } from '../../api';
 import { Group, Page, SubHeader, failed } from './parts';
+import { t } from '../../i18n';
 
 // Settings › Speakers › Voices: the voices your names taught Phon, by show
 // (voice matching, api.md "Voice matching"). Forgetting one stops naming
@@ -25,12 +26,12 @@ export function Voices() {
   };
   return (
     <Page>
-      <SubHeader title="Voices" />
+      <SubHeader title={t('settings.voices.title')} />
       <div style="font-size: 14px; color: var(--sub); line-height: 1.45; margin: 0 4px 16px">
-        When you name a speaker in a transcript, Phon learns their voice on that show and names them in its other episodes ("by voice"). Voices are kept on this server, for you only. Forget one to stop it; the names you gave stay.
+        {t('settings.voices.intro')}
       </div>
       <Show when={voices.latest !== undefined}>
-        <For each={shows()} fallback={<div class="box"><div class="row" style="color: var(--faint)">None yet. Name a speaker in a transcript to start.</div></div>}>
+        <For each={shows()} fallback={<div class="box"><div class="row" style="color: var(--faint)">{t('settings.voices.empty')}</div></div>}>
           {(sh) => (
             <>
               <Group>{sh.title}</Group>
@@ -41,11 +42,11 @@ export function Voices() {
                       <div style="flex: 1; min-width: 0">
                         <div class="ellipsis">{v.name}</div>
                         <div style="font-size: 13px; color: var(--sub); margin-top: 2px">
-                          {v.ready ? `From ${v.episodes} episode${v.episodes === 1 ? '' : 's'}` : 'Learning: the episode needs speaker labels'}
+                          {v.ready ? t('settings.voices.from', { n: v.episodes }) : t('settings.voices.learning')}
                         </div>
                       </div>
-                      <button aria-label={'Forget the voice of ' + v.name} onClick={() => forget(v)}
-                        style="border: 0; background: none; font: inherit; color: var(--accent-text); font-weight: 600; cursor: pointer">Forget</button>
+                      <button aria-label={t('settings.voices.a11y.forget', { name: v.name })} onClick={() => forget(v)}
+                        style="border: 0; background: none; font: inherit; color: var(--accent-text); font-weight: 600; cursor: pointer">{t('settings.voices.forget')}</button>
                     </div>
                   )}
                 </For>

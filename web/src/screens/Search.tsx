@@ -7,6 +7,7 @@ import { Stroke, PLUS } from '../ui/icons';
 import { showArt } from '../ui/shows';
 import { ShowTiles, previewHref } from '../ui/ShowTiles';
 import { TitleOrnament } from '../ui/TitleOrnament';
+import { t } from '../i18n';
 
 const RECENT = 'wilco.search.recent';
 const CHEVRON = 'M9 5l7 7-7 7';
@@ -55,7 +56,7 @@ export function Search() {
     const id = (r as DirectoryShow).show_id;
     return (id ? library().find((s) => s.id === id) : undefined) ?? followed(r.title);
   };
-  const via = (d: DirectoryShow) => { const b = d.recommended_by ?? []; return b.length ? 'via ' + b[0].title + (b.length > 1 ? ' +' + (b.length - 1) : '') : ''; };
+  const via = (d: DirectoryShow) => { const b = d.recommended_by ?? []; return b.length ? (b.length > 1 ? t('search.viaMore', { show: b[0].title, n: b.length - 1 }) : t('search.via', { show: b[0].title })) : ''; };
 
   const remember = (text: string) => {
     const t = text.trim();
@@ -67,17 +68,17 @@ export function Search() {
   const clearRecent = () => { setRecent([]); localStorage.removeItem(RECENT); };
 
   const run = async (text: string, keep = false) => {
-    const t = text.trim(), n = ++asked;
-    if (!t || feedURL(t)) { setResults(null); setSearched(''); return; }
+    const q0 = text.trim(), n = ++asked;
+    if (!q0 || feedURL(q0)) { setResults(null); setSearched(''); return; }
     try {
-      const r = await get<SearchResult[]>('/api/search?q=' + encodeURIComponent(t));
+      const r = await get<SearchResult[]>('/api/search?q=' + encodeURIComponent(q0));
       if (n !== asked) return;
-      setResults(r ?? []); setSearched(t);
-      if (keep) remember(t);
+      setResults(r ?? []); setSearched(q0);
+      if (keep) remember(q0);
     } catch {
       if (n !== asked) return;
-      setResults([]); setSearched(t);
-      if (!online()) showToast({ text: 'You are offline' });
+      setResults([]); setSearched(q0);
+      if (!online()) showToast({ text: t('common.error.offline') });
     }
   };
   const typed = (text: string) => {
@@ -95,11 +96,11 @@ export function Search() {
     try {
       const sh = await post<ShowT>('/api/subscriptions', { feed_url: url });
       setLibrary((lib) => [...lib.filter((s) => s.id !== sh.id), sh]);
-      showToast({ text: 'Subscribed' });
+      showToast({ text: t('search.toast.subscribed') });
       if (open) navigate('/library/' + sh.id);
       refresh();
     } catch (e: any) {
-      showToast({ text: !online() ? 'You are offline' : e?.status === 400 ? 'That is not a podcast feed' : 'That did not work' });
+      showToast({ text: !online() ? t('common.error.offline') : e?.status === 400 ? t('search.toast.notFeed') : t('common.error.failed') });
     } finally { setAdding(''); }
   };
   const submit = (ev: Event) => {
@@ -132,10 +133,10 @@ export function Search() {
     if (!f) return;
     try {
       const r = await api<{ added: number; skipped: string[] }>('POST', '/api/opml', undefined, f);
-      showToast({ text: r.added === 1 ? 'Added 1 show' : `Added ${r.added} shows` });
+      showToast({ text: t('search.toast.added', { n: r.added }) });
       refresh();
     } catch (e: any) {
-      showToast({ text: !online() ? 'You are offline' : e?.status === 400 ? 'That is not an OPML file' : 'That did not work' });
+      showToast({ text: !online() ? t('common.error.offline') : e?.status === 400 ? t('search.toast.notOpml') : t('common.error.failed') });
     }
   };
 
@@ -161,7 +162,7 @@ export function Search() {
   const Result = (p: { r: SearchResult | DirectoryShow }) => {
     const r = p.r;
     const have = () => subscribed(r);
-    const meta = () => (r.episodes ? r.episodes + (r.episodes === 1 ? ' episode' : ' episodes') : '');
+    const meta = () => (r.episodes ? t('search.episodeCount', { n: r.episodes }) : '');
     const body = () => (
       <>
         <img src={have() ? showArt(have()!.id, 128) : r.image_url} alt="" loading="lazy" style="width: 64px; height: 64px; border-radius: 14px; object-fit: cover; flex-shrink: 0; background: var(--soft)" />
@@ -176,7 +177,7 @@ export function Search() {
       <Show when={have()} fallback={
         <div data-show="new" style="background: var(--card); border-radius: 22px; padding: 14px 10px 14px 14px; display: flex; gap: 14px; align-items: center">
           <a {...link(previewHref(r.feed_url))} aria-label={r.title} style="flex: 1; min-width: 0; display: flex; gap: 14px; align-items: center; text-decoration: none; color: inherit">{body()}</a>
-          <button class="rb acc" aria-label={'Subscribe to ' + r.title} disabled={!!adding()} onClick={() => subscribe(r.feed_url)}
+          <button class="rb acc" aria-label={t('search.a11y.subscribe', { title: r.title })} disabled={!!adding()} onClick={() => subscribe(r.feed_url)}
             style={{ width: '44px', height: '44px', 'border-radius': '22px', background: 'var(--accent)', color: 'var(--on-accent)', opacity: adding() === r.feed_url ? 0.6 : 1 }}>
             <Stroke d={PLUS} size={18} width={2.4} join={false} />
           </button>
@@ -196,14 +197,14 @@ export function Search() {
     <div class="screen">
       <TitleOrnament tab="search" />
       <div style="display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 8px 4px 4px">
-        <h1 class="serif" style="font-size: 26px; letter-spacing: -0.3px; line-height: 1.1">Search</h1>
+        <h1 class="serif" style="font-size: 26px; letter-spacing: -0.3px; line-height: 1.1">{t('search.title')}</h1>
       </div>
 
       <form role="search" onSubmit={submit}>
         <label style="margin-top: 16px; height: 56px; border-radius: 28px; background: var(--card); border: 0; display: flex; align-items: center; gap: 10px; padding: 0 18px; box-shadow: 0 2px 8px rgba(28,26,23,0.05)">
           <svg style="width: 22px; height: 22px; color: var(--ink); flex-shrink: 0" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M17.5 11a6.5 6.5 0 1 1-13 0a6.5 6.5 0 1 1 13 0zM16 16l4.5 4.5" /></svg>
-          <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Search podcasts</span>
-          <input ref={input} class="q" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Podcasts, episodes, people or feed URL"
+          <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">{t('search.a11y.field')}</span>
+          <input ref={input} class="q" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder={t('search.placeholder')}
             value={q()} onInput={(ev) => typed(ev.currentTarget.value)} onPaste={pasted}
             style="flex: 1; min-width: 0; border: 0; outline: none; background: none; font: inherit; font-size: 17px; color: var(--ink); text-overflow: ellipsis" />
         </label>
@@ -212,16 +213,16 @@ export function Search() {
       <Show when={!showing()}>
         <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 14px">
           <button style={smallBtn} onClick={byURL} disabled={!!adding()}>
-            <svg style="width: 18px; height: 18px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="var(--accent-text)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></svg>Add by feed URL</button>
+            <svg style="width: 18px; height: 18px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="var(--accent-text)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></svg>{t('search.addByUrl')}</button>
           <button style={smallBtn} onClick={() => file.click()}>
-            <svg style="width: 18px; height: 18px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="var(--accent-text)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14" /></svg>Import OPML</button>
+            <svg style="width: 18px; height: 18px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="var(--accent-text)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14" /></svg>{t('search.importOpml')}</button>
           <input ref={file} type="file" accept=".opml,.xml,text/xml,text/x-opml,application/xml" hidden onChange={importOPML} />
         </div>
 
         <Show when={recent().length}>
           <div style="display: flex; align-items: baseline; justify-content: space-between; margin: 28px 8px 10px">
-            <div style={label}>Recent</div>
-            <button onClick={clearRecent} style="background: none; border: 0; font: inherit; font-size: 17px; color: var(--accent-text); cursor: pointer; height: 44px">Clear</button>
+            <div style={label}>{t('search.recent')}</div>
+            <button onClick={clearRecent} style="background: none; border: 0; font: inherit; font-size: 17px; color: var(--accent-text); cursor: pointer; height: 44px">{t('search.recent.clear')}</button>
           </div>
           <div style="background: var(--card); border-radius: 22px; overflow: hidden">
             <For each={recent()}>
@@ -237,14 +238,14 @@ export function Search() {
         </Show>
 
         <Show when={recs().length}>
-          <div style={'margin: 28px 8px 10px; ' + label}>Recommended by your shows</div>
+          <div style={'margin: 28px 8px 10px; ' + label}>{t('search.recommended')}</div>
           <ShowTiles list={recs()} sub={via} />
         </Show>
 
         <Show when={trending().length}>
           <button onClick={() => setAllTrending(!allTrending())} aria-expanded={allTrending() ? 'true' : 'false'}
             style={'display: flex; align-items: center; gap: 6px; margin: 28px 8px 10px; padding: 0; height: 20px; border: 0; background: none; cursor: pointer; ' + label}>
-            Trending
+            {t('search.trending')}
             <svg style={`width: 16px; height: 16px; color: var(--sub); transition: transform 0.2s; transform: rotate(${allTrending() ? 90 : 0}deg)`} viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d={CHEVRON} /></svg>
           </button>
           <div style="display: flex; flex-direction: column; gap: 10px">
@@ -257,7 +258,7 @@ export function Search() {
         <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 18px">
           <For each={results()}>{(r) => <Result r={r} />}</For>
           <Show when={results()!.length === 0 && searched()}>
-            <div style="text-align: center; color: var(--sub); font-size: 15px; padding: 24px">Nothing found.</div>
+            <div style="text-align: center; color: var(--sub); font-size: 15px; padding: 24px">{t('search.empty')}</div>
           </Show>
         </div>
       </Show>

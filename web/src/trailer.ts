@@ -4,6 +4,7 @@
 import { createEffect, createRoot, createSignal } from 'solid-js';
 import { pause, playing } from './player';
 import { showToast } from './state';
+import { t } from './i18n';
 
 let el: HTMLAudioElement | undefined;
 const [playingTrailer, setPlaying] = createSignal('');
@@ -16,7 +17,7 @@ export function toggleTrailer(showId: number, n: number) {
   el?.pause();
   el = new Audio(`/api/shows/${showId}/trailers/${n}`);
   el.onended = () => setPlaying('');
-  el.onerror = () => { setPlaying(''); showToast({ text: 'The trailer is not available' }); };
+  el.onerror = () => { setPlaying(''); showToast({ text: t('show.trailer.unavailable') }); };
   setPlaying(key);
   el.play().catch(() => setPlaying(''));
 }

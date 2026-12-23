@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { t } from '../i18n';
 import { get, post, api } from '../api';
 import { closeIfLoaded } from '../player';
 import { ask } from '../ui/Ask';
-import { T as CELL } from '../cellular';
 import { downloads, downloadOf, isDownloaded, download, downloadByHand, waitingForWifi, removeByUser, autoDownload, downloadedBytes, persist, loadDownloads, pause, resume } from '../downloads';
 import { debug } from '../debuglog';
 import type { Platform, Permission } from './index';
@@ -31,7 +31,7 @@ export const webPlatform: Platform = {
     background: false, // Background Fetch is off (downloads.ts)
     start: async (ep) => {
       await persist();
-      return downloadByHand(ep, () => ask({ title: CELL.askTitle, message: CELL.askMessage, primary: { label: CELL.askDownload, value: 'now' as const }, secondary: { label: CELL.askWait, value: 'wifi' as const } }));
+      return downloadByHand(ep, () => ask({ title: t('cellular.askTitle'), message: t('cellular.askMessage'), primary: { label: t('cellular.askDownload'), value: 'now' as const }, secondary: { label: t('cellular.askWait'), value: 'wifi' as const } }));
     },
     pause,
     resume,

@@ -11,6 +11,7 @@ import type { Episode, TranscriptSegment } from '../api';
 import { showToast } from '../state';
 import { openClip } from '../clipshare';
 import { epOf, openShare, quoteFrom, type Quote, type QuotePoint } from '../share';
+import { t } from '../i18n';
 
 /** Where a selection boundary falls: the line and the offset in its text. */
 function pointOf(box: HTMLElement, node: Node, offset: number): QuotePoint | null {
@@ -76,7 +77,7 @@ export function QuoteBar(p: { box: () => HTMLElement | undefined; segs: () => Tr
 
   const done = () => { window.getSelection()?.removeAllRanges(); setSel(null); };
   const copy = async (q: Quote) => {
-    try { await navigator.clipboard.writeText(q.full); showToast({ text: 'Copied' }); } catch { showToast({ text: 'That did not work' }); }
+    try { await navigator.clipboard.writeText(q.full); showToast({ text: t('share.quote.copied') }); } catch { showToast({ text: t('common.error.failed') }); }
     done();
   };
   const share = (q: Quote) => {
@@ -94,15 +95,15 @@ export function QuoteBar(p: { box: () => HTMLElement | undefined; segs: () => Tr
     <Show when={sel()}>
       {(s) => (
         <Portal>
-          <div role="toolbar" aria-label="Selected text" onPointerDown={keep} onMouseDown={keep}
+          <div role="toolbar" aria-label={t('share.quote.a11y.toolbar')} onPointerDown={keep} onMouseDown={keep}
             style={`position: fixed; z-index: 75; left: ${s().x}px; top: ${s().y}px; transform: translateX(-50%); height: 42px; border-radius: 12px; overflow: hidden; background: #17151A; display: flex; align-items: center; box-shadow: 0 12px 30px -10px rgba(23,21,26,0.5), 0 0 0 1px rgba(251,249,246,0.08); font-family: var(--sans); animation: ep-fade 0.12s ease-out`}>
-            <button style={seg} onClick={() => void copy(s().q)}>Copy</button>
+            <button style={seg} onClick={() => void copy(s().q)}>{t('common.copy')}</button>
             {rule}
             <button class="acc" style={seg + '; background: var(--accent); color: var(--on-accent); box-shadow: inset 0 0 0 1.5px rgba(251,249,246,0.6); outline: none'} onClick={() => share(s().q)}
-              aria-label={`Share quote: ${s().q.text}`}>Share quote</button>
+              aria-label={t('share.quote.a11y.share', { quote: s().q.text })}>{t('share.quote.share')}</button>
             <Show when={p.ep()?.has_audio}>
               {rule}
-              <button style={seg} onClick={() => clip(s().q)}>Make a clip</button>
+              <button style={seg} onClick={() => clip(s().q)}>{t('share.quote.clip')}</button>
             </Show>
           </div>
         </Portal>

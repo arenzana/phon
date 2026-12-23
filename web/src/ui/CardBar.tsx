@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { Show, createEffect, createSignal, onCleanup } from 'solid-js';
 import { downloadInfo, progressOf } from './DownloadGlyph';
+import { t } from '../i18n';
+import { pct } from '../i18n/fmt';
 
 // Download progress on an episode card (Queue, Inbox, show page, Downloads):
 // a thin bar along the card's top edge, full width, following its corners.
@@ -13,16 +15,16 @@ export function CardBar(p: { id: number }) {
   const d = () => downloadInfo(p.id);
   const state = () => d()?.state;
   const [fading, setFading] = createSignal(false);
-  let t: number | undefined;
+  let timer: number | undefined;
   createEffect(state, (now, prev) => {
-    if (now === 'done' && prev && prev !== 'done' && prev !== 'failed') { setFading(true); clearTimeout(t); t = window.setTimeout(() => setFading(false), 900); }
+    if (now === 'done' && prev && prev !== 'done' && prev !== 'failed') { setFading(true); clearTimeout(timer); timer = window.setTimeout(() => setFading(false), 900); }
     else if (now !== 'done') setFading(false);
   });
-  onCleanup(() => clearTimeout(t));
+  onCleanup(() => clearTimeout(timer));
   const dashed = () => state() === 'queued' || state() === 'preparing';
   const solid = () => state() === 'downloading' || state() === 'paused';
   const dim = () => state() === 'paused' || !!d()?.stalled;
-  const label = () => (dashed() ? (state() === 'preparing' ? 'Preparing download' : 'Waiting to download') : 'Downloading');
+  const label = () => (dashed() ? (state() === 'preparing' ? t('downloads.bar.preparing') : t('downloads.bar.waiting')) : t('downloads.bar.downloading'));
   return (
     <Show when={dashed() || solid() || fading()}>
       <div aria-hidden="true" class="fx-fade" style="position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; z-index: 1">
@@ -44,8 +46,9 @@ export function CardBar(p: { id: number }) {
 export function downloadNote(id: number): string {
   const d = downloadInfo(id);
   if (!d) return '';
-  if (d.state === 'downloading') return d.stalled ? 'Retrying' : `${Math.round(progressOf(d) * 100)}%`;
-  return { queued: 'Waiting', preparing: 'Preparing', paused: 'Paused', failed: 'Download failed', done: '' }[d.state] ?? '';
+  if (d.state === 'downloading') return d.stalled ? t('downloads.note.retrying') : pct(Math.round(progressOf(d) * 100));
+  if (d.state === 'done') return '';
+  return { queued: t('downloads.note.waiting'), preparing: t('downloads.note.preparing'), paused: t('downloads.note.paused'), failed: t('downloads.note.failed') }[d.state] ?? '';
 }
 
 /** The meta line with the download note in front: "Preparing · 3 Dec · 1 h 12 min". */

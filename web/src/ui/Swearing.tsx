@@ -3,6 +3,7 @@ import { markFade } from './fx';
 import { Show } from 'solid-js';
 import type { Episode } from '../api';
 import { effective } from '../screens/player/cleanup';
+import { t } from '../i18n';
 
 /**
  * The small muted mark after an episode title when its transcript has
@@ -13,7 +14,7 @@ export function Swearing(p: { e: Episode }) {
   const n = () => p.e.profanity_count ?? 0;
   const label = () => {
     const mode = effective(p.e.show_id).bleep;
-    return `Swearing · ${n()} ${n() === 1 ? 'time' : 'times'}` + (mode === 'mute' || mode === 'bleep' ? ' · bleeped' : '');
+    return mode === 'mute' || mode === 'bleep' ? t('player.swearing.bleeped', { n: n() }) : t('player.swearing', { n: n() });
   };
   return (
     <Show when={n() > 0}>

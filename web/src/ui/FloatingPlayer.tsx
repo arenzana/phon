@@ -20,6 +20,7 @@ import { Stroke, CROSS } from './icons';
 import { Waveform } from './Waveform';
 import { peaks } from '../waveform';
 import { PlayPause, SkipButton } from './controls';
+import { t, type PlainKey } from '../i18n';
 
 // Wide windows: the player as a floating card beside the content (option C).
 // design canvas PhonNav (nav "float") and the spec on PhonNavOptions.dc.html:
@@ -80,9 +81,9 @@ function SegBar() {
     return list.length ? list[list.length - 1].end : 0;
   };
   return (
-    <div role="slider" tabindex="0" aria-label="Position" aria-valuemin={0} aria-valuemax={Math.round(length())} aria-valuenow={Math.round(shown())}
-      aria-valuetext={`${clock(shown())} of ${clock(length())}`}
-      data-clip-anchor aria-keyshortcuts="C" aria-description="Hold, or press C, to share a clip"
+    <div role="slider" tabindex="0" aria-label={t('player.a11y.position')} aria-valuemin={0} aria-valuemax={Math.round(length())} aria-valuenow={Math.round(shown())}
+      aria-valuetext={t('player.a11y.positionValue', { at: clock(shown()), total: clock(length()) })}
+      data-clip-anchor aria-keyshortcuts="C" aria-description={t('player.a11y.clipHint')}
       onPointerDown={(e) => { if (!length() || e.button !== 0) return; e.stopPropagation(); try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* */ } press.down(e); setDrag(at(e.clientX)); }}
       onPointerMove={(e) => { if (!press.move(e)) { setDrag(null); return; } if (drag() !== null) setDrag(at(e.clientX)); }}
       onPointerUp={() => { if (press.up()) { setDrag(null); return; } const t = drag(); if (t !== null) { seekTo(t); setDrag(null); } }}
@@ -112,7 +113,7 @@ function Art(props: { size: number; radius: number }) {
     <img class="fp-art" src={src} alt="" style={`border-radius: ${props.radius}px; opacity: ${on ? 1 : 0}; filter: blur(${on ? 0 : 10}px); transform: scale(${on ? 1 : 1.06})`} />
   );
   return (
-    <button onClick={() => ch() && setShowArt(!showArt())} aria-label={ch() ? (showArt() ? 'Show chapter art' : 'Show podcast art') : 'Artwork'}
+    <button onClick={() => ch() && setShowArt(!showArt())} aria-label={ch() ? (showArt() ? t('player.a11y.showChapterArt') : t('player.a11y.showPodcastArt')) : t('player.a11y.artwork')}
       style={`border: 0; padding: 0; background: none; cursor: ${ch() ? 'pointer' : 'default'}; border-radius: ${props.radius}px; flex-shrink: 0; display: block`}>
       <span style={`position: relative; display: block; width: ${props.size}px; height: ${props.size}px; border-radius: ${props.radius}px; transition: width .2s, height .2s`}>
         {img(episodeArt(current()!.id, props.size * 2), sa())}
@@ -133,13 +134,13 @@ function Transport() {
           <svg style="width: 20px; height: 20px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-1M8 21l4-5 4 5z" /></svg>
         </button>
       </Show>
-      <SkipButton dir="back" seconds={skipBackSeconds} onClick={back15} label={`Back ${skipBackSeconds()} seconds`} size={26} style={btn} />
-      <button aria-label={playing() ? 'Pause' : 'Play'} onClick={toggleCurrent} class={'acc' + (audioState() === 'preparing' || (buffering() && playing()) ? ' p-wait' : '')}
+      <SkipButton dir="back" seconds={skipBackSeconds} onClick={back15} label={t('player.a11y.skipBack', { n: skipBackSeconds() })} size={26} style={btn} />
+      <button aria-label={playing() ? t('player.a11y.pause') : t('player.a11y.play')} onClick={toggleCurrent} class={'acc' + (audioState() === 'preparing' || (buffering() && playing()) ? ' p-wait' : '')}
         style="width: 62px; height: 62px; border-radius: 50%; border: 0; background: var(--accent); color: var(--on-accent); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0">
         <PlayPause playing={playing} size={24} />
       </button>
-      <SkipButton dir="ahead" seconds={skipForwardSeconds} onClick={forward30} label={`Forward ${skipForwardSeconds()} seconds`} size={26} style={btn} />
-      <a {...link('/player/audio')} aria-label="Sound, speed and sleep" style={btn + '; color: var(--sub)'}>
+      <SkipButton dir="ahead" seconds={skipForwardSeconds} onClick={forward30} label={t('player.a11y.skipForward', { n: skipForwardSeconds() })} size={26} style={btn} />
+      <a {...link('/player/audio')} aria-label={t('player.a11y.sound')} style={btn + '; color: var(--sub)'}>
         <svg style="width: 20px; height: 20px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20v-6M5 10V4M12 20v-8M12 8V4M19 20v-4M19 12V4M3 14h4M10 8h4M17 16h4" /></svg>
       </a>
     </div>
@@ -149,7 +150,7 @@ function Transport() {
 function UpNext() {
   const next = () => queue().filter((e) => e.id !== current()?.id).slice(0, 30);
   return (
-    <Show when={next().length} fallback={<p style="margin: 8px 2px; font-size: 15px; color: var(--sub)">Nothing else in the Queue.</p>}>
+    <Show when={next().length} fallback={<p style="margin: 8px 2px; font-size: 15px; color: var(--sub)">{t('player.upNext.empty')}</p>}>
       <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px">
         <For each={next()}>
           {(e) => (
@@ -172,14 +173,14 @@ function UpNext() {
 function Notes() {
   const body = createMemo(() => notes(current()?.description ?? '', current()?.duration ?? 0));
   return (
-    <Show when={!body().empty} fallback={<p style="margin: 8px 2px; font-size: 15px; color: var(--sub)">No show notes.</p>}>
+    <Show when={!body().empty} fallback={<p style="margin: 8px 2px; font-size: 15px; color: var(--sub)">{t('player.notes.empty')}</p>}>
       <div class={["ep-notes", { plain: body().plain }]} style="font-size: 15px">{body().nodes}</div>
     </Show>
   );
 }
 
-const PANES: { id: Pane; label: string }[] = [
-  { id: 'next', label: 'Up next' }, { id: 'transcript', label: 'Transcript' }, { id: 'chapters', label: 'Chapters' }, { id: 'notes', label: 'Notes' },
+const PANES: { id: Pane; label: PlainKey }[] = [
+  { id: 'next', label: 'player.pane.upNext' }, { id: 'transcript', label: 'player.pane.transcript' }, { id: 'chapters', label: 'player.pane.chapters' }, { id: 'notes', label: 'player.pane.notes' },
 ];
 
 /** Drag with snapping: returns pointer handlers that move `el` and call `done` with the release point. */
@@ -232,8 +233,8 @@ export function PlayerCard() {
     <Show when={current()}>
       {(ep) => (
         <Show when={!card().collapsed} fallback={
-          <div ref={miniEl} role="group" aria-label="Player" class={`fp-mini fp-${card().corner}`} {...miniDrag}>
-            <button class="fp-expand" aria-label="Expand player" onClick={() => setCard({ collapsed: false, side: card().corner.endsWith('l') ? 'left' : 'right' })}>
+          <div ref={miniEl} role="group" aria-label={t('player.a11y.player')} class={`fp-mini fp-${card().corner}`} {...miniDrag}>
+            <button class="fp-expand" aria-label={t('player.a11y.expand')} onClick={() => setCard({ collapsed: false, side: card().corner.endsWith('l') ? 'left' : 'right' })}>
               <img src={episodeArt(ep().id, 92)} alt="" style="width: 46px; height: 46px; border-radius: 11px; object-fit: cover; flex-shrink: 0; background: var(--soft)" />
               <span style="flex: 1; min-width: 0; text-align: left">
                 <span class="ellipsis" style="display: block; font-size: 14px; font-weight: 600; color: var(--ink)">{ep().title}</span>
@@ -243,18 +244,18 @@ export function PlayerCard() {
                 </span>
               </span>
             </button>
-            <button aria-label={playing() ? 'Pause' : 'Play'} onClick={toggleCurrent} class="acc"
+            <button aria-label={playing() ? t('player.a11y.pause') : t('player.a11y.play')} onClick={toggleCurrent} class="acc"
               style="width: 42px; height: 42px; border-radius: 21px; border: 0; background: var(--accent); color: var(--on-accent); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; flex-shrink: 0">
               <PlayPause playing={playing} size={18} />
             </button>
           </div>
         }>
-          <section ref={cardEl} aria-label="Player" class={`fp-card fp-${card().side}`} style={`width: ${cardWidth()}px`} {...cardDrag}>
+          <section ref={cardEl} aria-label={t('player.a11y.player')} class={`fp-card fp-${card().side}`} style={`width: ${cardWidth()}px`} {...cardDrag}>
             <span class="fp-grab" aria-hidden="true" />
             <div style="position: absolute; right: 14px; top: 14px; display: flex; gap: 6px">
-              <button aria-label="Share" title="Share" onClick={() => openShareOptions(ep(), position())} style={roundBtn}><Stroke d="M12 15V3M7.5 7.5L12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" size={14} width={2.4} /></button>
-              <button aria-label="Close player" title="Close player" onClick={closePlayer} style={roundBtn}><Stroke d={CROSS} size={12} width={2.6} /></button>
-              <button aria-label="Collapse player" title="Collapse player" onClick={() => setCard({ collapsed: true, corner: card().side === 'left' ? 'bl' : 'br' })} style={roundBtn}>
+              <button aria-label={t('player.a11y.share')} title={t('player.a11y.share')} onClick={() => openShareOptions(ep(), position())} style={roundBtn}><Stroke d="M12 15V3M7.5 7.5L12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" size={14} width={2.4} /></button>
+              <button aria-label={t('player.a11y.close')} title={t('player.a11y.close')} onClick={closePlayer} style={roundBtn}><Stroke d={CROSS} size={12} width={2.6} /></button>
+              <button aria-label={t('player.a11y.collapse')} title={t('player.a11y.collapse')} onClick={() => setCard({ collapsed: true, corner: card().side === 'left' ? 'bl' : 'br' })} style={roundBtn}>
                 <Stroke d="M6 9l6 6 6-6" size={14} width={2.6} />
               </button>
             </div>
@@ -274,20 +275,20 @@ export function PlayerCard() {
               <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; font-variant-numeric: tabular-nums">
                 <span style="font-size: 12px; color: var(--sub); width: 52px">{clock(position())}</span>
                 <ChapterPill title={() => currentChapter()?.title ?? ''} href="/player/chapters" onOpen={(e: MouseEvent) => { e.preventDefault(); setCard({ pane: 'chapters' }); }}
-                  label={currentChapter() ? `Chapter: ${currentChapter()!.title}. Show chapters` : 'Show chapters'} />
+                  label={currentChapter() ? t('player.a11y.chapterTitled', { title: currentChapter()!.title }) : t('player.a11y.showChapters')} />
                 <span style="font-size: 12px; color: var(--sub); width: 52px; text-align: right">−{clock(remaining())}</span>
               </div>
             </div>
             <Transport />
             <ElsewhereNote style="color: var(--sub); text-align: center; margin: -4px 0 8px" />
-            <div role="tablist" aria-label="Player panes" class="fp-seg">
+            <div role="tablist" aria-label={t('player.a11y.panes')} class="fp-seg">
               <For each={PANES}>
                 {(p) => (
-                  <button role="tab" aria-selected={card().pane === p.id ? 'true' : 'false'} onClick={() => setCard({ pane: p.id })}>{p.label}</button>
+                  <button role="tab" aria-selected={card().pane === p.id ? 'true' : 'false'} onClick={() => setCard({ pane: p.id })}>{t(p.label)}</button>
                 )}
               </For>
             </div>
-            <div role="tabpanel" class="fp-pane hs" aria-label={PANES.find((p) => p.id === card().pane)?.label}
+            <div role="tabpanel" class="fp-pane hs" aria-label={((l) => l && t(l))(PANES.find((p) => p.id === card().pane)?.label)}
               style="--p-ink: var(--ink); --p-sub: var(--sub); --p-faint: var(--faint); --p-accent: var(--accent); --p-on: var(--on-accent); --p-bg: var(--card)">
               <Switch>
                 <Match when={card().pane === 'next'}><UpNext /></Match>

@@ -2,10 +2,13 @@
 // Interface size: five steps, stored per device (a phone and a desktop want
 // different sizes). Everything is sized in rem, so the root font size scales
 // type, icons, spacing and hit targets together.
-export const SIZES = [
-  { label: 'Smaller', scale: 0.85 }, { label: 'Small', scale: 0.92 }, { label: 'Default', scale: 1 },
-  { label: 'Large', scale: 1.1 }, { label: 'Larger', scale: 1.2 },
-] as const;
+import type { PlainKey } from './i18n';
+
+/** Labels are catalog keys. */
+export const SIZES: readonly { label: PlainKey; scale: number }[] = [
+  { label: 'settings.size.smaller', scale: 0.85 }, { label: 'settings.size.small', scale: 0.92 }, { label: 'settings.size.default', scale: 1 },
+  { label: 'settings.size.large', scale: 1.1 }, { label: 'settings.size.larger', scale: 1.2 },
+];
 
 const KEY = 'wilco.size';
 

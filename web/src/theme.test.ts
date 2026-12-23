@@ -20,11 +20,12 @@ describe('Match system', () => {
   });
 });
 
+import { t } from './i18n';
 import { PAPER, PAPER_TRACK, paperAccent, accentFill, accentText, ACCENTS, ACCENT_NAMES, DEFAULT_ACCENT, THEMES } from './theme';
 
 describe('accents', () => {
   it('lists seven in order', () => {
-    expect(ACCENT_NAMES).toEqual(['Cobalt', 'Orange', 'Burgundy', 'Pine', 'Plum', 'Amber', 'Teal']);
+    expect(ACCENT_NAMES.map((k) => t(k))).toEqual(['Cobalt', 'Orange', 'Burgundy', 'Pine', 'Plum', 'Amber', 'Teal']);
     expect(ACCENTS[1]).toBe('#E0561E');
     expect(ACCENTS[2]).toBe('#7D2335');
   });
@@ -49,7 +50,7 @@ const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((
 describe('Burgundy, the default accent', () => {
   it('is the default', () => expect(DEFAULT_ACCENT).toBe('#7D2335'));
   for (const t of Object.values(THEMES)) {
-    it(`reads on ${t.name}: text 4.5:1, controls 3:1`, () => {
+    it(`reads on ${t.bg}: text 4.5:1, controls 3:1`, () => {
       const paper = paperAccent(DEFAULT_ACCENT, t.dark);
       expect(paper).toBe(t.dark);
       for (const under of [t.bg, t.card, t.soft]) {
