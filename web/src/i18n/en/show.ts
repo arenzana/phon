@@ -33,6 +33,13 @@ export default {
   'show.prepare.note.most': 'You play most episodes: downloaded ahead',
   'show.prepare.note.some': 'You play some episodes: prepared when you queue one',
   // Per-show swearing: follow Settings, leave the audio alone, mute or bleep.
+  // Per-show Sound processing and Skip silences; Default follows Settings › Sound.
+  'show.sound.processing': 'Sound processing',
+  'show.sound.skipSilences': 'Skip silences',
+  // Follows the setting in Settings › Sound; {value} is On or Off.
+  'show.sound.default': 'Default ({value})',
+  'show.sound.on': 'On',
+  'show.sound.off': 'Off',
   'show.bleep': 'Swearing',
   'show.bleep.default': 'As in Settings',
   'show.bleep.off': 'Leave as is',

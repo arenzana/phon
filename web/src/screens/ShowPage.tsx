@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { soundDefault, type SoundKey } from './player/sound';
+import { recheckDownloads } from '../downloads';
 import { funding, trailers } from './episode/details';
 import { LinkCard, TrailerCard } from './episode/extras';
 import { Swearing } from '../ui/Swearing';
@@ -6,7 +8,7 @@ import { For, Show, createEffect, createMemo, createSignal, onCleanup, onSettled
 import { del, get, patch, type DirectoryShow, type Episode, type Show as ShowT } from '../api';
 import { library, online, queue, setLibrary, setState, showToast } from '../state';
 import { back, link, match, navigate, route } from '../router';
-import { load, playNow } from '../player';
+import { current, load, playNow, refreshAudio } from '../player';
 import { metaLine, timeLeft } from '../format';
 import { Stroke, PLUS } from '../ui/icons';
 import { Switch } from '../ui/Switch';
@@ -34,6 +36,14 @@ const PREPARE: { value: Prepare; label: PlainKey }[] = [
   { value: 'always', label: 'show.prepare.always' },
   { value: 'never', label: 'show.prepare.never' },
 ];
+
+// Sound processing and Skip silences for this show: Default (null) follows Settings › Sound.
+const SOUND_ROWS: { key: SoundKey; label: PlainKey }[] = [
+  { key: 'sound_processing', label: 'show.sound.processing' },
+  { key: 'skip_silences', label: 'show.sound.skipSilences' },
+];
+const onOff = (v: boolean) => (v ? t('show.sound.on') : t('show.sound.off'));
+const soundChoice = (v: boolean | null | undefined) => (v === true ? 'on' : v === false ? 'off' : '');
 
 const BLEEP: { value: string; label: PlainKey }[] = [
   { value: '', label: 'show.bleep.default' }, { value: 'off', label: 'show.bleep.off' }, { value: 'mute', label: 'show.bleep.mute' }, { value: 'bleep', label: 'show.bleep.bleep' },
@@ -109,6 +119,21 @@ export function ShowPage() {
       put(await patch<ShowT>('/api/shows/' + s.id, { audio: Object.keys(audio).length ? audio : null }));
     } catch {
       put(s);
+    }
+  };
+
+  const setSound = async (key: SoundKey, choice: string) => {
+    const s = show();
+    if (!s) return;
+    const v = choice === 'on' ? true : choice === 'off' ? false : null;
+    const put = (x: ShowT) => { setFetched(x); setLibrary((list) => list.map((y) => (y.id === x.id ? { ...y, ...x } : y))); };
+    put({ ...s, [key]: v, [`effective_${key}`]: v ?? soundDefault(key) });
+    try {
+      put(await patch<ShowT>('/api/shows/' + s.id, { [key]: v }));
+      if (key === 'sound_processing') { if (current()?.show_id === s.id) void refreshAudio(); recheckDownloads(); }
+    } catch {
+      put(s);
+      showToast({ text: online() ? t('common.error.failed') : t('common.error.offline') });
     }
   };
 
@@ -227,6 +252,24 @@ export function ShowPage() {
                   <For each={PREPARE}>{(o) => <option value={o.value}>{t(o.label)}</option>}</For>
                 </select>
               </div>
+              <For each={SOUND_ROWS}>
+                {(r) => {
+                  const own = () => soundChoice(s()[r.key]);
+                  const shown = () => (own() ? onOff(own() === 'on') : t('show.sound.default', { value: onOff(soundDefault(r.key)) }));
+                  return (
+                    <div style="position: relative; min-height: 52px; display: flex; align-items: center; gap: 12px; padding: 0 16px; border-top: 1px solid var(--line)">
+                      <div style="flex: 1; font-size: 16px">{t(r.label)}</div>
+                      <span style="font-size: 16px; color: var(--sub)">{shown()}</span>
+                      <select aria-label={t(r.label)} value={own()} onChange={(e) => setSound(r.key, e.currentTarget.value)}
+                        style="position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px">
+                        <option value="">{t('show.sound.default', { value: onOff(soundDefault(r.key)) })}</option>
+                        <option value="on">{t('show.sound.on')}</option>
+                        <option value="off">{t('show.sound.off')}</option>
+                      </select>
+                    </div>
+                  );
+                }}
+              </For>
               <div style="position: relative; min-height: 52px; display: flex; align-items: center; gap: 12px; padding: 0 16px; border-top: 1px solid var(--line)">
                 <div style="flex: 1; font-size: 16px">{t('show.bleep')}</div>
                 <span style="font-size: 16px; color: var(--sub)">{(() => { const o = BLEEP.find((x) => x.value === bleepOf(s())); return o ? t(o.label) : ''; })()}</span>
