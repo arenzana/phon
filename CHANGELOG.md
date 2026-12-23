@@ -8,6 +8,10 @@ raise `api_level` in `GET /api/server`.
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-23
+
+No migrations.
+
 ### Added
 
 - **Audio responses are logged.** Each response of `GET /api/episodes/{id}/audio` (and the edge job's `/audio`) writes one `audio response` INFO line when it ends: `episode`, `user`, `file` (`original`, `rendition`, `stream-through` for a download from the growing copy, `stream` for a play passed through while the copy arrives, `pending` for a 202, `edge`, `none` for an error), `method`, `status`, the request's `range` and whether it had `if_range`, the body `bytes` written, the file's `total` (-1 when unknown), `growing`, `retry_after` when set, `duration_ms`, and `aborted` when the client left first. No query strings, cookies, tokens or URLs are logged.
