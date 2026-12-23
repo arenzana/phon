@@ -104,7 +104,7 @@ export function Transcript() {
 
   return (
     <div ref={[(el) => { box = el; }, keepScroll((el) => el)]} class="hs" onWheel={hold} onTouchStart={hold} onKeyDown={hold}
-      style="position: absolute; top: calc(62px + var(--safe-top)); left: 0; right: 0; bottom: calc(158px + var(--safe-bottom)); overflow-y: auto; padding: 10px 16px 24px">
+      style="position: absolute; top: calc(62px + var(--safe-top)); left: 0; right: 0; bottom: calc(var(--p-ctl) + var(--safe-bottom)); overflow-y: auto; padding: 10px 16px 24px">
       <QuoteBar box={() => box} segs={segs} ep={current} timed={timed} />
       <Show when={data.state === 'ready' || data.state === 'errored' || data.state === 'refreshing'}>
         <Show when={segs().length} fallback={<div class="fx-fade" style="font-size: 15px; color: var(--p-faint); text-align: center; padding: 48px 24px 0">{pending().includes('transcript') ? 'Transcript in a minute' : 'No transcript'}</div>}>
