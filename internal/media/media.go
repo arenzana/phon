@@ -23,6 +23,7 @@ import (
 	"sync"
 	"time"
 
+	"phon/internal/audiolog"
 	"phon/internal/jobs"
 	"phon/internal/palette"
 	"phon/internal/render"
@@ -405,7 +406,18 @@ func (m *Manager) info(userID, episodeID int64, prio int) (Status, error) {
 // A client that applies effects itself (DeviceEffects) gets the original,
 // and a download of it as soon as the server's copy is complete, or from
 // the growing copy while it arrives (downloadGrowing).
+//
+// Each response is logged once it ends ("audio response", audiolog).
 func (m *Manager) Serve(w http.ResponseWriter, r *http.Request, userID, episodeID int64) {
+	lw := audiolog.Wrap(w)
+	start := time.Now()
+	defer func() {
+		audiolog.Log(m.Log, lw, r, audiolog.Entry{Episode: episodeID, User: userID, Start: start})
+	}()
+	m.serve(lw, r, userID, episodeID)
+}
+
+func (m *Manager) serve(w http.ResponseWriter, r *http.Request, userID, episodeID int64) {
 	onDevice := DeviceEffects(r)
 	// ?v=original asks for the original by name: never a rendition, and it
 	// starts no render (native app request 36).

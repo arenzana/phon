@@ -14,6 +14,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -187,4 +189,80 @@ func TestAnalysisWhileFetching(t *testing.T) {
 		t.Fatalf("stream analysis %v s %v LUFS %d peaks, file %v s %v LUFS %d peaks",
 			oa.Duration, oa.Loudness.I, len(oa.Peaks), file.Duration, file.Loudness.I, len(file.Peaks))
 	}
+}
+
+// lockedBuffer is a log sink the fetch goroutine may write to as well.
+type lockedBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *lockedBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *lockedBuffer) lines(msg string) []string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	var out []string
+	for _, l := range strings.Split(b.buf.String(), "\n") {
+		if strings.Contains(l, `msg="`+msg+`"`) {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+// Every audio response is logged: a resume from the growing copy as a 206
+// stream-through, a download that must wait as a 202 with Retry-After.
+func TestAudioResponseLog(t *testing.T) {
+	g := newGrowingFixture(t)
+	var logs lockedBuffer
+	g.m.Log = slog.New(slog.NewTextHandler(&logs, nil))
+	f, err := g.m.fillFor(g.sized)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res := g.download(g.sized, map[string]string{"Range": "bytes=1000-", "If-Range": f.etag()})
+	io.Copy(io.Discard, res.Body)
+	if res.StatusCode != 206 {
+		t.Fatalf("resume: %d", res.StatusCode)
+	}
+	lines := logs.lines("audio response")
+	if len(lines) != 1 {
+		t.Fatalf("want one line, got %q", lines)
+	}
+	n := len(g.audio)
+	for _, want := range []string{
+		"episode=" + strconv.FormatInt(g.sized, 10), "user=" + strconv.FormatInt(g.user, 10),
+		"file=stream-through", "status=206", `range="bytes=1000-"`, "if_range=true",
+		"bytes=" + strconv.Itoa(n-1000), "total=" + strconv.Itoa(n), "growing=true", "duration_ms=",
+	} {
+		if !strings.Contains(lines[0], want) {
+			t.Errorf("206 line lacks %s: %s", want, lines[0])
+		}
+	}
+	if strings.Contains(lines[0], "download=1") || strings.Contains(lines[0], f.etag()) {
+		t.Errorf("206 line leaks the query or the ETag: %s", lines[0])
+	}
+
+	res = g.download(g.chunked, nil)
+	if res.StatusCode != 202 {
+		t.Fatalf("chunked: %d", res.StatusCode)
+	}
+	lines = logs.lines("audio response")
+	if len(lines) != 2 {
+		t.Fatalf("want two lines, got %q", lines)
+	}
+	for _, want := range []string{"file=pending", "status=202", "retry_after=3", "total=-1", "growing=false"} {
+		if !strings.Contains(lines[1], want) {
+			t.Errorf("202 line lacks %s: %s", want, lines[1])
+		}
+	}
+	if fc, _ := g.m.fillFor(g.chunked); fc != nil {
+		fc.wait(context.Background())
+	}
+	f.wait(context.Background())
 }

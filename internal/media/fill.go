@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"phon/internal/audiolog"
 	"phon/internal/jobs"
 	"phon/internal/safehttp"
 	"phon/internal/store"
@@ -333,6 +334,9 @@ func (f *fill) streamable() bool {
 func (m *Manager) serveFill(w http.ResponseWriter, r *http.Request, f *fill, audio string) {
 	episodeID := f.episode
 	_, total, done, ferr, _ := f.state()
+	if !done {
+		audiolog.MarkGrowing(w)
+	}
 	if done && ferr != nil {
 		if m.Log != nil {
 			m.Log.Info("audio stream failed", "episode", episodeID, "host", f.host, "err", ferr.Error())

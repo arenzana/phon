@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"phon/internal/ai"
+	"phon/internal/audiolog"
 	"phon/internal/store"
 	"phon/internal/wire"
 )
@@ -279,7 +280,9 @@ func (s *Server) edgeAudio(w http.ResponseWriter, r *http.Request, user int64) e
 	}
 	w.Header().Set("ETag", j.AudioETag)
 	w.Header().Set("Cache-Control", "private, no-store")
-	http.ServeFile(w, r, a.Path)
+	lw, start := audiolog.Wrap(w), time.Now()
+	http.ServeFile(lw, r, a.Path)
+	audiolog.Log(s.Log, lw, r, audiolog.Entry{Episode: j.EpisodeID, User: user, File: "edge", Start: start})
 	return nil
 }
 
