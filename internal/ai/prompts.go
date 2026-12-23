@@ -25,6 +25,8 @@ Return: {"chapters":[{"start_unit":0,"title":"..."}]}`
 const sponsorsTask = `Task: sponsor reads. Find every paid advertisement or sponsor read in the episode: a stretch where a host, or an inserted ad, promotes a third-party product or service on a sponsor's behalf. Cues: "brought to you by", "our sponsor", "thanks to X for sponsoring", promo codes, vanity URLs, special offers.
 - Cover the whole read: from the transition into it (for example "this episode is brought to you by") to its last sentence before the show resumes. Short sponsor tags count too ("Thanks to X, learn more at x.com/show").
 - Not sponsor reads: the show's own membership, merchandise, newsletter or network promotion; a host's plug of their own products, books, apps or other shows; appeals for listener support; products mentioned as part of the conversation.
+- Not sponsor reads either: a disclosure in passing that a company is a sponsor ("Claude is a sponsor this episode, disclaimer", "full disclosure, they sponsor us") when the hosts go on with the conversation; end credits that only thank or list this episode's sponsors ("thanks to our sponsors this week, A, B and C").
+- One entry per stretch of audio. If one read names several sponsors, return it once with every brand in "brand", separated by commas.
 - If there are none, return an empty list.
 Return: {"sponsors":[{"start_unit":12,"end_unit":19,"brand":"..."}]} where end_unit is inclusive.`
 
@@ -95,14 +97,24 @@ func ParseSponsors(text string, us []Unit) ([]Span, error) {
 		return nil, fmt.Errorf("ai: sponsors reply: %w", err)
 	}
 	out := []Span{}
+	at := map[[2]float64]int{} // the same stretch returned once per brand: one span naming them all
 	for _, s := range v.Sponsors {
 		if s.StartUnit < 0 || s.EndUnit >= len(us) || s.EndUnit < s.StartUnit {
 			continue
 		}
 		sp := Span{Start: us[s.StartUnit].Start, End: us[s.EndUnit].End, Brand: strings.TrimSpace(s.Brand)}
-		if sp.End-sp.Start >= MinSponsor {
-			out = append(out, sp)
+		if sp.End-sp.Start < MinSponsor {
+			continue
 		}
+		k := [2]float64{sp.Start, sp.End}
+		if i, ok := at[k]; ok {
+			if sp.Brand != "" && !strings.Contains(out[i].Brand, sp.Brand) {
+				out[i].Brand = strings.TrimPrefix(out[i].Brand+", "+sp.Brand, ", ")
+			}
+			continue
+		}
+		at[k] = len(out)
+		out = append(out, sp)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Start < out[j].Start })
 	return out, nil
