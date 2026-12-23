@@ -1,4 +1,6 @@
 /* Settings: the artboard's row vocabulary (design canvas Settings), scoped to the screen. */
+.settings .foot { font-size: 13px; color: var(--sub); margin: 8px 16px 0; }
+.settings .foot + .box { margin-top: 12px; }
 .settings .grp { font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--sub); margin: 24px 16px 8px; }
 .settings .row { position: relative; min-height: 52px; display: flex; align-items: center; gap: 12px; padding: 0 16px; border-top: 1px solid var(--line); font-size: 16px; }
 .settings .row:first-child { border-top: 0; }

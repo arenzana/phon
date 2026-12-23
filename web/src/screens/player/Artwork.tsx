@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { Show, createSignal } from 'solid-js';
-import { chapters, chaptersHint, current, currentChapter, pendingNote } from '../../player';
+import { audioState, chapters, chaptersHint, current, currentChapter, pendingNote } from '../../player';
+import { T as CELL } from '../../cellular';
 import { longPress } from '../../ui/EpisodeMenu';
 import { me } from '../../state';
 import { chapterArt, episodeArt, showArt } from '../../art';
@@ -67,6 +68,10 @@ export function Artwork() {
               <span class="p-spin" aria-hidden="true" />{note}
             </div>
           )}
+        </Show>
+        {/* Stream on cellular off and not downloaded (cellular.ts); Play anyway is in the timeline row. */}
+        <Show when={audioState() === 'cellular'}>
+          <div role="status" class="fx-in" style="margin-top: 6px; font-size: 13px; color: var(--p-sub)">{CELL.streamOff}</div>
         </Show>
         {/* Native ChaptersNeedKey: nobody's key pays for this episode's chapters. Admins set the
             server key here; everyone else adds theirs in the Phon app (the Chapters page says so). */}

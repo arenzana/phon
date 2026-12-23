@@ -94,3 +94,65 @@ describe('skip settings', () => {
     setMe(null);
   });
 });
+
+describe('Stream on cellular off (cellular.ts)', () => {
+  beforeEach(() => { plays.length = 0; });
+
+  it('on cellular, an episode not downloaded does not play until Play anyway', async () => {
+    Object.defineProperty(navigator, 'connection', { value: { type: 'cellular' }, configurable: true });
+    const cellular = await import('./cellular');
+    cellular.setStreamOnCellular(false);
+    try {
+      const { load, audioState, playAnyway } = await import('./player');
+      void load(ep(61));
+      expect(plays.filter((p) => !p.src.startsWith('data:'))).toEqual([]);
+      (await import('solid-js')).flush();
+      expect(audioState()).toBe('cellular');
+      playAnyway();
+      expect(plays.filter((p) => !p.src.startsWith('data:')).map((p) => p.src)).toEqual(['/api/episodes/61/audio']);
+      // allowed for that episode only
+      plays.length = 0;
+      void load(ep(62));
+      expect(plays.filter((p) => !p.src.startsWith('data:'))).toEqual([]);
+    } finally {
+      cellular.setStreamOnCellular(true);
+      delete (navigator as any).connection;
+    }
+  });
+
+  it('on Wi-Fi it plays as before', async () => {
+    Object.defineProperty(navigator, 'connection', { value: { type: 'wifi' }, configurable: true });
+    const cellular = await import('./cellular');
+    cellular.setStreamOnCellular(false);
+    try {
+      const { load } = await import('./player');
+      void load(ep(63));
+      expect(plays.filter((p) => !p.src.startsWith('data:')).map((p) => p.src)).toEqual(['/api/episodes/63/audio']);
+    } finally {
+      cellular.setStreamOnCellular(true);
+      delete (navigator as any).connection;
+    }
+  });
+});
+
+describe('Wi-Fi gone mid-stream with Stream on cellular off', () => {
+  it('stops and shows the cellular message; a downloaded episode keeps playing', async () => {
+    Object.defineProperty(navigator, 'connection', { value: { type: 'wifi' }, configurable: true });
+    const cellular = await import('./cellular');
+    cellular.setStreamOnCellular(false);
+    const solid = await import('solid-js');
+    try {
+      const { load, audioState, playing } = await import('./player');
+      void load(ep(71));
+      expect(plays.some((p) => p.src === '/api/episodes/71/audio')).toBe(true);
+      (navigator as any).connection.type = 'cellular';
+      cellular.resetForTests(); // fires the change listeners
+      solid.flush();
+      expect(audioState()).toBe('cellular');
+      expect(playing()).toBe(false);
+    } finally {
+      cellular.setStreamOnCellular(true);
+      delete (navigator as any).connection;
+    }
+  });
+});

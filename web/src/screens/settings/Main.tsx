@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { T as CELL, supported as cellularSupported, downloadOnCellular, streamOnCellular, setDownloadOnCellular, setStreamOnCellular } from '../../cellular';
 import { For, Show, createSignal, onCleanup, onSettled } from 'solid-js';
 import { createRequest } from '../../request';
 import { api, get, post, ApiError, type User } from '../../api';
@@ -293,6 +294,19 @@ export function Main() {
         <SelectRow label="Storage limit" value={prefs().limit} options={LIMITS} onChange={(v) => setSettings({ download_limit: Number(v) })} />
         <a class="row" {...link('/library/downloads')}>On this device<span class="val">{typeof used() === 'number' ? bytes(used()!) : ''}</span><Chevron /></a>
       </div>
+
+      {/* Only where the browser can tell cellular from Wi-Fi (cellular.ts): Chrome on Android. */}
+      <Show when={cellularSupported()}>
+        <Group>{CELL.group}</Group>
+        <div class="box" id="cellular">
+          <SwitchRow label={CELL.downloadSetting} on={downloadOnCellular()} onChange={setDownloadOnCellular} />
+        </div>
+        <p class="foot">{CELL.downloadFooter}</p>
+        <div class="box">
+          <SwitchRow label={CELL.streamSetting} on={streamOnCellular()} onChange={setStreamOnCellular} />
+        </div>
+        <p class="foot">{CELL.streamFooter}</p>
+      </Show>
 
       <Group>Support</Group>
       <div class="box">

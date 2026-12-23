@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { get, post, api } from '../api';
 import { closeIfLoaded } from '../player';
-import { downloads, downloadOf, isDownloaded, download, removeByUser, autoDownload, downloadedBytes, persist, loadDownloads, pause, resume } from '../downloads';
+import { ask } from '../ui/Ask';
+import { T as CELL } from '../cellular';
+import { downloads, downloadOf, isDownloaded, download, downloadByHand, waitingForWifi, removeByUser, autoDownload, downloadedBytes, persist, loadDownloads, pause, resume } from '../downloads';
 import { debug } from '../debuglog';
 import type { Platform, Permission } from './index';
 
@@ -27,7 +29,10 @@ export const webPlatform: Platform = {
   name: 'web',
   downloads: {
     background: false, // Background Fetch is off (downloads.ts)
-    start: async (ep) => { await persist(); return download(ep, { manual: true }); },
+    start: async (ep) => {
+      await persist();
+      return downloadByHand(ep, () => ask({ title: CELL.askTitle, message: CELL.askMessage, primary: { label: CELL.askDownload, value: 'now' as const }, secondary: { label: CELL.askWait, value: 'wifi' as const } }));
+    },
     pause,
     resume,
     // "Remove download" on the episode in the player stops and closes it
@@ -39,6 +44,7 @@ export const webPlatform: Platform = {
     },
     list: downloads,
     isDownloaded,
+    waitingForWifi: (id) => waitingForWifi(downloadOf(id)),
     sync: async (queue, played, prefs) => { await loadDownloads(); if (prefs.on) await persist(); return autoDownload(queue, played, prefs.on, prefs.limit); },
     used: downloadedBytes,
   },
