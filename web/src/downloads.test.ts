@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
-import { cleanupPlan, playable, wantsAuto, type Download } from './downloads';
+import { cleanupPlan, downloadCheck, playable, wantsAuto, type Download } from './downloads';
 
 const original = { state: 'original' } as any, ready = { state: 'ready', rendition: { key: 'r1' } } as any;
 const base: Download = { episode_id: 1, show_id: 1, url: '/api/episodes/1/audio?v=original', bytes: 10, state: 'done', at: 1, status: original };
@@ -78,5 +78,31 @@ describe('wantsAuto (Remove download on a queued episode)', () => {
   it('an existing record is handled by its state, not fetched again', () => {
     const d: Download = { episode_id: 1, show_id: 1, url: '', bytes: 0, state: 'queued', at: 0 };
     expect(wantsAuto(d, false)).toBe(false);
+  });
+});
+
+describe('downloadCheck (a finished download against the server now)', () => {
+  const r = (key: string, extra: any = {}) => ({ key, bytes: 1, content_type: 'audio/mp4', duration: 60, ...extra });
+  const ready = (key: string, o: any = {}) => ({ state: 'ready', rendition: r(key), ...o }) as any;
+  const orig = (o: any = {}) => ({ state: 'original', ...o }) as any;
+
+  it('replaces an original once std1 is ready, and std1 once processing is off', () => {
+    expect(downloadCheck(orig(), ready('std1'))).toBe('replace');
+    expect(downloadCheck(orig(), orig())).toBe(null); // std1 not ready yet: keep the original
+    expect(downloadCheck(ready('std1'), orig({ processing: 'off' }))).toBe('replace');
+    expect(downloadCheck(ready('std1'), ready('std1'))).toBe(null);
+  });
+
+  it('replaces a trimmed download made by an older version', () => {
+    const legacy = { state: 'ready', rendition: r('aac96-trim', { timeline: [{ start: 0, end: 10 }] }) } as any;
+    expect(downloadCheck(legacy, ready('std1'))).toBe('replace');
+    expect(downloadCheck(legacy, orig({ processing: 'off' }))).toBe('replace');
+  });
+
+  it('only refreshes the stored status when the silence map arrives or changes', () => {
+    expect(downloadCheck(ready('std1'), ready('std1', { silences: [[1, 2]], silences_v: 1 }))).toBe('status');
+    expect(downloadCheck(ready('std1', { silences: [[1, 2]], silences_v: 1 }), ready('std1', { silences: [[1, 2]], silences_v: 1 }))).toBe(null);
+    expect(downloadCheck(undefined, ready('std1'))).toBe(null);
+    expect(downloadCheck(ready('std1'), null)).toBe(null);
   });
 });
