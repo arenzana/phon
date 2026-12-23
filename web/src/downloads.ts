@@ -176,6 +176,7 @@ export function playable(d: Download | undefined): AudioStatus | null {
 export async function download(ep: Episode, opts: { manual?: boolean } = {}): Promise<void> {
   if (!loaded) await loadDownloads();
   const d = mem[ep.id];
+  if (opts.manual && declined.delete(ep.id)) saveDeclined();
   if (d) {
     if (opts.manual && !d.manual) await set({ ...d, manual: true });
     if (d.state === 'failed' || d.state === 'paused') return resume(ep.id);
@@ -221,6 +222,23 @@ export async function removeDownload(id: number) {
   pump();
 }
 export const cancel = removeDownload;
+
+// Episodes whose automatic download was removed by hand while they stay in the
+// Queue: the Queue's auto-download leaves them alone until they leave the Queue
+// (then forgotten) or are downloaded by hand again. As native (a cancelled row).
+export const DECLINED_KEY = 'wilco.downloads.declined';
+const declined = new Set<number>((() => { try { return JSON.parse(localStorage.getItem(DECLINED_KEY) ?? '[]') as number[]; } catch { return []; } })());
+function saveDeclined() { try { if (declined.size) localStorage.setItem(DECLINED_KEY, JSON.stringify([...declined])); else localStorage.removeItem(DECLINED_KEY); } catch { /* private mode */ } }
+
+/** "Remove download" by hand: removes it and keeps the Queue from fetching it again. */
+export async function removeByUser(id: number) {
+  declined.add(id); saveDeclined();
+  debug('download.removed', {}, id);
+  await removeDownload(id);
+}
+
+/** Whether the Queue's auto-download should fetch this episode (no record, not removed by hand). */
+export const wantsAuto = (d: Download | undefined, isDeclined: boolean) => !d && !isDeclined;
 
 export async function downloadedBytes(): Promise<number> {
   return Object.values(mem).reduce((n, d) => n + (d.state === 'done' ? d.bytes : 0), 0);
@@ -621,16 +639,20 @@ export async function autoDownload(queue: Episode[], _played: Set<number>, on: b
     else if (c.do === 'mark') { const { played_at: _p, ...rest } = d; await set({ ...rest, left_queue_at: c.at }); }
     else { const { played_at: _p, left_queue_at: _l, ...rest } = d; await set(rest); }
   }
+  let pruned = false;
+  for (const id of declined) if (!inQueue.has(id)) { declined.delete(id); pruned = true; }
+  if (pruned) saveDeclined();
   if (!on) return;
   // What stays on the device apart from the Queue (manual downloads, ones that left it in the last 24 h).
   let used = Object.values(mem).filter((d) => !inQueue.has(d.episode_id) && d.state === 'done').reduce((n, d) => n + d.bytes, 0);
   for (const ep of queue) {
     const d = mem[ep.id];
+    if (!d && declined.has(ep.id)) continue; // removed by hand: not fetched again while it stays queued
     used += sizeOf(d, ep);
     if (limit > 0 && used > limit && d?.state !== 'done') break; // the rest waits for space
     // A failure is retried after ten minutes; a pause is left alone.
     if (d?.state === 'failed' && now - (d.queued_at ?? 0) > 10 * 60_000) { await set({ ...d, state: 'queued', error: undefined, queued_at: now }); pump(); continue; }
-    if (!d) await download(ep);
+    if (wantsAuto(d, declined.has(ep.id))) await download(ep);
     // A downloaded original: is its rendition ready yet? (The SSE event covers
     // an open app; this catches what happened while it was closed.)
     else if (d.state === 'done' && d.status?.state === 'original' && d.status?.processing !== 'off' && now - (upgradeChecked.get(ep.id) ?? 0) > 30 * 60_000) {

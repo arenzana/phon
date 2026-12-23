@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
-import { cleanupPlan, playable, type Download } from './downloads';
+import { cleanupPlan, playable, wantsAuto, type Download } from './downloads';
 
 const original = { state: 'original' } as any, ready = { state: 'ready', rendition: { key: 'r1' } } as any;
 const base: Download = { episode_id: 1, show_id: 1, url: '/api/episodes/1/audio?v=original', bytes: 10, state: 'done', at: 1, status: original };
@@ -69,5 +69,14 @@ describe('cleanupPlan (download clean-up, same rule as native)', () => {
   it('records from before left_queue_at: played_at is read as the time it left, then replaced', () => {
     expect(plan([dl(1, { played_at: now - 2 * H })])).toEqual([{ id: 1, do: 'mark', at: now - 2 * H }]);
     expect(plan([dl(1, { played_at: now - 2 * H })], [1])).toEqual([{ id: 1, do: 'clear' }]);
+  });
+});
+
+describe('wantsAuto (Remove download on a queued episode)', () => {
+  it('the Queue fetches an episode with no download', () => expect(wantsAuto(undefined, false)).toBe(true));
+  it('but not one whose download was removed by hand while it stays queued', () => expect(wantsAuto(undefined, true)).toBe(false));
+  it('an existing record is handled by its state, not fetched again', () => {
+    const d: Download = { episode_id: 1, show_id: 1, url: '', bytes: 0, state: 'queued', at: 0 };
+    expect(wantsAuto(d, false)).toBe(false);
   });
 });

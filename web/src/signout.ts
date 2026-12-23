@@ -9,7 +9,7 @@ import { platform } from './platform';
 // The device id and text size stay: they belong to the device. The app shell
 // cache stays so the sign-in screen opens offline.
 
-const KEYS = ['wilco.current', 'wilco.search.recent', 'wilco.bookmarks', 'wilco.cache.v1', 'wilco.library.filter'];
+const KEYS = ['wilco.current', 'wilco.search.recent', 'wilco.bookmarks', 'wilco.cache.v1', 'wilco.library.filter', 'wilco.downloads.declined'];
 const KEY_PREFIXES = ['wilco.pos.'];
 const KEEP_CACHE = /^wilco-shell-/;
 
