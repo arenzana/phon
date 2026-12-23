@@ -82,6 +82,8 @@ export interface AudioStatus {
   silences?: [number, number][];
   /** The silence map's version; this client reads 1. */
   silences_v?: number;
+  /** The analysis exists (GET /analysis answers without queueing it). */
+  analysis?: boolean;
 }
 
 export interface SearchResult {

@@ -215,3 +215,53 @@ describe('Wi-Fi gone mid-stream with Stream on cellular off', () => {
     }
   });
 });
+
+describe('bleep swearing at playback', () => {
+  it('mutes inside a profanity span and only there; off follows the show; pause unmutes', async () => {
+    const player = await import('./player');
+    const state = await import('./state');
+    const { flush } = await import('solid-js');
+    void player.load(ep(80)); // plays (FakeAudio: not paused)
+    state.setMe({ settings: { audio: { bleep: 'mute' } } } as any);
+    state.setLibrary([{ id: 1 } as any]);
+    flush();
+    const el = player.bleepTest.el() as unknown as FakeAudio;
+    el.paused = false; el.muted = false;
+    player.bleepTest.spans([[10, 10.6], [30, 30.4]]);
+    player.bleepTest.check(9.9);
+    expect(el.muted).toBe(false);
+    player.bleepTest.check(10.2); // a seek into the span mutes at once
+    expect(el.muted).toBe(true);
+    player.bleepTest.check(10.6); // its end: unmuted
+    expect(el.muted).toBe(false);
+    player.bleepTest.check(30.1);
+    expect(el.muted).toBe(true);
+    el.paused = true; player.bleepTest.check(30.1); // paused: never left muted
+    expect(el.muted).toBe(false);
+    el.paused = false;
+    state.setLibrary([{ id: 1, audio: { bleep: 'off' } } as any]); flush(); // the show's Off beats the default
+    player.bleepTest.check(10.2);
+    expect(el.muted).toBe(false);
+    state.setLibrary([{ id: 1, audio: { bleep: 'bleep' } } as any]); flush(); // bleep without Web Audio (this test env, like iOS): mute only
+    player.bleepTest.check(10.2);
+    expect(el.muted).toBe(true);
+    player.closePlayer();
+    expect(el.muted).toBe(false);
+    state.setMe(null); state.setLibrary([]);
+  });
+
+  it('never unmutes audio it did not mute (a resumed episode waiting for its position)', async () => {
+    const player = await import('./player');
+    const state = await import('./state');
+    const { flush } = await import('solid-js');
+    void player.load(ep(81));
+    state.setMe({ settings: { audio: { bleep: 'mute' } } } as any); flush();
+    const el = player.bleepTest.el() as unknown as FakeAudio;
+    el.paused = false; el.muted = true; // muted by someone else
+    player.bleepTest.spans([[10, 10.6]]);
+    player.bleepTest.check(10.2);
+    player.bleepTest.check(11);
+    expect(el.muted).toBe(true);
+    el.muted = false; player.closePlayer(); state.setMe(null);
+  });
+});

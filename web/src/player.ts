@@ -14,7 +14,8 @@ import { navigate, route, back } from './router';
 import { t } from './i18n';
 import { pct } from './i18n/fmt';
 import { plan, silenceMap, skipTarget, nextSpan, timeLeft, type Span } from './skips';
-import { soundEffective } from './screens/player/sound';
+import { soundEffective, bleepMode } from './screens/player/sound';
+import { profanitySpans, spanAt, nextStart, modeOf, treatment, toneCapable, prepareTone, tone, toneAmplitude, type WordSpan } from './bleep';
 
 // The audio engine. Positions are in SOURCE time (the publisher's file),
 // which is what chapters, transcripts and the server use. The processed
@@ -59,6 +60,7 @@ const noteStatus = (st: AudioStatus) => {
   setProtection(st.protection ?? ''); setPending(st.pending ?? []); setChaptersHint(st.chapters_hint ?? '');
   const map = silenceMap(st);
   if (map.length || st.silences_v === 1) setSilences(map);
+  if (st.analysis) void loadBleep();
 };
 export const [audioState, setAudioState] = createSignal<'idle' | 'preparing' | 'original' | 'stream' | 'ready' | 'error' | 'cellular'>('idle');
 export const [sleepAt, setSleepAt] = createSignal<number | 'chapter' | null>(null); // epoch ms, or end of chapter
@@ -198,6 +200,7 @@ export async function load(ep: Episode, opts: { autoplay?: boolean; at?: number;
   setCurrent(ep); setPosition(start); setLength(ep.duration); setChapters([]); setBuffering(true);
   setPending([]); setChaptersHint(''); setDownloadProgress(null); exempt.clear(); exemptRev++;
   setSilences(silenceMap(playable(downloadOf(ep.id)))); // a download's stored map: skipping works offline
+  resetBleep(ep.id);
   setAudioState('preparing'); setRateSignal(savedRate(ep));
   flush(); // what follows (metadata, skips, the element's rate) reads the new episode
   localStorage.setItem('wilco.current', String(ep.id));
@@ -346,7 +349,7 @@ onEpisodeEvent((e) => {
   if (e.what === 'download' && e.progress != null) { setDownloadProgress(e.progress); return; }
   switch (e.what) {
     case 'download': setDownloadProgress(null); break;
-    case 'transcript': case 'speakers': case 'fixes': setTranscriptRev((n) => n + 1); break;
+    case 'transcript': case 'speakers': case 'fixes': setTranscriptRev((n) => n + 1); if (e.what === 'transcript') void loadBleep(true); break;
     case 'chapters': case 'ads':
       clearTimeout(chaptersTimer);
       chaptersTimer = window.setTimeout(() => { void liveChapters(ep.id); }, 200);
@@ -498,6 +501,7 @@ async function swapTo(src: Source, token: number) {
 
 export async function play() {
   if (!current()) return;
+  prepareTone(); // the bleep tone's context, inside the tap (desktop, Android only)
   attachMeter(pool, playing); // in the tap when a person pressed play; harmless otherwise (it waits for a running context)
   try { await audio.play(); } catch (e: any) { setPlaying(false); debug('audio.play_rejected', { name: e?.name, message: String(e?.message ?? '').slice(0, 120) }, current()?.id); }
 }
@@ -692,10 +696,11 @@ function frames() {
   frame = 0;
   if (audio.paused || document.hidden || !current()) return;
   checkSkips();
+  checkBleep();
   frame = requestAnimationFrame(frames);
 }
 function startFrames() {
-  if (!frame && typeof requestAnimationFrame === 'function' && !document.hidden && !audio.paused && spans().length) frame = requestAnimationFrame(frames);
+  if (!frame && typeof requestAnimationFrame === 'function' && !document.hidden && !audio.paused && (spans().length || bleepSpans.length)) frame = requestAnimationFrame(frames);
 }
 let aheadTimer: number | undefined;
 /** A span that starts before the next timeupdate gets a timer (the background, where frames don't run). */
@@ -713,6 +718,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) star
 on('timeupdate', () => {
   const t = checkSkips();
   if (t === null) return;
+  checkBleep(t);
   if (!audio.paused) { lookAhead(t); startFrames(); }
   if (Math.abs(t - position()) > 0.01) moved();
   setPosition(t);
@@ -725,6 +731,80 @@ on('timeupdate', () => {
   report();
 });
 let sleepChapter = 0;
+
+// ---- bleep swearing at playback (bleep.ts): muted on every platform, plus a
+// 1 kHz tone where Web Audio is usable. The spans come from the analysis
+// (word_spans, kind profanity, already merged with the person's bleep_words).
+let bleepSpans: Span[] = [], bleepFor = 0, bleepLoading = 0, origLufs = NaN;
+let bleepMuted: HTMLAudioElement | null = null, toneOn = false, bleepTimer: number | undefined;
+const BLEEP_CACHE = 'wilco.bleep.';
+function resetBleep(id: number) {
+  unBleep();
+  clearTimeout(bleepTimer);
+  bleepSpans = []; bleepFor = 0; origLufs = NaN;
+  if (id) { // offline: the spans last fetched for this episode
+    try {
+      const c = JSON.parse(localStorage.getItem(BLEEP_CACHE + id) ?? 'null');
+      if (c && Array.isArray(c.spans)) { bleepSpans = c.spans; origLufs = Number(c.lufs); }
+    } catch { /* none */ }
+  }
+}
+/** Fetches the analysis once per episode (again after a transcript) and keeps its profanity spans. */
+async function loadBleep(force = false) {
+  const ep = current();
+  if (!ep || (!force && (bleepFor === ep.id || bleepLoading === ep.id))) return;
+  bleepLoading = ep.id;
+  try {
+    const a = await get<{ word_spans?: WordSpan[]; loudness?: { integrated_lufs?: number } }>(`/api/episodes/${ep.id}/analysis`);
+    if (current()?.id !== ep.id) return;
+    bleepSpans = profanitySpans(a.word_spans);
+    origLufs = Number(a.loudness?.integrated_lufs);
+    bleepFor = ep.id;
+    try { localStorage.setItem(BLEEP_CACHE + ep.id, JSON.stringify({ spans: bleepSpans, lufs: origLufs })); } catch { /* full */ }
+    checkBleep();
+  } catch { /* not ready or offline: the next status tries again */ } finally { if (bleepLoading === ep.id) bleepLoading = 0; }
+}
+/** Mutes (and tones) inside a span, undoes it outside; t is source time. */
+function checkBleep(t?: number) {
+  const ep = current();
+  const mode = ep ? modeOf(bleepMode(ep.show_id)) : 'off';
+  if (!ep || mode === 'off' || !bleepSpans.length || audio.paused || audio.src === SILENCE) { unBleep(); return; }
+  const at = t ?? legacyToSource(audio.currentTime);
+  const span = spanAt(at, bleepSpans);
+  if (!span) { unBleep(); bleepAhead(at); return; }
+  const tr = treatment(mode, toneCapable());
+  if (bleepMuted && bleepMuted !== audio) unBleep(); // the elements were swapped
+  if (tr.mute && !audio.muted) { audio.muted = true; bleepMuted = audio; }
+  if (tr.tone && !toneOn) { tone(true, toneAmplitude(kind === 'ready' ? -16 : origLufs)); toneOn = true; }
+  clearTimeout(bleepTimer); // and look out for the span's end
+  const ms = ((span[1] - at) / (rate() || 1)) * 1000;
+  bleepTimer = window.setTimeout(() => checkBleep(), Math.max(0, ms));
+}
+/** A span that starts before the next timeupdate gets a timer (the background, where frames don't run). */
+function bleepAhead(t: number) {
+  clearTimeout(bleepTimer);
+  const next = nextStart(t, bleepSpans);
+  if (!next) return;
+  const ms = ((next[0] - t) / (rate() || 1)) * 1000;
+  if (ms < 400) bleepTimer = window.setTimeout(() => { if (!audio.paused) checkBleep(); }, Math.max(0, ms - 10));
+}
+function unBleep() {
+  if (bleepMuted) { bleepMuted.muted = false; bleepMuted = null; }
+  if (toneOn) { tone(false); toneOn = false; }
+}
+on('pause', () => { clearTimeout(bleepTimer); unBleep(); });
+on('ended', () => { clearTimeout(bleepTimer); unBleep(); });
+// A seek into a span mutes at once; out of one unmutes.
+on('seeking', () => checkBleep());
+on('seeked', () => checkBleep());
+on('play', () => checkBleep());
+// The person's own bleep words changed: the server merges them into the spans, so fetch again
+// (only once the analysis is known to exist: asking before would queue it).
+createRoot(() => createEffect(() => JSON.stringify(me()?.settings?.audio?.bleep_words ?? []), () => {
+  if (bleepFor && bleepFor === current()?.id) void loadBleep(true);
+}));
+/** For tests: the bleep spans, the check, and the playing element. */
+export const bleepTest = { spans: (sp: Span[]) => { bleepSpans = sp; bleepFor = current()?.id ?? 0; }, check: (t?: number) => checkBleep(t), el: () => audio };
 /** Sets the sleep timer; returns what it was set to (the signal reads the new value only after the update). */
 export function sleepIn(minutes: number | 'chapter' | null): number | 'chapter' | null {
   if (minutes === null) { sleepChapter = 0; return setSleepAt(null); }
@@ -930,6 +1010,7 @@ export function closePlayer() {
   loadToken++; // stops waiting for a rendition
   for (const el of pool) { el.pause(); if (el.src && el.src !== SILENCE) { el.removeAttribute('src'); el.load(); } }
   kind = ''; loadedKey = ''; timeline = []; pendingSeek = null; blind = false; audio.muted = false;
+  resetBleep(0);
   localStorage.removeItem('wilco.current');
   debug('player.closed', { pos: Math.round(position()) }, ep.id);
   setCurrent(null); setPlaying(false); setBuffering(false); setAudioState('idle'); setSleepAt(null);

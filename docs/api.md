@@ -1093,13 +1093,13 @@ Two settings, each with a default in the user's settings and a per-show value (s
 
 #### Old audio settings (tile fields)
 
-The object in `settings.audio` and the show's `audio` override, which selected the rendition until 0.1.8. **It no longer selects any audio**: the server still stores it for old native builds, and reads only `bleep_words` (for the analysis `word_spans`). The fields, for reference (the native app applies them itself):
+The object in `settings.audio` and the show's `audio` override, which selected the rendition until 0.1.8. **It no longer selects any audio**: the server still stores it for old native builds and for `bleep` (which the clients apply at playback), and reads only `bleep_words` (for the analysis `word_spans`). The fields, for reference (the native app applies them itself):
 
 | Field | Type | Default | Allowed | Meaning |
 |---|---|---|---|---|
 | `hum` | string | `"auto"` | `off`, `auto`, `50`, `60` | One `bandreject` per harmonic, width `max(12, f/4)` Hz. `auto` notches the [analysis](#get-apiepisodesidanalysis) `hum`; `50`/`60` the first six harmonics |
 | `rumble` | int (Hz) | `80` | 0 (off) to 400 | High-pass, two cascaded 12 dB/octave sections |
-| `denoise` | string | `"afftdn"` | `off`, `afftdn`, `rnnoise` | `afftdn=nr=12:nf=-45:tn=1`, or RNNoise mixed at 0.85 |
+| `denoise` | string | `"off"` | `off`, `afftdn`, `rnnoise` | **Ignored since 0.1.9: no noise removal for anyone.** Still accepted, so old clients get no `400`; no server path applies a de-noiser (until 0.1.8: `afftdn=nr=12:nf=-45:tn=1`, or RNNoise mixed at 0.85, which was the default) |
 | `clarity` | bool | `true` | | Peaking EQ: −2.5 dB at 220 Hz (Q 0.8), +3 dB at 3.2 kHz (Q 1) |
 | `deess` | bool | `true` | | `deesser=i=0.4:m=0.5:f=0.5` |
 | `compress` | bool | `false` | | 3:1 above −24 dB, attack 8 ms, release 160 ms, 6 dB knee, makeup ×1.6 |
@@ -1108,7 +1108,7 @@ The object in `settings.audio` and the show's `audio` override, which selected t
 | `loudness` | number (LUFS) | `-16` | 0 (leave alone), or −40 to −5 | Static gain to the target plus a look-ahead limiter at −1.5 dBFS |
 | `codec`, `bitrate` | string | `"aac"`, `"96k"` | | Encoder |
 | `wake`, `wake_mode` | | `false`, `"restore"` | | Postponed wake-word treatment |
-| `bleep` | string | `"off"` | `off`, `mute`, `bleep` | Swearing, on `profanity` word spans (applied by the native app; the web proposal is muting at playback) |
+| `bleep` | string | `"off"` | `off`, `mute`, `bleep` | "Bleep swearing", per show (the show's `audio.bleep`) or as the default. **Applied by the clients at playback; the server no longer renders it.** On each `profanity` [word span](#get-apiepisodesidanalysis) (spans closer than 20 ms joined): `mute` silences the audio; `bleep` silences it and plays a 1 kHz sine 6 dB under the playing audio's loudness (−16 LUFS on the standard rendition, else the analysis `integrated_lufs`), with 10 ms fades. The web mutes the `<audio>` element on every platform and plays the tone from its own AudioContext only where Web Audio is usable (desktop, Android); on iOS and iPadOS the web mutes only, also in the background. The native app treats the spans itself (WordTreatment) |
 | `bleep_words` | string[] | `[]` | At most 200, each at most 40 characters | Extra words treated as swearing; merged into the analysis `word_spans` |
 
 Playback settings that are not audio processing (speed, skip intervals, skipping ads and sponsor reads) are in [`settings`](#me-and-settings).

@@ -18,10 +18,17 @@ One migration (`0027_sound_switch.sql`: `subscriptions.sound_processing` and `su
 
 ### Changed
 
+- **No noise removal, for anyone.** No server path applies a de-noiser any more: the standard rendition never had one, and the old `denoise` setting (whose default was `afftdn`) is still accepted but ignored. The default is now `off`.
+- **Bleep swearing is applied at playback.** The server no longer renders it. The web mutes each `profanity` word span on every platform and, for "Bleep", plays a 1 kHz tone 6 dB under the loudness where Web Audio is usable (desktop, Android); on iOS it mutes only, also in the background. The spans come from the analysis `word_spans`, which already include the person's own bleep words; the web fetches them again when those words or the transcript change.
 - **One processed rendition per episode.** The server now renders a single fixed chain, the standard rendition (`std1`: hum notches, 80 Hz high-pass, compression, −16 LUFS with the limiter, AAC 96k), once per episode, right after the original is downloaded, when someone who has the episode in their Inbox or Queue (or prepared) plays on the web with sound processing on for the show. Audio settings no longer select a rendition, so an episode has at most two files on the server: the original and the standard rendition. With sound processing off, the original is served byte for byte, as before.
 - The standard rendition is never trimmed: it has the original's timeline, so `audio/status` no longer carries `timeline` and switching between the original and the rendition keeps the position. Silence trimming becomes Skip silences at playback.
 - Renditions made before this release are still served when a player asks for one by key (`?v=<key>`), so nobody is cut off mid-episode, until the clean-up removes them.
 - `audio/status` `protection` is always `off`: the standard chain does not bleep. Old audio render jobs still queued run as standard renders.
+
+### Removed
+
+- `PHON_RNNOISE_MODEL`: the RNNoise model for the `rnnoise` de-noise option. Nothing de-noises any more; a value left in the environment is ignored.
+
 
 ## [0.1.8] - 2026-12-23
 
