@@ -8,6 +8,8 @@ raise `api_level` in `GET /api/server`.
 
 ## [Unreleased]
 
+## [0.1.10] - 2026-12-24
+
 One migration (`0028_change_times.sql`: `user_episodes.queue_at`, `subscriptions.settings_times`).
 
 ### Added
