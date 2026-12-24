@@ -8,6 +8,8 @@ raise `api_level` in `GET /api/server`.
 
 ## [Unreleased]
 
+## [0.1.12] - 2026-12-24
+
 ### Added
 
 - **Listening progress on episode rows** (web; the native app matches). On Queue rows, Inbox cards and show page rows, a started episode shows a small ring in the accent colour for how much has been played. It wraps the download arrow once the episode is downloaded, or a small play triangle when it streams. While a download is waiting, running or paused, or has failed, the download indicator shows instead. The line reads "37m left · Dec 17" instead of the date and duration. Screen readers hear one phrase: "Downloaded, 37 minutes left, 60% played, Dec 17".
