@@ -27,7 +27,7 @@ export function Chapters() {
   async function flip(c: Chapter) {
     const skip = !skipOf(c);
     setPending((p) => ({ ...p, [c.id]: skip }));
-    try { await put(`/api/chapters/${c.id}`, { skip }); await reloadChapters(); } catch { /* stays as it was */ }
+    try { await put(`/api/chapters/${c.id}`, { skip, at: Date.now() }); await reloadChapters(); } catch { /* stays as it was */ }
     setPending(({ [c.id]: _, ...rest }) => rest);
   }
 

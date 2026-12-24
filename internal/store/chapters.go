@@ -352,12 +352,22 @@ func (s *Store) episodeLength(episodeID int64) float64 {
 // that will recur: the fingerprint for recurring audio, the kind for ads,
 // sponsors and jingles, the title otherwise.
 func (s *Store) SetChapterSkip(userID, chapterID int64, skip bool) error {
+	_, err := s.SetChapterSkipAt(userID, chapterID, skip, 0)
+	return err
+}
+
+// SetChapterSkipAt is SetChapterSkip for a choice made at time at (Unix ms;
+// 0 = now). A choice older than the chapter's current one is ignored, and
+// it never replaces a rule for the show changed after it. It reports
+// whether the choice was applied.
+func (s *Store) SetChapterSkipAt(userID, chapterID int64, skip bool, at int64) (bool, error) {
 	action := "keep"
 	if skip {
 		action = "skip"
 	}
-	now := s.now()
-	return s.tx(func(tx *sql.Tx) error {
+	now := s.changeTime(at)
+	applied := false
+	err := s.tx(func(tx *sql.Tx) error {
 		var episodeID, showID, fp int64
 		var kind, title string
 		err := tx.QueryRow(`SELECT c.episode_id, e.show_id, c.kind, c.title, coalesce(c.fingerprint_id, 0)
@@ -372,6 +382,15 @@ func (s *Store) SetChapterSkip(userID, chapterID int64, skip bool) error {
 		if err := canSeeTx(tx, userID, episodeID); err != nil {
 			return err
 		}
+		var prevAt int64
+		err = tx.QueryRow(`SELECT updated_at FROM chapter_choices WHERE user_id = ? AND chapter_id = ?`, userID, chapterID).Scan(&prevAt)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		if prevAt > now {
+			return nil
+		}
+		applied = true
 		seq, err := bumpSeq(tx, userID)
 		if err != nil {
 			return err
@@ -400,11 +419,15 @@ func (s *Store) SetChapterSkip(userID, chapterID int64, skip bool) error {
 		}
 		return upsertRuleTx(tx, userID, showID, matcher, value, action, now, seq)
 	})
+	return applied && err == nil, err
 }
 
+// upsertRuleTx sets a rule, unless it was changed after now (an older
+// offline choice arriving late).
 func upsertRuleTx(tx *sql.Tx, userID, showID int64, matcher, value, action string, now, seq int64) error {
 	_, err := tx.Exec(`INSERT INTO skip_rules (user_id, show_id, matcher, value, action, updated_at, seq) VALUES (?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT(user_id, show_id, matcher, value) DO UPDATE SET action = excluded.action, updated_at = excluded.updated_at, seq = excluded.seq`,
+		ON CONFLICT(user_id, show_id, matcher, value) DO UPDATE SET action = excluded.action, updated_at = excluded.updated_at, seq = excluded.seq
+		WHERE skip_rules.updated_at <= excluded.updated_at`,
 		userID, showID, matcher, value, action, now, seq)
 	return err
 }

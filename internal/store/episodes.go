@@ -239,66 +239,172 @@ func (s *Store) StateOf(userID, episodeID int64) string {
 // SetState triages an episode: queue it, snooze it (until snoozeUntil, Unix
 // ms), dismiss it, mark it played, or return it to the Inbox.
 func (s *Store) SetState(userID, episodeID int64, state string, snoozeUntil int64) error {
+	_, err := s.SetStateAt(userID, episodeID, state, snoozeUntil, 0)
+	return err
+}
+
+// SetStateAt is SetState with the time the device made the change (Unix ms;
+// 0 = now). A change older than the episode's current state is ignored, so
+// an offline change sent later cannot undo a newer one from another device
+// (or the server's own, such as a snooze ending). It reports whether the
+// change was applied.
+func (s *Store) SetStateAt(userID, episodeID int64, state string, snoozeUntil, at int64) (bool, error) {
 	switch state {
 	case StateNone, StateInbox, StateQueued, StateDismissed, StatePlayed:
 		snoozeUntil = 0
 	case StateSnoozed:
 		if snoozeUntil <= s.now() {
-			return fmt.Errorf("snooze time must be in the future")
+			return false, fmt.Errorf("snooze time must be in the future")
 		}
 	default:
-		return fmt.Errorf("unknown state %q", state)
+		return false, fmt.Errorf("unknown state %q", state)
 	}
-	return s.tx(func(tx *sql.Tx) error {
+	at = s.changeTime(at)
+	applied := false
+	err := s.tx(func(tx *sql.Tx) error {
 		if err := canSeeTx(tx, userID, episodeID); err != nil {
 			return err
 		}
-		return setStateTx(tx, userID, episodeID, state, snoozeUntil, s.now())
+		var prevAt int64
+		err := tx.QueryRow(`SELECT state_at FROM user_episodes WHERE user_id = ? AND episode_id = ?`, userID, episodeID).Scan(&prevAt)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		if prevAt > at {
+			return nil
+		}
+		applied = true
+		return setStateTx(tx, userID, episodeID, state, snoozeUntil, at)
 	})
+	return applied && err == nil, err
+}
+
+// changeTime is when a client says it made a change (Unix ms): now when it
+// says nothing, or when its clock runs more than a minute ahead.
+func (s *Store) changeTime(at int64) int64 {
+	if now := s.now(); at <= 0 || at > now+60_000 {
+		return now
+	}
+	return at
 }
 
 // MoveInQueue places a queued episode directly after another one (after = 0
 // puts it first).
 func (s *Store) MoveInQueue(userID, episodeID, after int64) error {
-	return s.tx(func(tx *sql.Tx) error {
-		var prev, next float64
-		if after != 0 {
-			if err := tx.QueryRow(`SELECT queue_pos FROM user_episodes WHERE user_id = ? AND episode_id = ? AND state = 'queued'`, userID, after).Scan(&prev); err != nil {
-				if errors.Is(err, sql.ErrNoRows) {
-					return ErrNotFound
-				}
+	applied, err := s.MoveInQueueAt(userID, episodeID, after, 0, 0)
+	if err == nil && !applied {
+		return ErrNotFound
+	}
+	return err
+}
+
+// MoveInQueueAt places a queued episode directly after another one (after =
+// 0 puts it first), for a move made at time at (Unix ms; 0 = now). It never
+// fails because the Queue changed elsewhere meanwhile: when after is no
+// longer queued the episode goes directly before before (its other
+// neighbour, if given and still queued), else to the end. A move older than
+// the episode's last move or its arrival in the Queue, or of an episode no
+// longer queued, is ignored. It reports whether the move was applied.
+func (s *Store) MoveInQueueAt(userID, episodeID, after, before, at int64) (bool, error) {
+	at = s.changeTime(at)
+	applied := false
+	err := s.tx(func(tx *sql.Tx) error {
+		var stateAt, queueAt int64
+		err := tx.QueryRow(`SELECT state_at, queue_at FROM user_episodes WHERE user_id = ? AND episode_id = ? AND state = 'queued'`,
+			userID, episodeID).Scan(&stateAt, &queueAt)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil // removed from the Queue elsewhere
+		}
+		if err != nil {
+			return err
+		}
+		if max(stateAt, queueAt) > at {
+			return nil
+		}
+		// queuedPos is a neighbour's place, if it is still queued.
+		queuedPos := func(id int64) (float64, bool, error) {
+			if id == 0 || id == episodeID {
+				return 0, false, nil
+			}
+			var p float64
+			err := tx.QueryRow(`SELECT queue_pos FROM user_episodes WHERE user_id = ? AND episode_id = ? AND state = 'queued'`, userID, id).Scan(&p)
+			if errors.Is(err, sql.ErrNoRows) {
+				return 0, false, nil
+			}
+			return p, err == nil, err
+		}
+		// bound is the closest other queued place below (or above) p.
+		bound := func(p float64, below bool) (float64, bool, error) {
+			q := `SELECT queue_pos FROM user_episodes WHERE user_id = ? AND state = 'queued' AND episode_id != ? AND queue_pos > ? ORDER BY queue_pos LIMIT 1`
+			if below {
+				q = `SELECT queue_pos FROM user_episodes WHERE user_id = ? AND state = 'queued' AND episode_id != ? AND queue_pos < ? ORDER BY queue_pos DESC LIMIT 1`
+			}
+			var b float64
+			err := tx.QueryRow(q, userID, episodeID, p).Scan(&b)
+			if errors.Is(err, sql.ErrNoRows) {
+				return 0, false, nil
+			}
+			return b, err == nil, err
+		}
+		var prev, next float64 // the new place's neighbours (0 = none)
+		var hasPrev, hasNext bool
+		afterPos, afterOK, err := queuedPos(after)
+		if err != nil {
+			return err
+		}
+		beforePos, beforeOK, err := queuedPos(before)
+		if err != nil {
+			return err
+		}
+		switch {
+		case after == 0: // first
+			if next, hasNext, err = bound(0, false); err != nil {
+				return err
+			}
+		case afterOK:
+			prev, hasPrev = afterPos, true
+			if next, hasNext, err = bound(afterPos, false); err != nil {
+				return err
+			}
+		case beforeOK:
+			next, hasNext = beforePos, true
+			if prev, hasPrev, err = bound(beforePos, true); err != nil {
+				return err
+			}
+		default: // both neighbours gone: the end
+			if prev, hasPrev, err = bound(math.Inf(1), true); err != nil {
 				return err
 			}
 		}
-		err := tx.QueryRow(`SELECT queue_pos FROM user_episodes WHERE user_id = ? AND state = 'queued' AND queue_pos > ? AND episode_id != ?
-			ORDER BY queue_pos LIMIT 1`, userID, prev, episodeID).Scan(&next)
-		pos := prev + 1
-		if err == nil {
+		var pos float64
+		switch {
+		case hasPrev && hasNext:
 			pos = (prev + next) / 2
-		} else if !errors.Is(err, sql.ErrNoRows) {
-			return err
-		} else if after == 0 {
-			pos = 0.5
+		case hasNext:
+			pos = next / 2
+		case hasPrev:
+			pos = prev + 1
+		default:
+			pos = 1
 		}
 		seq, err := bumpSeq(tx, userID)
 		if err != nil {
 			return err
 		}
-		res, err := tx.Exec(`UPDATE user_episodes SET queue_pos = ?, seq = ? WHERE user_id = ? AND episode_id = ? AND state = 'queued'`, pos, seq, userID, episodeID)
-		if err != nil {
+		if _, err := tx.Exec(`UPDATE user_episodes SET queue_pos = ?, queue_at = ?, seq = ? WHERE user_id = ? AND episode_id = ?`,
+			pos, at, seq, userID, episodeID); err != nil {
 			return err
 		}
-		if n, _ := res.RowsAffected(); n == 0 {
-			return ErrNotFound
-		}
-		// Halving positions eventually runs out of float precision: renumber when the gap gets tiny.
-		if after != 0 && pos-prev < 1e-6 {
+		applied = true
+		// Halving positions eventually runs out of float precision: renumber when a gap gets tiny.
+		if (hasPrev && pos-prev < 1e-6) || (hasNext && next-pos < 1e-6) || pos < 1e-6 {
 			_, err = tx.Exec(`UPDATE user_episodes SET queue_pos = r.n, seq = ? FROM
 				(SELECT episode_id AS id, row_number() OVER (ORDER BY queue_pos, episode_id) AS n FROM user_episodes WHERE user_id = ? AND state = 'queued') r
 				WHERE user_episodes.user_id = ? AND user_episodes.episode_id = r.id`, seq, userID, userID)
 		}
 		return err
 	})
+	return applied && err == nil, err
 }
 
 // SetPosition records where a user is in an episode. at is when the device
@@ -309,9 +415,7 @@ func (s *Store) SetPosition(userID, episodeID int64, position float64, at int64)
 	if position < 0 {
 		position = 0
 	}
-	if now := s.now(); at <= 0 || at > now+60_000 {
-		at = now
-	}
+	at = s.changeTime(at)
 	applied := false
 	err := s.tx(func(tx *sql.Tx) error {
 		if err := canSeeTx(tx, userID, episodeID); err != nil {

@@ -165,6 +165,10 @@ Every ID is a positive integer (JSON number, 64-bit). Use `Int64`. If a path ID 
 
 Many fields are left out when they are empty, zero or false (Go `omitempty`). Treat a missing field as its zero value. Lists are always present, as `[]` when empty, unless this document says otherwise.
 
+### Changes made offline
+
+A device that stores changes while it cannot reach the server, and sends them later, should send each one with the time the person made it: `at` (Unix ms) on positions, episode state, Queue moves, per-show settings and chapter skips, `settings_at` on user settings. **The latest change wins**, by that time, whatever order the requests arrive in. A change older than the stored one is ignored *without an error*: the request still answers `200` (or `204`) with the current state, and the header `Phon-Applied: false` says it was not applied (`true` when it was). A request without a time counts as made now, as does a time more than a minute ahead of the server's clock. The server's own changes (a snooze ending, a new episode sent to the Queue) count as made when they happen.
+
 ### Pagination
 
 Only `GET /api/shows/{id}/episodes` is paged (`limit` and `offset`). Every other list returns everything, or a fixed cap that its endpoint states.
@@ -726,10 +730,11 @@ Request body. Every field is optional:
 | `audio` | object or `null` | The old per-show tile override, still stored for old native builds. It no longer selects a rendition. `null` clears it. Any valid JSON is stored. |
 | `tags` | string[] | Replaces the tags. Each is trimmed, empty ones and ones over 40 bytes are dropped, and duplicates are removed ignoring case. |
 | `prepare` | string | "Prepare new episodes": `auto`, `always` or `never`. See [Learned listening](#learned-listening). |
+| `at` | int (ms) | When the device made the change. Optional (default: now). |
 
-Each field is last write wins. A change of `sound_processing` prepares the show's queued episodes again (turning it on queues the standard rendition where the original is stored).
+Each field is last write wins by its own time (see [Changes made offline](#changes-made-offline)): a field changed later elsewhere keeps that value, while the other fields in the same request still apply. A change of `sound_processing` prepares the show's queued episodes again (turning it on queues the standard rendition where the original is stored).
 
-Response `200`: the updated [Show](#show), with the stored `sound_processing` and `skip_silences` (`null` when they follow the default) and `effective_sound_processing` / `effective_skip_silences` resolved against the user's defaults. Errors: `400` (`audio settings are not valid JSON`, `sound_processing must be true, false or null`, `unknown prepare mode`), `404`.
+Response `200` (`Phon-Applied: false` when no field changed): the [Show](#show), with the stored `sound_processing` and `skip_silences` (`null` when they follow the default) and `effective_sound_processing` / `effective_skip_silences` resolved against the user's defaults. Errors: `400` (`audio settings are not valid JSON`, `sound_processing must be true, false or null`, `unknown prepare mode`), `404`.
 
 ### `DELETE /api/shows/{id}`
 
@@ -799,10 +804,11 @@ Request body:
 |---|---|---|
 | `state` | string | One of the states above |
 | `snooze_until` | int (ms) | Required for `snoozed` and must be in the future. Ignored for every other state. |
+| `at` | int (ms) | When the device made the change. Optional (default: now). A change older than the episode's current state (its `state_at`) is ignored. |
 
-Entering `queued` puts the episode at the end of the Queue, unless it is already queued, in which case it keeps its place. It also starts preparing the audio. Leaving `queued` drops the queue position. Entering `played` sets `played_at`.
+Entering `queued` puts the episode at the end of the Queue, unless it is already queued, in which case it keeps its place. It also starts preparing the audio. Leaving `queued` drops the queue position. Entering `played` sets `played_at` (to `at` when given).
 
-Response `200`: the updated [Episode](#episode) in detail form.
+Response `200`: the [Episode](#episode) in detail form, as it is after the request (`Phon-Applied: false` and the unchanged episode when a newer change came first).
 
 Errors: `400` (`unknown state "x"`, `snooze time must be in the future`), `404`.
 
@@ -813,12 +819,18 @@ Who can call it: signed-in users.
 Request body:
 
 ```json
-{"episode_id": 42, "after": 17}
+{"episode_id": 42, "after": 17, "before": 23, "at": 1766137200000}
 ```
 
-This places episode 42 directly after episode 17. `after: 0` moves it to the top. Both episodes must be in the caller's Queue.
+This places episode 42 directly after episode 17. `after: 0` moves it to the top. `before` (optional) is the episode that was directly after the new place, and `at` (optional) when the device made the move.
 
-Response `200`: the whole Queue, an array of [Episode](#episode) objects in play order. Errors: `404` when either episode is not queued.
+A move never fails because the Queue changed elsewhere meanwhile:
+
+- When `after` is no longer queued, the episode goes directly before `before`, if that is still queued, else to the end.
+- A move older than episode 42's last move, or than its arrival in the Queue, is ignored.
+- When episode 42 is no longer queued (removed or played elsewhere), nothing happens: it is not put back.
+
+Response `200`: the whole Queue, an array of [Episode](#episode) objects in play order, with `Phon-Applied: false` when the move was ignored. (Before 0.1.10 a missing episode gave `404`.)
 
 ---
 
@@ -1208,7 +1220,7 @@ For each person and show the server learns how likely a new episode is to be pla
 
 Who can call it: users who can see the chapter's episode.
 
-Request body: `{"skip": true}`. `skip` is required: `true` means untick (skip it), `false` means tick (play it).
+Request body: `{"skip": true, "at": 1766137200000}`. `skip` is required: `true` means untick (skip it), `false` means tick (play it). `at` (optional) is when the device made the choice: a choice older than the chapter's current one is ignored (`Phon-Applied: false`), and it never replaces a per-show rule changed after it.
 
 The server records the choice on this chapter. When the subscription has `remember_skips` (the default), the choice also becomes a per-show rule, keyed by the most specific thing that will recur: the fingerprint for recurring audio, the kind for non-content chapters, and the normalised title otherwise. An untitled content chapter creates no rule.
 

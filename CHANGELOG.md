@@ -8,6 +8,16 @@ raise `api_level` in `GET /api/server`.
 
 ## [Unreleased]
 
+One migration (`0028_change_times.sql`: `user_episodes.queue_at`, `subscriptions.settings_times`).
+
+### Added
+
+- **Change times for offline changes.** `PUT /api/episodes/{id}/state`, `POST /api/queue/move`, `PATCH /api/shows/{id}` and `PUT /api/chapters/{id}` take an optional `at` (Unix ms, when the person made the change), as positions already did: the latest change wins, so a change made offline and sent later no longer overwrites a newer one from another device. An older change is ignored without an error; the response shows the current state and `Phon-Applied: false`. Per-show settings keep a time per field. Requests without `at` count as made now. The web app sends `at` on these requests (its outbox replays triage made offline).
+
+### Changed
+
+- **Queue moves tolerate a Queue changed elsewhere.** `POST /api/queue/move` takes an optional `before` (the other neighbour): when `after` is no longer queued the episode goes before `before`, else to the end, instead of `404`. Moving an episode that is no longer queued does nothing (`200`, `Phon-Applied: false`) and does not put it back. The web app sends both neighbours.
+
 ## [0.1.9] - 2026-12-23
 
 One migration (`0027_sound_switch.sql`: `subscriptions.sound_processing` and `subscriptions.skip_silences`, plus the mapping of the old audio settings). `PHON_LEGACY_RENDITIONS` defaults to `dry-run`: no rendition is deleted until it is set to `on`.

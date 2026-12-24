@@ -135,6 +135,9 @@ type SubscriptionPatch struct {
 	SkipSilences    OptionalJSON `json:"skip_silences"`
 	Tags            *[]string    `json:"tags"`
 	Prepare         *string      `json:"prepare"`
+	// At is when the device made the change (Unix ms; 0 = now). Each field
+	// keeps its own time: a field changed later elsewhere keeps that value.
+	At int64 `json:"at"`
 }
 
 // OptionalJSON tells "absent" from "null" in a PATCH body: a pointer would
@@ -151,10 +154,37 @@ func (o *OptionalJSON) UnmarshalJSON(b []byte) error {
 }
 
 func (s *Store) UpdateSubscription(userID, showID int64, p SubscriptionPatch) error {
-	return s.tx(func(tx *sql.Tx) error {
+	_, err := s.PatchSubscription(userID, showID, p)
+	return err
+}
+
+// PatchSubscription changes a user's per-show settings, field by field: a
+// field whose current value is newer than p.At is left alone. It reports
+// whether any field changed.
+func (s *Store) PatchSubscription(userID, showID int64, p SubscriptionPatch) (bool, error) {
+	at := s.changeTime(p.At)
+	applied := false
+	err := s.tx(func(tx *sql.Tx) error {
+		var timesJSON string
+		err := tx.QueryRow(`SELECT settings_times FROM subscriptions WHERE user_id = ? AND show_id = ?`, userID, showID).Scan(&timesJSON)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		times := map[string]int64{}
+		json.Unmarshal([]byte(timesJSON), &times)
 		var sets []string
 		var args []any
-		add := func(col string, v any) { sets = append(sets, col+" = ?"); args = append(args, v) }
+		add := func(col string, v any) {
+			if times[col] > at {
+				return // changed later elsewhere
+			}
+			times[col] = at
+			sets = append(sets, col+" = ?")
+			args = append(args, v)
+		}
 		if p.SendsToQueue != nil {
 			add("sends_to_queue", b2i(*p.SendsToQueue))
 		}
@@ -201,21 +231,23 @@ func (s *Store) UpdateSubscription(userID, showID int64, p SubscriptionPatch) er
 			}
 			add("prepare", *p.Prepare)
 		}
+		if len(sets) == 0 {
+			return nil
+		}
 		seq, err := bumpSeq(tx, userID)
 		if err != nil {
 			return err
 		}
-		add("seq", seq)
-		args = append(args, userID, showID)
-		res, err := tx.Exec(`UPDATE subscriptions SET `+strings.Join(sets, ", ")+` WHERE user_id = ? AND show_id = ?`, args...)
-		if err != nil {
+		t, _ := json.Marshal(times)
+		sets = append(sets, "settings_times = ?", "seq = ?")
+		args = append(args, string(t), seq, userID, showID)
+		if _, err := tx.Exec(`UPDATE subscriptions SET `+strings.Join(sets, ", ")+` WHERE user_id = ? AND show_id = ?`, args...); err != nil {
 			return err
 		}
-		if n, _ := res.RowsAffected(); n == 0 {
-			return ErrNotFound
-		}
+		applied = true
 		return nil
 	})
+	return applied && err == nil, err
 }
 
 func cleanTags(in []string) []string {

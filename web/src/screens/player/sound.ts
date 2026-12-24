@@ -50,7 +50,7 @@ export async function setShowSound(showId: number, key: SoundKey, v: boolean | n
   const put = (next: Show) => setLibrary((list) => list.map((s) => (s.id === showId ? next : s)));
   put(withValue(sh, key, v));
   try {
-    const fresh = await patch<Show>(`/api/shows/${showId}`, { [key]: v });
+    const fresh = await patch<Show>(`/api/shows/${showId}`, { [key]: v, at: Date.now() });
     if (fresh && typeof fresh === 'object' && fresh.id === showId) put({ ...withValue(sh, key, v), ...fresh });
   } catch (e) {
     put(before);
