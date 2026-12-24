@@ -16,6 +16,7 @@ export default {
   'common.error.offline': 'Du bist offline',
   'time.minLeft': { one: 'Noch {n} Min.', other: 'Noch {n} Min.' },
   'time.left': 'Noch {duration}',
+  'time.played': '{pct} gehört',
   'time.never': 'Nie',
   'time.now': 'Gerade eben',
   'time.neverInline': 'nie',

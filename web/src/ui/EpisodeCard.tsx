@@ -5,8 +5,8 @@ import { episodeArt } from '../art';
 import type { Episode } from '../api';
 import { link } from '../router';
 import { load, playNow } from '../player';
-import { DownloadGlyph } from './DownloadGlyph';
-import { CardBar, withNote } from './CardBar';
+import { ListenMeta } from './ListenMeta';
+import { CardBar } from './CardBar';
 import { longPress } from './EpisodeMenu';
 import { t } from '../i18n';
 
@@ -27,7 +27,7 @@ export function EpisodeCard(p: { episode: Episode; meta: string; actions: JSX.El
           <div class="clamp2" style="font-size: 16px; font-weight: 600; line-height: 1.25; margin-top: 2px">{e().title}<Swearing e={e()} /></div>
         </a>
         <div style="display: flex; align-items: center; gap: 6px; margin-top: 6px">
-          <span style="font-size: 13px; color: var(--sub); flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0"><DownloadGlyph id={e().id} size={14} /><span class="ellipsis">{withNote(e().id, p.meta)}</span></span>
+          <span style="font-size: 13px; color: var(--sub); flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0"><ListenMeta episode={e()} meta={p.meta} /></span>
           {p.actions}
         </div>
       </div>

@@ -16,6 +16,7 @@ export default {
   'common.error.offline': 'Estás sin conexión',
   'time.minLeft': { one: '{n} min restante', many: '{n} min restantes', other: '{n} min restantes' },
   'time.left': '{duration} restantes',
+  'time.played': '{pct} escuchado',
   'time.never': 'Nunca',
   'time.now': 'Ahora',
   'time.neverInline': 'nunca',

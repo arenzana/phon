@@ -139,3 +139,6 @@ html[data-layout='wide'] .screen.settings > div { margin: 0 auto; max-width: 640
 /* Title ornament B (ui/TitleOrnament.tsx): behind the header, never over content. */
 .screen, .screen.settings > div { position: relative; }
 .title-orn { position: absolute; left: 0; top: 0; pointer-events: none; z-index: -1; overflow: hidden; }
+
+/* Text for screen readers only (the listening ring's read-out). */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

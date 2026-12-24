@@ -15,8 +15,8 @@ import { Chips, type Chip } from '../ui/Chips';
 import { art } from '../ui/shows';
 import { tones } from './player/palette';
 import { platform } from '../platform';
-import { DownloadGlyph } from '../ui/DownloadGlyph';
-import { CardBar, withNote } from '../ui/CardBar';
+import { ListenMeta } from '../ui/ListenMeta';
+import { CardBar } from '../ui/CardBar';
 import { longPress } from '../ui/EpisodeMenu';
 import { Stroke, CROSS } from '../ui/icons';
 import { TitleOrnament } from '../ui/TitleOrnament';
@@ -226,7 +226,7 @@ export function Queue() {
                       <div class="ellipsis" style="font-size: 13px; color: var(--sub)">{e.show_title}</div>
                       <div style="font-size: 16px; font-weight: 600; line-height: 1.25; margin: 2px 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{e.title}<Swearing e={e} /></div>
                     </a>
-                    <div style="font-size: 13px; color: var(--sub); display: flex; align-items: center; gap: 6px"><DownloadGlyph id={e.id} size={14} /><span class="ellipsis">{withNote(e.id, metaLine(e.published_at, e.duration))}</span></div>
+                    <div style="font-size: 13px; color: var(--sub); display: flex; align-items: center; gap: 6px; min-width: 0"><ListenMeta episode={e} meta={metaLine(e.published_at, e.duration)} /></div>
                   </div>
                   <button data-reorder aria-label={t('queue.a11y.reorder')} onPointerDown={(ev) => grab(ev, e, i())} onPointerMove={(ev) => { if (held()) lastY = ev.clientY; }} onPointerUp={() => drop(true)} onPointerCancel={() => drop(false)}
                     onKeyDown={(ev) => nudge(ev, e, i())} onFocus={() => setOpenRow(0)}

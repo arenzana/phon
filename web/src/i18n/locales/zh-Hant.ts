@@ -16,6 +16,7 @@ export default {
   'common.error.offline': '你目前離線',
   'time.minLeft': { other: '剩餘 {n} 分鐘' },
   'time.left': '剩餘 {duration}',
+  'time.played': '已播放 {pct}',
   'time.never': '從未',
   'time.now': '剛剛',
   'time.neverInline': '從未',
