@@ -3,6 +3,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 const store = new Map<number, any>();
+const sentBodies: any[] = [];
 let nextId = 1;
 vi.mock('./idb', () => ({
   idbAll: vi.fn(async () => [...store.values()].map((v) => ({ ...v }))),
@@ -14,11 +15,30 @@ vi.mock('./api', () => {
   class ApiError extends Error { constructor(public status: number, m: string) { super(m); } }
   return {
     ApiError,
-    api: vi.fn(async (_m: string, path: string) => { if (path === '/poison') throw new ApiError(500, 'boom'); return {}; }),
+    api: vi.fn(async (_m: string, path: string, body?: any) => {
+      if (path === '/poison') throw new ApiError(500, 'boom');
+      if (path === '/offline') throw new ApiError(0, 'offline');
+      sentBodies.push(body);
+      return {};
+    }),
   };
 });
 
 describe('outbox', () => {
+  it('stamps when a held-back change was made, and only then', async () => {
+    const { send } = await import('./outbox');
+    sentBodies.length = 0;
+    await send('PUT', '/now', { state: 'played' }, undefined, { stamp: true });
+    expect(sentBodies[0]).toEqual({ state: 'played' }); // sent at once: the server's clock decides
+    const before = Date.now();
+    await send('PUT', '/offline', { state: 'played' }, 'k', { stamp: true });
+    const held = [...store.values()].find((p) => p.path === '/offline');
+    expect(held.body.state).toBe('played');
+    expect(held.body.at).toBeGreaterThanOrEqual(before);
+    expect(held.body.at).toBe(held.at);
+    store.clear();
+  });
+
   it('gives up on a request the server keeps failing, so later ones go through', async () => {
     const { flush, pendingCount, flushOffline, MAX_TRIES } = await import('./outbox');
     store.set(nextId, { id: nextId++, method: 'PUT', path: '/poison', at: Date.now() });

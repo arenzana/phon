@@ -536,11 +536,16 @@ func (s *Server) patchShow(w http.ResponseWriter, r *http.Request, user int64) e
 	if err := readJSON(r, &p); err != nil {
 		return err
 	}
-	if err := s.Store.UpdateSubscription(user, id, p); err != nil {
+	applied, err := s.Store.PatchSubscription(user, id, p)
+	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			return err
 		}
 		return invalid(err)
+	}
+	setApplied(w, applied)
+	if !applied {
+		return s.show(w, r, user)
 	}
 	s.changed(user)
 	if p.SoundProcessing.Set && s.AudioChanged != nil {
@@ -761,16 +766,22 @@ func (s *Server) setState(w http.ResponseWriter, r *http.Request, user int64) er
 	var in struct {
 		State       string `json:"state"`
 		SnoozeUntil int64  `json:"snooze_until"`
+		At          int64  `json:"at"` // when the device made the change, Unix ms (optional)
 	}
 	if err := readJSON(r, &in); err != nil {
 		return err
 	}
 	old := s.Store.StateOf(user, id)
-	if err := s.Store.SetState(user, id, in.State, in.SnoozeUntil); err != nil {
+	applied, err := s.Store.SetStateAt(user, id, in.State, in.SnoozeUntil, in.At)
+	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			return err
 		}
 		return invalid(err)
+	}
+	setApplied(w, applied)
+	if !applied { // a newer change came first: the episode as it is now
+		return s.episode(w, r, user)
 	}
 	s.logStateChange(r, user, id, old, in.State, "PUT /api/episodes/{id}/state")
 	if in.State == store.StateQueued && s.Queued != nil {
@@ -803,6 +814,13 @@ func clientKind(r *http.Request) string {
 		return "native"
 	}
 	return "web"
+}
+
+// setApplied tells the client whether its change was applied ("false": a
+// newer change, from another device or the server, came first; not an
+// error, the response shows the current state).
+func setApplied(w http.ResponseWriter, applied bool) {
+	w.Header().Set("Phon-Applied", strconv.FormatBool(applied))
 }
 
 type positionReport struct {
@@ -863,15 +881,21 @@ func (s *Server) setPositions(w http.ResponseWriter, r *http.Request, user int64
 func (s *Server) moveInQueue(w http.ResponseWriter, r *http.Request, user int64) error {
 	var in struct {
 		EpisodeID int64 `json:"episode_id"`
-		After     int64 `json:"after"` // 0 = first
+		After     int64 `json:"after"`  // 0 = first
+		Before    int64 `json:"before"` // the other neighbour, used when after is gone (optional)
+		At        int64 `json:"at"`     // when the device made the move, Unix ms (optional)
 	}
 	if err := readJSON(r, &in); err != nil {
 		return err
 	}
-	if err := s.Store.MoveInQueue(user, in.EpisodeID, in.After); err != nil {
+	applied, err := s.Store.MoveInQueueAt(user, in.EpisodeID, in.After, in.Before, in.At)
+	if err != nil {
 		return err
 	}
-	s.changed(user)
+	setApplied(w, applied)
+	if applied {
+		s.changed(user)
+	}
 	return s.list(s.Store.Queue)(w, r, user)
 }
 
@@ -897,6 +921,7 @@ func (s *Server) setChapter(w http.ResponseWriter, r *http.Request, user int64) 
 	}
 	var in struct {
 		Skip *bool `json:"skip"`
+		At   int64 `json:"at"` // when the device made the choice, Unix ms (optional)
 	}
 	if err := readJSON(r, &in); err != nil {
 		return err
@@ -904,10 +929,14 @@ func (s *Server) setChapter(w http.ResponseWriter, r *http.Request, user int64) 
 	if in.Skip == nil {
 		return bad("skip is required")
 	}
-	if err := s.Store.SetChapterSkip(user, id, *in.Skip); err != nil {
+	applied, err := s.Store.SetChapterSkipAt(user, id, *in.Skip, in.At)
+	if err != nil {
 		return err
 	}
-	s.changed(user)
+	setApplied(w, applied)
+	if applied {
+		s.changed(user)
+	}
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }
