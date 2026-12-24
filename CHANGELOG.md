@@ -8,6 +8,10 @@ raise `api_level` in `GET /api/server`.
 
 ## [Unreleased]
 
+### Changed
+
+- **Gentler Skip silences.** Only pauses of 0.8 s or more are shortened, and each keeps 0.5 s, instead of every pause of 0.55 s cut down to 0.3 s. Short phrase pauses are left alone, so archival recordings and slow speakers no longer sound rushed. The silence map's rule is now version 2 (`silences_v: 2`), with the same format. The analysis is unchanged. The web app rebuilds version 1 maps stored with downloads using the new rule. On an opening archival clip (Designed in California 23, 0–88 s), skips drop from 17 (10.6 s) to 10 (6.2 s).
+
 ## [0.1.10] - 2026-12-24
 
 One migration (`0028_change_times.sql`: `user_episodes.queue_at`, `subscriptions.settings_times`).

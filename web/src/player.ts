@@ -13,7 +13,7 @@ import { attachMeter, kick as kickMeter } from './livelevel';
 import { navigate, route, back } from './router';
 import { t } from './i18n';
 import { pct } from './i18n/fmt';
-import { plan, silenceMap, skipTarget, nextSpan, timeLeft, type Span } from './skips';
+import { plan, silenceMap, skipTarget, nextSpan, timeLeft, SILENCE_MAP_V, type Span } from './skips';
 import { soundEffective, bleepMode } from './screens/player/sound';
 import { profanitySpans, spanAt, nextStart, modeOf, treatment, toneCapable, prepareTone, tone, toneAmplitude, type WordSpan } from './bleep';
 
@@ -59,7 +59,7 @@ export const [silences, setSilences] = createSignal<Span[]>([]);
 const noteStatus = (st: AudioStatus) => {
   setProtection(st.protection ?? ''); setPending(st.pending ?? []); setChaptersHint(st.chapters_hint ?? '');
   const map = silenceMap(st);
-  if (map.length || st.silences_v === 1) setSilences(map);
+  if (map.length || st.silences_v === 1 || st.silences_v === SILENCE_MAP_V) setSilences(map);
   if (st.analysis) void loadBleep();
 };
 export const [audioState, setAudioState] = createSignal<'idle' | 'preparing' | 'original' | 'stream' | 'ready' | 'error' | 'cellular'>('idle');

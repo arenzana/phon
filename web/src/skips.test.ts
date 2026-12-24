@@ -1,16 +1,31 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { plan, silenceMap, skipTarget, nextSpan, skippedAhead, timeLeft, type Span } from './skips';
+import { plan, silenceMap, gentleSpans, skipTarget, nextSpan, skippedAhead, timeLeft, SILENCE_MIN, SILENCE_KEEP, SILENCE_MAP_V, type Span } from './skips';
 
 const sil: Span[] = [[10, 11], [20, 20.5], [30, 31.2]];
 
 describe('skip planner', () => {
-  it('reads the silence map only in the version it knows', () => {
-    expect(silenceMap({ silences: [[1, 2], [3, 3.5]], silences_v: 1 })).toEqual([[1, 2], [3, 3.5]]);
-    expect(silenceMap({ silences: [[1, 2]], silences_v: 2 })).toEqual([]);
-    expect(silenceMap({ silences_v: 1 })).toEqual([]);
+  it('reads the silence map only in the versions it knows', () => {
+    expect(silenceMap({ silences: [[1, 2], [3, 3.5]], silences_v: 2 })).toEqual([[1, 2], [3, 3.5]]);
+    expect(silenceMap({ silences: [[1, 2]], silences_v: 3 })).toEqual([]);
+    expect(silenceMap({ silences_v: 2 })).toEqual([]);
     expect(silenceMap(null)).toEqual([]);
-    expect(silenceMap({ silences: [[2, 1], ['x', 3], [4, 5]] as any, silences_v: 1 })).toEqual([[4, 5]]);
+    expect(silenceMap({ silences: [[2, 1], ['x', 3], [4, 5]] as any, silences_v: 2 })).toEqual([[4, 5]]);
+  });
+
+  it('rebuilds a version 1 map with the gentler rule', () => {
+    // v1 spans: whole silences 2–2.55 (0.55 s), 10–10.8 (0.8 s), 20–23 (3 s), shrunk by 0.15 s.
+    const v1 = { silences: [[2.15, 2.4], [10.15, 10.65], [20.15, 22.85]], silences_v: 1 };
+    expect(silenceMap(v1)).toEqual([[10.25, 10.55], [20.25, 22.75]]);
+  });
+
+  it('shortens only pauses of 0.8 s or more, keeping 0.5 s (the server rule)', () => {
+    expect(gentleSpans([[10, 10.6], [2, 2.8], [20, 23], [22.5, 24], [30, 30.799], [40, 40.5], [40.5, 41]])).toEqual([
+      [2.25, 2.55], [20.25, 23.75], [40.25, 40.75],
+    ]);
+    expect(SILENCE_MIN).toBe(0.8);
+    expect(SILENCE_KEEP).toBe(0.5);
+    expect(SILENCE_MAP_V).toBe(2);
   });
 
   it('turns spans into jumps: inside a span goes to its end, outside stays', () => {

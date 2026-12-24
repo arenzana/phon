@@ -102,6 +102,7 @@ describe('downloadCheck (a finished download against the server now)', () => {
   it('only refreshes the stored status when the silence map arrives or changes', () => {
     expect(downloadCheck(ready('std1'), ready('std1', { silences: [[1, 2]], silences_v: 1 }))).toBe('status');
     expect(downloadCheck(ready('std1', { silences: [[1, 2]], silences_v: 1 }), ready('std1', { silences: [[1, 2]], silences_v: 1 }))).toBe(null);
+    expect(downloadCheck(ready('std1', { silences: [[1, 2]], silences_v: 1 }), ready('std1', { silences: [[1.1, 1.9]], silences_v: 2 }))).toBe('status'); // a gentler map replaces the stored one
     expect(downloadCheck(undefined, ready('std1'))).toBe(null);
     expect(downloadCheck(ready('std1'), null)).toBe(null);
   });

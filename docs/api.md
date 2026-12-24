@@ -925,8 +925,8 @@ Response `200`:
   "settings": {"hum": "auto", "rumble": 80, "denoise": "off", "compress": true, "loudness": -16, "codec": "aac", "bitrate": "96k", "…": "…"},
   "key": "std1-c1-e2",
   "settings_from": "default",
-  "silences": [[0.15, 0.43], [110.83, 111.29]],
-  "silences_v": 1,
+  "silences": [[0.25, 0.75], [110.83, 111.29]],
+  "silences_v": 2,
   "pending": [],
   "protection": "off",
   "analysis": true
@@ -944,7 +944,7 @@ Response `200`:
 | `processing` | `"off"` when sound processing is effectively off for this user on this show (see [Processing off](#processing-off)); absent otherwise |
 | `settings_from` | Where the `sound_processing` value came from: `show` (the subscription's value, `PATCH /api/shows/{id}`), `user` (`settings.sound_processing`, `PATCH /api/me`) or `default` (the server's: on) |
 | `silences` | The [silence map](#silence-map): `[[start, end], …]`, the spans Skip silences jumps over, in original seconds, sorted. Absent until the original's analysis exists (then don't skip); `[]` when it has none. Present whatever `processing` and `skip_silences` say |
-| `silences_v` | The silence map's rule version (`1`); present with `silences`. Keep it with a cached map and replace a map of an older version |
+| `silences_v` | The silence map's rule version (`2` since 0.1.11; `1` before); present with `silences`. Keep it with a cached map and replace a map of an older version. The spans' format is the same in both |
 | `fetch` | While the server fetches the episode from the publisher: `{"bytes": n, "total": n}` (`total` is `-1` when the publisher did not say). Absent otherwise. Since 0.1.5 |
 | `pending` | Preparation steps not done yet, in order: `download`, `analysis`, `transcript`, `speakers`, `chapters`, `ads`; `[]` when nothing waits. See [live preparation](#get-apievents) |
 | `protection` | Always `off`: the standard chain neither bleeps nor treats wake words. Kept for older clients |
@@ -972,7 +972,16 @@ Errors: `404`, and `503 {"error":"audio is not available"}`.
 
 #### Silence map
 
-The spans **Skip silences** jumps over, from the same detector and run as the analysis `silences`: every silence of at least 0.55 s (`min_silence`), shrunk by 0.15 s at each edge (half the old trim's `keep`), so each span is at least 0.25 s. Rounded to the millisecond. The old trimmed renditions cut exactly these spans, so skipping sounds the same. About 170 spans an hour (some 3 KB of JSON). Skipped chapters merge with it in the player.
+The spans **Skip silences** jumps over, from the same detector and run as the analysis `silences`. Rule version 2 (since 0.1.11):
+
+1. Merge silences that overlap or touch.
+2. Keep those of at least 0.8 s (`length ≥ 0.8 − 1e-9`). A shorter pause, such as a phrase pause, is left alone.
+3. Shrink each by 0.25 s at each edge, so the pause still lasts 0.5 s and each span is at least 0.3 s.
+4. Round to the millisecond, and drop a span whose end is not after its start.
+
+The web player and the native app use the same numbers. A client that builds the map itself from the analysis uses `max(0.8, min_silence)` and keeps 0.5 s; it does not use the analysis `keep`, which is what the old trimmed renditions kept. About 60 to 180 spans an hour, depending on the speakers. Skipped chapters merge with it in the player.
+
+Version 1 (0.1.9 and 0.1.10) shrank every silence of 0.55 s or more by 0.15 s at each edge, which made archival recordings and slow speakers sound rushed. A cached version 1 map can be widened by 0.15 s at each edge, back to whole silences, and rebuilt with the rule above. The web app does that for downloads made before 0.1.11.
 
 ### `GET /api/episodes/{id}/analysis`
 
@@ -1012,7 +1021,7 @@ Query `for=player` when the request comes from the player (the playing or about-
 | `speech_level_db` | The 90th-percentile 20 ms window level, dBFS: the trim rule's reference |
 | `noise_floor_db` | The 10th-percentile 50 ms window level, dBFS |
 | `hum` | What `hum: "auto"` notches, in Hz: `[]` when there is no hum. The server's renders use the same measurement |
-| `silences` | `{start, end}` seconds, in order: every stretch of at least `min_silence` (0.55 s) where each 20 ms window is quieter than `threshold_db` (32 dB under `speech_level_db`). Whole silences: Skip silences keeps `keep` (0.30 s) of each, split across both edges; the status's [silence map](#silence-map) is these spans already shrunk, so the web and the app skip the same places |
+| `silences` | `{start, end}` seconds, in order: every stretch of at least `min_silence` (0.55 s) where each 20 ms window is quieter than `threshold_db` (32 dB under `speech_level_db`). Whole silences. `keep` (0.30 s) is what the old trimmed renditions kept of each; Skip silences instead shortens only silences of 0.8 s or more, to 0.5 s. The status's [silence map](#silence-map) is these spans with that rule applied, so the web and the app skip the same places |
 | `peaks` | The waveform (design: waveform A, engraved hairlines): 480 numbers from 0 to 1, evenly spaced over `duration` (fewer only for a file under 10 s). Each is the RMS level of its stretch of the original, spread from 0.1 to 1 between this episode's own 2nd and 98th percentile (podcast audio is compressed, so plain levels barely vary): talk sits around the middle, quiet stretches low, music and inserted ads high. Relative to the episode only: do not compare two episodes' peaks. Made in the same pass as the rest, so it costs nothing extra. `[]` for an analysis made before version 3: the server refreshes it in the background when it still has the original (an `audio` event with `state: "analysis"` arrives), and never downloads the episode again just for peaks |
 | `language` | `feed` is the feed's tag; `spoken` what Ear heard (on the server or a device), `""` when not yet known |
 | `transcript` | The best transcript (a timed one first: `feed` when the publisher has a timed one, else `stt`; an untimed publisher file only when there is nothing timed), or `null` |
