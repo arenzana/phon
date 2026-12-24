@@ -11,21 +11,52 @@
 
 export type Span = [number, number];
 
-/** Spans closer than this merge: the gap is the kept edge of a silence (0.15 s) or less. */
+/** Spans closer than this merge: the gap is the kept edge of a silence (0.25 s) or less. */
 export const MERGE_GAP = 0.3;
 /** A jump fires this much before a span starts (the chapter skips' old tolerance; a silence span starts in silence anyway). */
 export const LEAD = 0.05;
 
-/** The silence map, when it is one this client understands (silences_v 1). */
+/** Skip silences' rule (server render.SilenceMap, version 2; the native app uses the same numbers):
+ * only pauses of at least SILENCE_MIN are shortened, each to SILENCE_KEEP (half at each edge). */
+export const SILENCE_MAP_V = 2;
+export const SILENCE_MIN = 0.8;
+export const SILENCE_KEEP = 0.5;
+/** What version 1 maps kept at each edge (0.30 s per silence); used to turn them back into whole silences. */
+const V1_EDGE = 0.15;
+
+const ms = (v: number) => Math.round(v * 1000) / 1000;
+
+/** Whole silences to the spans skipped: touching or overlapping silences merged, those of at least
+ * SILENCE_MIN shrunk by SILENCE_KEEP/2 at each edge, rounded to the millisecond. */
+export function gentleSpans(whole: Span[]): Span[] {
+  const sorted = whole.filter(([a, b]) => b > a).map(([a, b]): Span => [Math.max(0, a), b]).sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+  const merged: Span[] = [];
+  for (const [a, b] of sorted) {
+    const last = merged[merged.length - 1];
+    if (last && a <= last[1]) last[1] = Math.max(last[1], b);
+    else merged.push([a, b]);
+  }
+  const edge = SILENCE_KEEP / 2, out: Span[] = [];
+  for (const [a, b] of merged) {
+    if (b - a < SILENCE_MIN - 1e-9) continue;
+    const s = ms(a + edge), e = ms(b - edge);
+    if (e > s) out.push([s, e]);
+  }
+  return out;
+}
+
+/** The silence map, when it is one this client understands. Version 2 is used as it is; a version 1
+ * map (cached by a download before 0.1.11) is widened back to whole silences and rebuilt with the
+ * gentler rule, so offline playback skips the same places. */
 export function silenceMap(st: { silences?: unknown; silences_v?: number } | null | undefined): Span[] {
-  if (!st || st.silences_v !== 1 || !Array.isArray(st.silences)) return [];
+  if (!st || (st.silences_v !== 1 && st.silences_v !== SILENCE_MAP_V) || !Array.isArray(st.silences)) return [];
   const out: Span[] = [];
   for (const s of st.silences) {
     if (!Array.isArray(s) || s.length < 2) continue;
     const a = Number(s[0]), b = Number(s[1]);
     if (Number.isFinite(a) && Number.isFinite(b) && b > a) out.push([a, b]);
   }
-  return out;
+  return st.silences_v === 1 ? gentleSpans(out.map(([a, b]): Span => [a - V1_EDGE, b + V1_EDGE])) : out;
 }
 
 /** Chapter skips and silences (when skipping them) as one sorted, merged list. */

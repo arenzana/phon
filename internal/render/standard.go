@@ -42,21 +42,31 @@ func StandardKey() string {
 }
 
 // SilenceMapVersion numbers the silence map's rule (SilenceMap): clients keep
-// it with a cached map and replace a map of an older version.
-const SilenceMapVersion = 1
+// it with a cached map and replace a map of an older version. 2 (0.1.11):
+// the gentler rule below; 1 shrank every silence of SilenceMin by 0.15 s.
+const SilenceMapVersion = 2
 
-// SilenceEdge is what Skip silences keeps of each silence at each edge: half
-// of SilenceKeep, so skipping sounds like the old trimmed renditions.
-const SilenceEdge = SilenceKeep / 2
+// SilenceMapMin and SilenceMapKeep are Skip silences' rule: only pauses of at
+// least SilenceMapMin are shortened, each to SilenceMapKeep. The 0.30 s of
+// the old trim made archival and slow speakers sound rushed (a phrase pause
+// left at 0.3 s), so a short pause is left alone and a long one keeps half a
+// second. The native app uses the same numbers.
+const (
+	SilenceMapMin  = 0.80
+	SilenceMapKeep = 0.50
+)
+
+// SilenceEdge is what Skip silences keeps of each silence at each edge.
+const SilenceEdge = SilenceMapKeep / 2
 
 // SilenceMap turns an analysis's whole silences into the spans a player
-// skips, in original seconds: silences of at least SilenceMin, shrunk by
-// SilenceEdge at each edge (so each span is at least 0.25 s), sorted, rounded
-// to the millisecond. Never nil.
+// skips, in original seconds: overlapping silences merged, those of at least
+// SilenceMapMin kept, shrunk by SilenceEdge at each edge (so each span is at
+// least 0.3 s), sorted, rounded to the millisecond. Never nil.
 func SilenceMap(silences []Range) [][2]float64 {
 	out := [][2]float64{}
 	for _, r := range mergeRanges(silences) {
-		if r.End-r.Start < SilenceMin-1e-9 {
+		if r.End-r.Start < SilenceMapMin-1e-9 {
 			continue
 		}
 		s, e := ms(r.Start+SilenceEdge), ms(r.End-SilenceEdge)
