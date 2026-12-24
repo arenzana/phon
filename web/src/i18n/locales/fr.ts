@@ -17,6 +17,7 @@ export default {
   'common.error.offline': 'Tu es hors ligne',
   'time.minLeft': { one: 'Reste {n} min', many: 'Reste {n} min', other: 'Reste {n} min' },
   'time.left': 'Reste {duration}',
+  'time.played': '{pct} écouté',
   'time.never': 'Jamais',
   'time.now': 'À l’instant',
   'time.neverInline': 'jamais',

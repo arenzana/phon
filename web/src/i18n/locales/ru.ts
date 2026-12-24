@@ -16,6 +16,7 @@ export default {
   'common.error.offline': 'Нет подключения к интернету',
   'time.minLeft': { one: 'Осталась {n} мин', few: 'Осталось {n} мин', many: 'Осталось {n} мин', other: 'Осталось {n} мин' },
   'time.left': 'Осталось {duration}',
+  'time.played': 'прослушано {pct}',
   'time.never': 'Никогда',
   'time.now': 'Сейчас',
   'time.neverInline': 'никогда',

@@ -16,6 +16,7 @@ export default {
   'common.error.offline': 'オフラインです',
   'time.minLeft': { other: '残り{n}分' },
   'time.left': '残り{duration}',
+  'time.played': '{pct}再生済み',
   'time.never': 'なし',
   'time.now': 'たった今',
   'time.neverInline': 'なし',

@@ -9,13 +9,13 @@ import { del, get, patch, type DirectoryShow, type Episode, type Show as ShowT }
 import { library, online, queue, setLibrary, setState, showToast } from '../state';
 import { back, link, match, navigate, route } from '../router';
 import { current, load, playNow, refreshAudio } from '../player';
-import { metaLine, timeLeft } from '../format';
+import { metaLine } from '../format';
 import { Stroke, PLUS } from '../ui/icons';
 import { Switch } from '../ui/Switch';
 import { art, frequency, showArt, statusLine } from '../ui/shows';
 import { ShowTiles } from '../ui/ShowTiles';
-import { DownloadGlyph } from '../ui/DownloadGlyph';
-import { CardBar, withNote } from '../ui/CardBar';
+import { ListenMeta } from '../ui/ListenMeta';
+import { CardBar } from '../ui/CardBar';
 import { longPress } from '../ui/EpisodeMenu';
 import { platform } from '../platform';
 import { t, type PlainKey } from '../i18n';
@@ -185,7 +185,6 @@ export function ShowPage() {
   };
   const meta = (e: Episode) => {
     if (e.state === 'played') return [metaLine(e.published_at, 0), t('show.episode.played')].filter(Boolean).join(' · ');
-    if (e.position > 0 && e.duration > e.position) return [metaLine(e.published_at, 0), timeLeft(e.duration - e.position)].filter(Boolean).join(' · ');
     return metaLine(e.published_at, e.duration);
   };
   const about = createMemo(() => plain(show()?.description));
@@ -305,7 +304,7 @@ export function ShowPage() {
                 </button>
                 <a {...link('/episode/' + e.id)} style="flex: 1; min-width: 0; display: block; text-decoration: none; color: inherit">
                   <div class="clamp2" style={{ 'font-size': '16px', 'font-weight': 600, 'line-height': 1.25, color: played() ? 'var(--sub)' : 'inherit' }}>{e.title}<Swearing e={e} /></div>
-                  <div style="font-size: 13px; color: var(--sub); margin-top: 2px; display: flex; align-items: center; gap: 6px"><DownloadGlyph id={e.id} size={14} /><span class="ellipsis">{withNote(e.id, meta(e))}</span></div>
+                  <div style="font-size: 13px; color: var(--sub); margin-top: 2px; display: flex; align-items: center; gap: 6px"><ListenMeta episode={e} meta={meta(e)} /></div>
                 </a>
                 <Show when={e.has_audio}>
                   <button class={["rb", { acc: !queued(e) }]} aria-label={queued(e) ? t('show.a11y.removeFromQueue') : t('show.a11y.addToQueue')} aria-pressed={queued(e) ? 'true' : 'false'} onClick={() => toggleQueue(e)}

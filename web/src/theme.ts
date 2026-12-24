@@ -93,6 +93,7 @@ export function applyTheme(choice: ThemeChoice, accent: string, pair: SystemPair
   s.setProperty('--accent', fill);
   s.setProperty('--accent-text', accentText(a, t.dark));
   s.setProperty('--accent-line', paper ? PAPER : fill); // lines, active icons, progress, selection rings
+  s.setProperty('--listen-track', paper ? PAPER_TRACK : t.track); // the listening ring's track on episode rows
   s.setProperty('--accent-track', paper ? PAPER_TRACK : `color-mix(in srgb, ${fill} 18%, transparent)`);
   s.setProperty('--on-accent', paper ? PAPER : '#FFFFFF'); // glyphs and labels on accent fills
   s.setProperty('--accent-ring', paper ? '1.5px solid rgba(251,249,246,0.85)' : 'none');

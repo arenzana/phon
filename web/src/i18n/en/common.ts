@@ -18,6 +18,8 @@ export default {
   'time.minLeft': { one: '{n} min left', other: '{n} min left' },
   // {duration} is a formatted span such as "1h 12m".
   'time.left': '{duration} left',
+  // Read out with an episode's listening ring: {pct} is a locale percent such as "60%".
+  'time.played': '{pct} played',
   // ago(): standalone, at the start of a line.
   'time.never': 'Never',
   'time.now': 'Now',
