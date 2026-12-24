@@ -254,7 +254,7 @@ export async function setState(ep: Episode, state: EpisodeState, snoozeUntil = 0
   setQueue(state === 'queued' ? [...queueNow, { ...ep, state }] : queueNow);
   flushSignals();
   try {
-    await send('PUT', `/api/episodes/${ep.id}/state`, { state, snooze_until: snoozeUntil, at: Date.now() }, `state:${ep.id}`);
+    await send('PUT', `/api/episodes/${ep.id}/state`, { state, snooze_until: snoozeUntil }, `state:${ep.id}`, { stamp: true });
     saveCache();
   } catch (e) {
     setInbox(before.inbox); setQueue(before.queue);
@@ -279,12 +279,11 @@ export async function moveAfter(id: number, after: number) {
   const rest = before.filter((e) => e.id !== id);
   const at = after ? rest.findIndex((e) => e.id === after) + 1 : 0;
   setQueue([...rest.slice(0, at), ep, ...rest.slice(at)]);
-  // Both neighbours and the time: if the Queue changed on another device
-  // meanwhile, the server places it next to whichever is still there, and
-  // ignores the move if this episode was moved there later.
+  // Both neighbours: if the Queue changed on another device meanwhile, the
+  // server places it next to whichever is still there.
   const next = rest[at]?.id ?? 0;
   try {
-    setQueue(await post<Episode[]>('/api/queue/move', { episode_id: id, after, before: next, at: Date.now() }));
+    setQueue(await post<Episode[]>('/api/queue/move', { episode_id: id, after, before: next }));
   } catch {
     setQueue(before);
     showToast({ text: online() ? t('common.error.failed') : t('common.error.offline') });

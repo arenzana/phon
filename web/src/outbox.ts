@@ -23,7 +23,13 @@ let flushing: Promise<void> | null = null;
 let waiting = 0; // count of stored items, so send() knows whether to queue behind them
 let offline = false; // the last flush stopped because the network was down (or signed out)
 
-export async function send<T = unknown>(method: string, path: string, body?: unknown, key?: string): Promise<T | undefined> {
+// `stamp` adds `at` (when the change was made) to the body of a change that
+// is stored for later, so the server can tell it from a newer change made
+// elsewhere meanwhile. A change sent at once carries no time: the server's
+// clock decides, so a device clock running behind cannot lose to the
+// server's own changes.
+export async function send<T = unknown>(method: string, path: string, body?: unknown, key?: string, opts?: { stamp?: boolean }): Promise<T | undefined> {
+  const at = Date.now();
   if (waiting === 0 && navigator.onLine !== false) {
     try {
       return await api<T>(method, path, body);
@@ -31,7 +37,8 @@ export async function send<T = unknown>(method: string, path: string, body?: unk
       if (!(e instanceof ApiError) || e.status !== 0) throw e; // a real refusal: the caller rolls back
     }
   }
-  await store({ method, path, body, key, at: Date.now() });
+  if (opts?.stamp && body && typeof body === 'object' && !Array.isArray(body)) body = { ...body, at };
+  await store({ method, path, body, key, at });
   void flush();
   return undefined;
 }

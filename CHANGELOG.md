@@ -12,7 +12,7 @@ One migration (`0028_change_times.sql`: `user_episodes.queue_at`, `subscriptions
 
 ### Added
 
-- **Change times for offline changes.** `PUT /api/episodes/{id}/state`, `POST /api/queue/move`, `PATCH /api/shows/{id}` and `PUT /api/chapters/{id}` take an optional `at` (Unix ms, when the person made the change), as positions already did: the latest change wins, so a change made offline and sent later no longer overwrites a newer one from another device. An older change is ignored without an error; the response shows the current state and `Phon-Applied: false`. Per-show settings keep a time per field. Requests without `at` count as made now. The web app sends `at` on these requests (its outbox replays triage made offline).
+- **Change times for offline changes.** `PUT /api/episodes/{id}/state`, `POST /api/queue/move`, `PATCH /api/shows/{id}` and `PUT /api/chapters/{id}` take an optional `at` (Unix ms, when the person made the change), as positions already did: the latest change wins, so a change made offline and sent later no longer overwrites a newer one from another device. An older change is ignored without an error; the response shows the current state and `Phon-Applied: false`. Per-show settings keep a time per field. Requests without `at` count as made now; clients should send it only with changes they held back (docs/api.md, "Changes made offline"). The web app's outbox adds it to triage it stores while offline.
 
 ### Changed
 

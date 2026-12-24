@@ -25,7 +25,7 @@ vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => {
 
 const patches = () => sent.filter((s) => s.method === 'PATCH');
 /** Every key any PATCH wrote, settings_patch keys included. */
-const writtenKeys = () => patches().flatMap((p) => [...Object.keys(p.body ?? {}).filter((k) => k !== 'settings_patch' && k !== 'settings_at' && k !== 'at'), ...Object.keys(p.body?.settings_patch ?? {})]);
+const writtenKeys = () => patches().flatMap((p) => [...Object.keys(p.body ?? {}).filter((k) => k !== 'settings_patch' && k !== 'settings_at'), ...Object.keys(p.body?.settings_patch ?? {})]);
 
 describe('Sound processing and Skip silences write only their own fields', () => {
   beforeEach(async () => {
@@ -41,9 +41,7 @@ describe('Sound processing and Skip silences write only their own fields', () =>
     await setShowSound(5, 'sound_processing', false);
     await setShowSound(5, 'skip_silences', true);
     await setShowSound(5, 'skip_silences', null);
-    // each show patch carries when it was made, for a server that sees an older one late
-    expect(patches().every((p) => typeof p.body.at === 'number')).toBe(true);
-    expect(patches().map((p) => { const { at: _at, ...rest } = p.body; return [p.path, rest]; })).toEqual([
+    expect(patches().map((p) => [p.path, p.body])).toEqual([
       ['/api/shows/5', { sound_processing: false }],
       ['/api/shows/5', { skip_silences: true }],
       ['/api/shows/5', { skip_silences: null }],

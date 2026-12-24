@@ -2,11 +2,11 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
-// Changes carry the time they were made, so a server that receives one late
-// (replayed from the outbox) can tell it from a newer one made elsewhere.
-const calls: { method: string; path: string; body: any }[] = [];
+// A change held back offline carries the time it was made, so the server can
+// tell it from a newer one made elsewhere; one sent at once carries none.
+const calls: { method: string; path: string; body: any; opts?: any }[] = [];
 vi.mock('./outbox', () => ({
-  send: vi.fn(async (method: string, path: string, body: any) => { calls.push({ method, path, body }); return undefined; }),
+  send: vi.fn(async (method: string, path: string, body: any, _key?: string, opts?: any) => { calls.push({ method, path, body, opts }); return undefined; }),
   flush: vi.fn(async () => {}),
   discard: vi.fn(async () => false),
 }));
@@ -22,19 +22,18 @@ const ep = (id: number) => ({ id, show_id: 1, title: `E${id}`, state: 'queued', 
 describe('change times', () => {
   beforeEach(() => { calls.length = 0; setQueue([ep(1), ep(2), ep(3)]); });
 
-  it('a state change carries its time', async () => {
-    const before = Date.now();
+  it('a state change asks the outbox to stamp its time if held back', async () => {
     await setState(ep(2), 'played');
     const c = calls.find((x) => x.path === '/api/episodes/2/state')!;
-    expect(c.body.state).toBe('played');
-    expect(c.body.at).toBeGreaterThanOrEqual(before);
+    expect(c.body).toEqual({ state: 'played', snooze_until: 0 });
+    expect(c.opts).toEqual({ stamp: true });
   });
 
-  it('a queue move names both neighbours and its time', async () => {
+  it('a queue move names both neighbours, and no time (sent at once)', async () => {
     await moveAfter(3, 1); // 1, 3, 2
     const c = calls.find((x) => x.path === '/api/queue/move')!;
     expect(c.body).toMatchObject({ episode_id: 3, after: 1, before: 2 });
-    expect(typeof c.body.at).toBe('number');
+    expect(c.body.at).toBeUndefined();
   });
 
   it('a move to the end names no next neighbour', async () => {

@@ -169,6 +169,8 @@ Many fields are left out when they are empty, zero or false (Go `omitempty`). Tr
 
 A device that stores changes while it cannot reach the server, and sends them later, should send each one with the time the person made it: `at` (Unix ms) on positions, episode state, Queue moves, per-show settings and chapter skips, `settings_at` on user settings. **The latest change wins**, by that time, whatever order the requests arrive in. A change older than the stored one is ignored *without an error*: the request still answers `200` (or `204`) with the current state, and the header `Phon-Applied: false` says it was not applied (`true` when it was). A request without a time counts as made now, as does a time more than a minute ahead of the server's clock. The server's own changes (a snooze ending, a new episode sent to the Queue) count as made when they happen.
 
+Send a time only with a change that was held back. A change sent as it is made should leave `at` out: the server's clock then decides, and a device clock running a few minutes behind cannot lose to a change the server made a moment earlier. (Positions are the exception: they always carry `at`, and only compete with other positions.)
+
 ### Pagination
 
 Only `GET /api/shows/{id}/episodes` is paged (`limit` and `offset`). Every other list returns everything, or a fixed cap that its endpoint states.
