@@ -8,6 +8,8 @@ raise `api_level` in `GET /api/server`.
 
 ## [Unreleased]
 
+## [0.1.13] - 2026-12-26
+
 One migration (`0029_listens.sql`: `listen_spans`, `listen_days`, `listen_episodes`).
 
 ### Added
