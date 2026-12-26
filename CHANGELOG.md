@@ -8,8 +8,14 @@ raise `api_level` in `GET /api/server`.
 
 ## [Unreleased]
 
+One migration (`0029_listens.sql`: `listen_spans`, `listen_days`, `listen_episodes`).
+
 ### Added
 
+- **Listening history and stats.** The players record each stretch of listening (a span: episode, start and end, time zone offset, the part heard, speed, time removed by Skip silences and skipped chapters, app and output kind, finished). The web player opens a span while audio plays and closes it on pause, a seek or chapter jump, an episode or speed change, the end of the episode, or after 10 minutes. Spans under 5 s are dropped, and spans are sent in batches. New endpoints: `POST /api/listens` (idempotent by span id), `DELETE /api/listens`, `GET /api/stats?range=week|month|year|all` and `GET /api/export` (your data as one JSON file). `/api/server` lists the `listening_stats` feature. Raw spans are kept 400 days; daily summaries are kept until you delete your history or your account. See docs/api.md, "Listening history and stats".
+- **Profile and Stats** (web). The account row at the top of Settings now opens Profile. It shows how much you listened this year, and offers time saved by Phon (speed, Skip silences, skipped chapters), four tiles (listened, day streak, finished, shows) and top shows. "See all" opens Stats: Week, Month, Year or All, with bars, the time-saved breakdown and the year's listening calendar. A new account, and history turned off, each have their own screen.
+- **Settings › Listening history**: on by default. Turning it off stops recording and offers to delete what is kept; a separate row deletes it any time. **Settings › Account › Export your data** downloads the export.
+- The privacy page describes the listening log, its retention, the switch and the export.
 - **Who's talking on publisher transcripts.** Episodes with a timed transcript from the publisher (and no speaker names of its own) now get speaker labels too. Desert Ant Who diarizes the audio on the server, as for Phon's own transcripts. Each publisher segment gets the speaker it overlaps most, and a segment is split only at a clear turn change. The publisher's words are kept as they are, and times are matched to Phon's copy when inserted ads shifted them. Naming speakers, merges, voice matching and quote speakers work as on Phon's transcripts. The same file fetched again keeps its labels; a new file is labelled again. `phon ai diarize --missing` and the admin's speaker counts include these transcripts.
 
 ### Fixed

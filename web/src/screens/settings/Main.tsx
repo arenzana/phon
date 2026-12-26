@@ -20,6 +20,8 @@ import { Switch } from '../../ui/Switch';
 import { reduceMotion, setReduceMotion, systemReducesMotion } from '../../motion';
 import { t, LOCALES, AUTONYMS, langChoice, setLangChoice, type LangChoice } from '../../i18n';
 import { secs, speed } from '../../i18n/fmt';
+import { fetchStats, shortDuration } from './statsdata';
+import { dropListens } from '../../listens';
 
 // Settings: design canvas Settings, plus the account, notification and
 // storage rows the brief asks for, in the same row vocabulary.
@@ -102,6 +104,19 @@ export function Main() {
   };
 
   const devices = () => (passkeys() === undefined ? '' : t('settings.account.devices', { n: passkeys()! }));
+  // The account row opens Profile and says how much was heard this year.
+  const [year] = createRequest(() => fetchStats('year').catch(() => null));
+  const summary = () => { const y = year(); return y && y.listened_s >= 60 ? t('settings.profile.summary', { duration: shortDuration(y.listened_s) }) : devices(); };
+  const historyOn = () => s().listening_history !== false;
+  const flipHistory = async (on: boolean) => {
+    await setSettings({ listening_history: on ? undefined : false });
+    if (on) return;
+    dropListens();
+    if (confirm(t('settings.history.confirmDelete'))) await deleteHistory();
+  };
+  const deleteHistory = async () => {
+    try { await api('DELETE', '/api/listens'); showToast({ text: t('settings.history.deleted') }); } catch (e) { failed(e); }
+  };
 
   return (
     <Page>
@@ -109,13 +124,13 @@ export function Main() {
       <h1 class="serif" style="margin: 0; padding: 8px 4px 0; font-size: 26px; letter-spacing: -0.3px; line-height: 1.1">{t('settings.title')}</h1>
 
       <div class="box" style="margin-top: 20px">
-        <a class="row" {...link('/settings/account')} style="min-height: 72px">
+        <a class="row" {...link('/settings/profile')} style="min-height: 72px">
           <div style={{ width: '44px', height: '44px', 'border-radius': '22px', color: '#FFFFFF', display: 'flex', 'align-items': 'center', 'justify-content': 'center', 'font-weight': 700, 'font-size': '18px', background: 'var(--accent)', 'flex-shrink': 0 }}>{(u().name || '?').trim().charAt(0).toUpperCase()}</div>
           <div style="min-width: 0">
             <div class="ellipsis" style="font-weight: 600">{u().name}</div>
             <div style="font-size: 13px; color: var(--sub)">{t('settings.account.via', { role: u().is_admin ? t('settings.account.roleAdmin') : t('settings.account.roleMember') })}</div>
           </div>
-          <span class="val" style="white-space: nowrap; flex-shrink: 0">{devices()}</span>
+          <span class="val" style="white-space: nowrap; flex-shrink: 0">{summary()}</span>
         </a>
         <Show when={u().is_admin}>
           <button class="row" onClick={newInvite}>{t('settings.invite')}<span class="val act">{t('settings.invite.new')}</span></button>
@@ -318,6 +333,13 @@ export function Main() {
         </div>
         <p class="foot">{t('cellular.streamFooter')}</p>
       </Show>
+
+      <Group>{t('settings.group.history')}</Group>
+      <div class="box">
+        <SwitchRow label={t('settings.history.toggle')} on={historyOn()} onChange={(on) => { void flipHistory(on); }} />
+        <button class="row act" onClick={() => { if (confirm(t('settings.history.confirmDeleteNow'))) void deleteHistory(); }}>{t('settings.history.delete')}</button>
+      </div>
+      <div class="foot">{t('settings.history.hint')}</div>
 
       <Group>{t('settings.group.support')}</Group>
       <div class="box">
