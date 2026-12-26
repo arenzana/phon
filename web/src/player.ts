@@ -735,7 +735,7 @@ let sleepChapter = 0;
 // ---- bleep swearing at playback (bleep.ts): muted on every platform, plus a
 // 1 kHz tone where Web Audio is usable. The spans come from the analysis
 // (word_spans, kind profanity, already merged with the person's bleep_words).
-let bleepSpans: Span[] = [], bleepFor = 0, bleepLoading = 0, origLufs = NaN;
+let bleepSpans: Span[] = [], bleepFor = 0, bleepLoading = 0, bleepAsk = 0, origLufs = NaN;
 let bleepMuted: HTMLAudioElement | null = null, toneOn = false, bleepTimer: number | undefined;
 const BLEEP_CACHE = 'wilco.bleep.';
 function resetBleep(id: number) {
@@ -751,12 +751,14 @@ function resetBleep(id: number) {
 }
 /** Fetches the analysis once per episode (again after a transcript) and keeps its profanity spans. */
 async function loadBleep(force = false) {
+  watchBleepWords(); // the words matter once an analysis has been fetched
   const ep = current();
   if (!ep || (!force && (bleepFor === ep.id || bleepLoading === ep.id))) return;
   bleepLoading = ep.id;
+  const n = ++bleepAsk; // only the newest answer counts (a word change can ask twice: as typed, then once saved)
   try {
     const a = await get<{ word_spans?: WordSpan[]; loudness?: { integrated_lufs?: number } }>(`/api/episodes/${ep.id}/analysis`);
-    if (current()?.id !== ep.id) return;
+    if (current()?.id !== ep.id || n !== bleepAsk) return;
     bleepSpans = profanitySpans(a.word_spans);
     origLufs = Number(a.loudness?.integrated_lufs);
     bleepFor = ep.id;
@@ -800,9 +802,17 @@ on('seeked', () => checkBleep());
 on('play', () => checkBleep());
 // The person's own bleep words changed: the server merges them into the spans, so fetch again
 // (only once the analysis is known to exist: asking before would queue it).
-createRoot(() => createEffect(() => JSON.stringify(me()?.settings?.audio?.bleep_words ?? []), () => {
-  if (bleepFor && bleepFor === current()?.id) void loadBleep(true);
-}));
+// Made when the first analysis is fetched, not at module scope: state.ts (me) and this
+// module import each other, so while the app's modules load me may not exist
+// yet (it threw "me is not a function" and the words were never watched).
+let watchingWords = false;
+function watchBleepWords() {
+  if (watchingWords) return;
+  watchingWords = true;
+  createRoot(() => createEffect(() => JSON.stringify(me()?.settings?.audio?.bleep_words ?? []), () => {
+    if (bleepFor && bleepFor === current()?.id) void loadBleep(true);
+  }));
+}
 /** For tests: the bleep spans, the check, and the playing element. */
 export const bleepTest = { spans: (sp: Span[]) => { bleepSpans = sp; bleepFor = current()?.id ?? 0; }, check: (t?: number) => checkBleep(t), el: () => audio };
 /** Sets the sleep timer; returns what it was set to (the signal reads the new value only after the update). */
