@@ -15,6 +15,7 @@ import { t } from './i18n';
 import { pct } from './i18n/fmt';
 import { plan, silenceMap, skipTarget, nextSpan, timeLeft, SILENCE_MAP_V, type Span } from './skips';
 import { soundEffective, bleepMode } from './screens/player/sound';
+import { configureListens, openSpan, tickSpan, closeSpan, dropListens } from './listens';
 import { profanitySpans, spanAt, nextStart, modeOf, treatment, toneCapable, prepareTone, tone, toneAmplitude, type WordSpan } from './bleep';
 
 // The audio engine. Positions are in SOURCE time (the publisher's file),
@@ -150,6 +151,23 @@ function spans(): Span[] {
 /** Where playback should go from source time t: past any skipped chapter or silence. */
 function afterSkips(t: number): number { return skipTarget(t, spans()); }
 
+// ---- listening history (listens.ts): spans of continuous playback ----
+/** Whether Listening history is on (settings.listening_history; missing means on). */
+export const listeningHistory = () => me()?.settings?.listening_history !== false;
+configureListens({
+  enabled: listeningHistory,
+  context: () => ({
+    skips: plan(chapters().filter((c) => c.skip && !exempt.has(c.id)), []),
+    silences: skippingSilences() ? plan([], silences()) : [],
+  }),
+});
+/** Playback is really running for the loaded episode: a span is open. */
+function spanPlaying() {
+  const ep = current();
+  if (ep && !audio.paused && audio.src && audio.src !== SILENCE && !blind) openSpan(ep.id, position(), rate());
+}
+createRoot(() => createEffect(listeningHistory, (on) => { if (!on) dropListens(); }));
+
 /** Listening time left, leaving out skipped chapters and (with Skip silences on) the silences ahead, at the current speed. */
 export function remaining(): number {
   // Exempted chapters still play, but the old count left them out too: count every skipped chapter, as before.
@@ -192,6 +210,7 @@ export async function load(ep: Episode, opts: { autoplay?: boolean; at?: number;
   loadedKey = '';
   recoveries = opts.recovery ?? 0;
   const autoplay = opts.autoplay ?? true;
+  closeSpan(position());
   report(true);
   movedAt = 0; // nothing has played of this one yet
   if (autoplay) unlock(); else audio.pause();
@@ -513,10 +532,12 @@ export function seekTo(sourceSeconds: number) {
   let t = Math.max(0, Math.min(sourceSeconds, end));
   t = Math.min(afterSkips(t), end || Infinity); // a seek or drag into a skipped span lands at its end
   if (audio.src && audio.src !== SILENCE) moved();
+  closeSpan(position()); // a seek or chapter jump by the listener ends the span
   setPosition(t);
   const target = legacyFromSource(t);
   if (audio.readyState >= 1) audio.currentTime = target; else pendingSeek = target;
   positionState({ position: t });
+  spanPlaying();
 }
 export const seekBy = (delta: number) => seekTo(position() + delta);
 const secs = (v: unknown, d: number) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : d; };
@@ -527,9 +548,12 @@ export const back15 = () => seekBy(-skipBackSeconds());
 export const forward30 = () => seekBy(skipForwardSeconds());
 
 export function setRate(r: number) {
+  closeSpan(position()); // a speed change ends the span
   setRateSignal(r);
   audio.playbackRate = r;
   positionState({ rate: r });
+  flush();
+  spanPlaying();
 }
 
 // Previous/next chapter (spec): skipped chapters (ads, sponsor reads,
@@ -588,6 +612,7 @@ export const upNext = () => queue().find((e) => e.id !== current()?.id) ?? null;
 async function finished() {
   const ep = current();
   if (!ep) return;
+  closeSpan(ep.duration || length() || position(), Date.now(), true);
   put(`/api/episodes/${ep.id}/position`, { position: ep.duration || position(), at: Date.now() }).catch(() => {});
   const next = upNext();
   const token = loadToken;
@@ -723,6 +748,7 @@ on('timeupdate', () => {
   if (Math.abs(t - position()) > 0.01) moved();
   setPosition(t);
   flush(); // the sleep timer and the report below read it
+  if (!audio.paused) { spanPlaying(); tickSpan(t); }
   const s = sleepAt();
   if (s === 'chapter') {
     const c = chapterAt(t);
@@ -822,9 +848,9 @@ export function sleepIn(minutes: number | 'chapter' | null): number | 'chapter' 
   return setSleepAt(Date.now() + minutes * 60000);
 }
 on('play', () => { if (audio.src === SILENCE) return; setPlaying(true); if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing'; });
-on('pause', () => { if (audio.src === SILENCE) return; setPlaying(false); report(true); if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused'; });
+on('pause', () => { if (audio.src === SILENCE) return; if (!audio.ended) closeSpan(position()); setPlaying(false); report(true); if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused'; });
 on('waiting', () => setBuffering(true));
-on('playing', () => setBuffering(false));
+on('playing', () => { setBuffering(false); spanPlaying(); });
 on('canplay', () => setBuffering(false));
 on('ended', () => { if (audio.src !== SILENCE) finished(); });
 // A file <audio> cannot play (an error body, a half-written cached copy, a
