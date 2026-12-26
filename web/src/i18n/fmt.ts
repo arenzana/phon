@@ -92,6 +92,14 @@ export function shortDate(ms: number, now = new Date()): string {
 export const weekday = (ms: number, width: 'short' | 'long' = 'short') => date(ms, { weekday: width });
 /** "12 December 2026". */
 export const fullDate = (ms: number) => date(ms, { day: 'numeric', month: 'long', year: 'numeric' });
+
+const lang = () => locale().split('-')[0];
+/** "Since Thursday" reads right only where a weekday after "since" takes no
+ *  case or article (en, de, ja, zh); elsewhere "since" takes a date. */
+export const weekdayAfterSince = () => ['en', 'de', 'ja', 'zh'].includes(lang());
+/** A month and year after "since". Russian needs the genitive ("с ноября"),
+ *  which Intl gives a month name only beside a day, so Russian gets the full date. */
+export const sinceMonth = (ms: number) => (lang() === 'ru' ? fullDate(ms) : date(ms, { month: 'long', year: 'numeric' }));
 /** "14:05" or "2:05 PM", as the locale writes a time of day. */
 export const time = (ms: number) => date(ms, { hour: 'numeric', minute: '2-digit' });
 

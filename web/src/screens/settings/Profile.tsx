@@ -6,7 +6,7 @@ import { createRequest } from '../../request';
 import { me } from '../../state';
 import { link } from '../../router';
 import { t } from '../../i18n';
-import { date, pct, weekday } from '../../i18n/fmt';
+import { date, pct, sinceMonth, weekday, weekdayAfterSince } from '../../i18n/fmt';
 import type { User } from '../../api';
 import { Chevron, Group, Page, SubHeader, setSettings } from './parts';
 import { Big, Heatmap, SavedBar, SavedTile, Tile, TopShows } from './StatsParts';
@@ -35,7 +35,7 @@ export function Note(p: { title: string; body: string; action?: { label: string;
 export function Profile() {
   const u = () => me() as User;
   const [stats, { refetch }] = createRequest(() => fetchStats('year'));
-  const since = () => (u().created_at ? date(u().created_at, { month: 'long', year: 'numeric' }) : '');
+  const since = () => (u().created_at ? sinceMonth(u().created_at) : '');
   const isNew = (s: Stats) => !!s.first_day && daysBetween(s.first_day, s.today) < 7;
   const turnOn = () => { void setSettings({ listening_history: true })?.then(() => refetch()); };
   const offNote = () => <Note title={t('settings.stats.off.title')} body={t('settings.stats.off.body')} action={{ label: t('settings.stats.off.turnOn'), run: turnOn }} />;
@@ -81,6 +81,13 @@ export function Profile() {
   );
 }
 
+/** "Since Thursday", or "Since 24 December" where a weekday would need a case or an article. */
+function savedSince(ms: number): string {
+  return weekdayAfterSince()
+    ? t('settings.stats.savedSince', { day: weekday(ms, 'long') })
+    : t('settings.stats.savedSinceDate', { date: date(ms, { day: 'numeric', month: 'long' }) });
+}
+
 /** Fewer than 7 days of history: small honest numbers and the calendar explained. */
 function NewUser(p: { s: Stats }) {
   const n = () => daysBetween(p.s.first_day, p.s.today);
@@ -88,7 +95,7 @@ function NewUser(p: { s: Stats }) {
     <>
       <div class="grp st-grp"><span>{t('settings.stats.groupDays', { n: n() })}</span><a {...link('/settings/stats')}>{t('settings.stats.seeAll')}</a></div>
       <div class="st-tiles">
-        <Tile wide label={t('settings.stats.saved')} right={t('settings.stats.savedSince', { day: weekday(dayDate(p.s.first_day).getTime(), 'long') })}>
+        <Tile wide label={t('settings.stats.saved')} right={savedSince(dayDate(p.s.first_day).getTime())}>
           <Big parts={bigDuration(p.s.saved.total_s)} accent size={36} />
           <SavedBar saved={p.s.saved} />
         </Tile>
