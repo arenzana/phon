@@ -18,7 +18,8 @@ import (
 
 // Speaker labels (design notes "Edge AI": Desert Ant Who). After our own
 // transcript is stored, Who says who speaks when; each word gets the
-// speaker of the turn around it. Speakers under 1% of the talk time are
+// speaker of the turn around it. A timed publisher transcript is labelled
+// the same way, segment by segment (applyFeedTurns, feedspeakers.go). Speakers under 1% of the talk time are
 // dropped first (phantom clusters; their words fall to the nearest turn).
 // Speakers are numbered by talk time ("s1" talks most), so a show's main
 // host is usually "s1" in every episode. The chapters call, which runs
@@ -69,13 +70,19 @@ func (m *Manager) runSpeakers(ctx context.Context, payload json.RawMessage) erro
 	// them when it ends, however it ends. A little later, so this job is
 	// no longer open when they start.
 	defer m.enqueueAfter(JobChapters, j.Episode, PrioNew-1, 10*time.Second)
-	t, err := m.Store.Transcript(j.Episode, store.TranscriptSTT)
-	if err != nil {
+	// A timed publisher transcript is labelled when there is one (its text
+	// stays the publisher's), else our own.
+	source := m.Store.SpeakerSource(j.Episode)
+	t, err := m.Store.RawTranscript(j.Episode, source)
+	if err != nil || !t.Timed {
 		return nil
 	}
 	var segs []map[string]any
 	if json.Unmarshal(t.Segments, &segs) != nil || len(segs) == 0 || (hasSpeakers(segs) && !j.Force) {
 		return nil // a device's labels came with it
+	}
+	if source == store.TranscriptFeed && publisherNamed(segs) {
+		return nil // the publisher says who speaks
 	}
 	// Every way out without labels records why, for the admin.
 	why := func(reason string) { m.Store.SetNoSpeakersReason(j.Episode, reason) }
@@ -129,10 +136,14 @@ func (m *Manager) runSpeakers(ctx context.Context, payload json.RawMessage) erro
 	// Diarizing takes minutes: if a new transcript was stored meanwhile,
 	// these labels belong to the old words. Writing them would bring the
 	// old words back; label the new ones instead.
-	if now, err := m.Store.Transcript(j.Episode, store.TranscriptSTT); err != nil || now.CreatedAt != t.CreatedAt {
+	if now, err := m.Store.RawTranscript(j.Episode, source); err != nil || now.CreatedAt != t.CreatedAt {
 		return errors.New("ai: the transcript changed while diarizing; labelling the new one") // retried
 	}
-	if err := m.applyTurns(j.Episode, t.Segments, turns); err != nil {
+	apply := m.applyTurns
+	if source == store.TranscriptFeed {
+		apply = m.applyFeedTurns
+	}
+	if err := apply(j.Episode, t.Segments, turns); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			return nil
 		}
@@ -173,6 +184,16 @@ func Diarize(st *store.Store, episodeID int64) error {
 func segmentsHaveSpeakers(b []byte) bool {
 	var segs []map[string]any
 	return json.Unmarshal(b, &segs) == nil && hasSpeakers(segs)
+}
+
+// publisherNamed: a publisher's segments carry their own speaker names.
+func publisherNamed(segs []map[string]any) bool {
+	for _, s := range segs {
+		if v, _ := s["speaker"].(string); strings.TrimSpace(v) != "" {
+			return true
+		}
+	}
+	return false
 }
 
 func hasSpeakers(segs []map[string]any) bool {
@@ -249,7 +270,7 @@ func (m *Manager) applySegmentTurns(episodeID int64, segmentsJSON []byte, segs [
 	if err != nil {
 		return err
 	}
-	return m.putSpeakers(episodeID, segmentsJSON, b, m.speakerNames(episodeID, segs))
+	return m.putSpeakers(episodeID, store.TranscriptSTT, segmentsJSON, b, m.speakerNames(episodeID, segs))
 }
 
 // segmentSpeaker is the speaker whose turns overlap [start, end] most, or
@@ -279,7 +300,7 @@ func segmentSpeaker(start, end float64, turns []Turn) int {
 func (m *Manager) storeSpeakers(episodeID int64, base []byte, words []EdgeWord) error {
 	out := wordsToSegments(words)
 	b, _ := json.Marshal(out)
-	return m.putSpeakers(episodeID, base, b, m.speakerNames(episodeID, out))
+	return m.putSpeakers(episodeID, store.TranscriptSTT, base, b, m.speakerNames(episodeID, out))
 }
 
 // speakerNames are the automatic names for labelled segments (autoNames).

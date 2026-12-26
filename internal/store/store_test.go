@@ -801,16 +801,16 @@ func TestTranscriptWritesDetectChanges(t *testing.T) {
 	labelled := []byte(`[{"start":0,"end":1,"text":"Hi Jon.","speaker_id":"s1"}]`)
 	fixed := []byte(`[{"start":0,"end":1,"text":"Hi John."}]`)
 	// Speakers were made from v1 and land first.
-	must(t, s.PutSpeakers(e, v1, labelled, nil))
+	must(t, s.PutSpeakers(e, TranscriptSTT, v1, labelled, nil))
 	// The fixes were also made from v1: refused, not written over the labels.
 	if err := s.PutFixes(e, v1, fixed, []TranscriptFix{{}}); !isErr(err, ErrChanged) {
 		t.Fatalf("fixes over newer segments: %v", err)
 	}
 	// And labels made from old segments are refused too.
-	if err := s.PutSpeakers(e, v1, labelled, nil); !isErr(err, ErrChanged) {
+	if err := s.PutSpeakers(e, TranscriptSTT, v1, labelled, nil); !isErr(err, ErrChanged) {
 		t.Fatalf("labels over newer segments: %v", err)
 	}
-	if err := s.PutSpeakers(999999, v1, labelled, nil); !isErr(err, ErrNotFound) {
+	if err := s.PutSpeakers(999999, TranscriptSTT, v1, labelled, nil); !isErr(err, ErrNotFound) {
 		t.Fatalf("no transcript: %v", err)
 	}
 	got, _ := s.Transcript(e, TranscriptSTT)

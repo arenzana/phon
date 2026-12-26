@@ -184,13 +184,22 @@ func TestSpeakerlessSelection(t *testing.T) {
 			{GUID: guid, Title: guid, EnclosureURL: "https://example.com/" + guid + ".mp3", EnclosureType: "audio/mpeg"}}})
 		return res.NewEpisodes[0]
 	}
-	labelled, feed, untimed := other("a"), other("b"), other("c")
+	labelled, feed, untimed, named, both := other("a"), other("b"), other("c"), other("d"), other("e")
 	e.st.PutTranscript(e.ep, store.TranscriptSTT, "parakeet", "en", []byte(parakeetSegs))
 	e.st.PutTranscript(labelled, store.TranscriptSTT, "voz", "en", []byte(`[{"start":0,"end":1,"text":"x","speaker_id":"s1"}]`))
-	e.st.PutTranscript(feed, store.TranscriptFeed, "vtt", "en", []byte(parakeetSegs))
+	e.st.PutTranscript(feed, store.TranscriptFeed, "vtt", "en", []byte(parakeetSegs)) // timed publisher one: labelled too now
 	e.st.PutTranscript(untimed, store.TranscriptSTT, "x", "en", []byte(`[{"text":"no times"}]`))
+	e.st.PutTranscript(untimed, store.TranscriptFeed, "text", "en", []byte(`[{"text":"untimed feed"}]`))
+	e.st.PutTranscript(named, store.TranscriptFeed, "vtt", "en", []byte(`[{"start":0,"end":5,"speaker":"Ann","text":"Hi."}]`))
+	// Ours from before the publisher's turned up: the publisher's is labelled instead.
+	e.st.PutTranscript(both, store.TranscriptSTT, "parakeet", "en", []byte(parakeetSegs))
+	e.st.PutTranscript(both, store.TranscriptFeed, "srt", "en", []byte(`[{"start":0,"end":5,"text":"Hi."}]`))
 	xs, err := e.st.SpeakerlessTranscripts()
-	if err != nil || len(xs) != 1 || xs[0].EpisodeID != e.ep || !xs[0].HasAudio || xs[0].Engine != "parakeet" {
+	got := map[int64]string{}
+	for _, x := range xs {
+		got[x.EpisodeID] = x.Engine
+	}
+	if err != nil || len(xs) != 3 || got[e.ep] != "parakeet" || got[feed] != "vtt" || got[both] != "srt" {
 		t.Fatalf("selection %+v %v", xs, err)
 	}
 }

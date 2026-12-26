@@ -186,7 +186,7 @@ func TestRetranscriptionClearsSpeakerNames(t *testing.T) {
 	e := res.NewEpisodes[0]
 	segs := []byte(`[{"start":0,"end":1,"text":"Hi.","speaker":"s1"}]`)
 	must(t, s.PutTranscript(e, TranscriptSTT, "voz", "en", segs))
-	must(t, s.PutSpeakers(e, nil, segs, map[string]SpeakerName{"s1": {Name: "Ana"}}))
+	must(t, s.PutSpeakers(e, TranscriptSTT, nil, segs, map[string]SpeakerName{"s1": {Name: "Ana"}}))
 	must(t, s.PutTranscript(e, TranscriptSTT, "voz", "en", []byte(`[{"start":0,"end":1,"text":"Hello.","speaker":"s1"}]`)))
 	var sp string
 	s.db.QueryRow(`SELECT speakers FROM transcripts WHERE episode_id = ?`, e).Scan(&sp)

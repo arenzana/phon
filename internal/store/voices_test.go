@@ -141,14 +141,14 @@ func TestVoiceMatchRules(t *testing.T) {
 	// A name the speaker says wins over a voice match, and the voice's
 	// name is not given to anyone else.
 	e.voices(t, e.e3, map[string][]float32{"s1": voice(0, 1, 0.1), "s2": marco})
-	must(t, e.st.PutSpeakers(e.e3, nil, []byte(twoSpeakers), map[string]SpeakerName{"s1": {Name: "Jason", By: "intro"}}))
+	must(t, e.st.PutSpeakers(e.e3, TranscriptSTT, nil, []byte(twoSpeakers), map[string]SpeakerName{"s1": {Name: "Jason", By: "intro"}}))
 	e.voices(t, e.e3, map[string][]float32{"s1": voice(0, 1, 0.1), "s2": marco})
 	if got := e.resolve(t, e.e3); got["s1"].Name != "Jason" || got["s1"].By != "intro" || got["s2"].By != "default" {
 		t.Fatalf("intro wins: %+v", got)
 	}
 	// An automatic guess (ai) gives way to the voice, and does not keep
 	// the same name on another speaker.
-	must(t, e.st.PutSpeakers(e.e3, nil, []byte(twoSpeakers), map[string]SpeakerName{"s1": {Name: "Mike", By: "ai"}, "s2": {Name: "Casey", By: "ai"}}))
+	must(t, e.st.PutSpeakers(e.e3, TranscriptSTT, nil, []byte(twoSpeakers), map[string]SpeakerName{"s1": {Name: "Mike", By: "ai"}, "s2": {Name: "Casey", By: "ai"}}))
 	e.voices(t, e.e3, map[string][]float32{"s1": voice(0, 1, 0.1), "s2": marco})
 	if got := e.resolve(t, e.e3); got["s1"].Name != "Casey" || got["s1"].By != "voice" || got["s2"].Name != "Speaker 2" {
 		t.Fatalf("voice over ai: %+v", got)
@@ -210,7 +210,7 @@ func TestVoicesLifecycle(t *testing.T) {
 		t.Fatal("new transcript kept old summaries")
 	}
 	e.voices(t, e.e2, map[string][]float32{"s1": voice(0, 1, 0)})
-	must(t, e.st.PutSpeakers(e.e2, nil, []byte(twoSpeakers), nil))
+	must(t, e.st.PutSpeakers(e.e2, TranscriptSTT, nil, []byte(twoSpeakers), nil))
 	if e.st.HasEpisodeVoices(e.e2) {
 		t.Fatal("new labels kept old summaries")
 	}

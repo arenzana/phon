@@ -53,8 +53,8 @@ func QueueVoices(st *store.Store, episodeID int64) error {
 }
 
 // putSpeakers stores speaker labels, then queues their voice summaries.
-func (m *Manager) putSpeakers(episodeID int64, base, segmentsJSON []byte, names map[string]store.SpeakerName) error {
-	if err := m.Store.PutSpeakers(episodeID, base, segmentsJSON, names); err != nil {
+func (m *Manager) putSpeakers(episodeID int64, source string, base, segmentsJSON []byte, names map[string]store.SpeakerName) error {
+	if err := m.Store.PutSpeakers(episodeID, source, base, segmentsJSON, names); err != nil {
 		return err
 	}
 	m.voicesJob(episodeID)
@@ -69,7 +69,14 @@ func (m *Manager) runVoices(ctx context.Context, payload json.RawMessage) error 
 	if store.ParakeetURL == "" {
 		return nil
 	}
-	t, err := m.Store.Transcript(j.Episode, store.TranscriptSTT)
+	// The labelled transcript, its times on Phon's copy (a publisher's are
+	// moved past inserted ads); the stored segments say which labels these are.
+	source := m.Store.SpeakerSource(j.Episode)
+	raw, err := m.Store.RawTranscript(j.Episode, source)
+	if err != nil {
+		return nil
+	}
+	t, err := m.Store.Transcript(j.Episode, source)
 	if err != nil {
 		return nil
 	}
@@ -98,7 +105,7 @@ func (m *Manager) runVoices(ctx context.Context, payload json.RawMessage) error 
 	if err != nil {
 		return err
 	}
-	switch err := m.Store.PutEpisodeVoices(j.Episode, t.Segments, vs); {
+	switch err := m.Store.PutEpisodeVoices(j.Episode, raw.Segments, vs); {
 	case errors.Is(err, store.ErrChanged), errors.Is(err, store.ErrNotFound):
 		return nil // labelled again meanwhile: that queued its own summaries
 	case err != nil:

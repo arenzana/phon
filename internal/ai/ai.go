@@ -226,9 +226,10 @@ func (m *Manager) runTranscribe(ctx context.Context, payload json.RawMessage) er
 	}
 	log := m.Log.With("episode", j.Episode)
 	if t, err := m.Store.Transcript(j.Episode, ""); err == nil && t.Timed && !j.Force {
-		// Ours from before, never labelled (made before speaker labels
-		// existed, say): label it first; chapters wait for it.
-		if t.Source == store.TranscriptSTT && m.Store.NoSpeakersReason(j.Episode) == "" && !segmentsHaveSpeakers(t.Segments) {
+		// Never labelled (ours from before speaker labels existed, or the
+		// publisher's): label it first; chapters wait for it.
+		// The publisher's (timed) is labelled by Who too.
+		if m.Store.NoSpeakersReason(j.Episode) == "" && !segmentsHaveSpeakers(t.Segments) && !segmentsPublisherNamed(t.Segments) {
 			m.speakersJob(j.Episode)
 		}
 		m.textJobs(j) // the feed's (or ours, from before): straight to the text roles
