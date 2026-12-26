@@ -121,7 +121,7 @@ export function Account() {
 
   return (
     <Page>
-      <SubHeader title={t('settings.account.title')} />
+      <SubHeader title={t('settings.account.title')} back="/settings/profile" />
 
       <div class="box" style="margin-top: 20px">
         <label class="row">{t('settings.account.name')}
@@ -181,6 +181,11 @@ export function Account() {
           )}
         </Show>
       </div>
+
+      <div class="box" style="margin-top: 24px">
+        <a class="row act" href="/api/export" download>{t('settings.account.export')}</a>
+      </div>
+      <div class="foot">{t('settings.account.export.hint')}</div>
 
       <div class="box" style="margin-top: 24px">
         <Show when={deleting()} fallback={

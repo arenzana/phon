@@ -619,7 +619,7 @@ Request body. Every field is optional, and fields left out stay unchanged.
 | `settings_at` | number | When the device made the change, ms since the epoch. Optional (default: now); a time more than a minute ahead of the server counts as now. |
 | `settings` | object | Older clients: replaces the whole settings object, every key stamped now. It must be a JSON object. Don't use it: it erases changes made on other devices. It never changes `sound_processing` or `skip_silences`: those keep their stored values and stamps whatever the object carries (clients that send the whole object predate them), so only `settings_patch` changes them. |
 
-`settings` is free-form client storage that syncs across devices. The server itself reads `settings.sound_processing` and `settings.skip_silences`, the user's default [audio settings](#audio-settings) (booleans; `null` in a patch removes the key, which means the server default: processing on, Skip silences off), and `settings.audio.bleep_words`. `settings.audio` (the old tile fields) is still stored for old native builds but no longer selects any audio. Keys the web app uses: `audio`, `speeds` (map of show ID to playback rate), `download_queued` (download every episode in the Queue; default `true`), `download_limit` (bytes those downloads may use on a device; `0` = no limit; default 5 GB), `debug` (whether the debug log is on; defaults to on for admins). The whole object is at most 64 KB.
+`settings` is free-form client storage that syncs across devices. The server itself reads `settings.sound_processing` and `settings.skip_silences`, the user's default [audio settings](#audio-settings) (booleans; `null` in a patch removes the key, which means the server default: processing on, Skip silences off), and `settings.audio.bleep_words`. `settings.audio` (the old tile fields) is still stored for old native builds but no longer selects any audio. Keys the web app uses: `audio`, `speeds` (map of show ID to playback rate), `download_queued` (download every episode in the Queue; default `true`), `download_limit` (bytes those downloads may use on a device; `0` = no limit; default 5 GB), `listening_history` (whether the [listening log](#listening-history-setting) is kept; missing means on; the server reads it too), `debug` (whether the debug log is on; defaults to on for admins). The whole object is at most 64 KB.
 
 #### Accent colours
 
@@ -654,13 +654,34 @@ Errors: `400` with the validation message, such as `unknown theme "x"`, `setting
 
 Who can call it: signed-in users, for their own account. Needs `X-Phon` like every `/api/` write; no body.
 
-Deletes the account and everything of its own, at once: subscriptions, Inbox, Queue, history and positions, skip rules and chapter choices, settings, passkeys, sessions on every device, access codes, push subscriptions, own AI keys and usage, and the debug log. Shows, episodes and server audio are shared and stay. The response clears the session cookie; any other device gets `401` on its next request. Apps should then clear what they keep locally (downloads, caches, queued offline changes) and go to sign-in.
+Deletes the account and everything of its own, at once: subscriptions, Inbox, Queue, history and positions, listening history and stats, skip rules and chapter choices, settings, passkeys, sessions on every device, access codes, push subscriptions, own AI keys and usage, and the debug log. Shows, episodes and server audio are shared and stay. The response clears the session cookie; any other device gets `401` on its next request. Apps should then clear what they keep locally (downloads, caches, queued offline changes) and go to sign-in.
 
 The App Review demo account (see [`POST /api/admin/appreview`](#post-apiadminappreview)) is the one exception: deleting it signs it out everywhere and resets it to its starting state instead of removing it, so its access code keeps working for the next reviewer.
 
 Response `204`.
 
 Errors: `409 {"error":"you are the only admin: make someone else an admin before deleting your account"}` when the caller is the last admin.
+
+### `GET /api/export`
+
+Who can call it: signed-in users, for their own account. A copy of their data as one JSON file, sent as a download (`Content-Disposition: attachment; filename="phon-export-2026-12-26.json"`).
+
+```json
+{
+  "format": "phon-export", "version": 1, "exported_at": 1766740000000,
+  "server": "v0.1.13",
+  "account": {"id": 1, "name": "Ana", "created_at": 1763000000000, "theme": "system", "accent": "", "icon": "dark", "settings": {}},
+  "subscriptions": [{"show_id": 12, "title": "Accidental Tech Podcast", "feed_url": "https://atp.fm/rss", "subscribed_at": 1763000000000, "settings": {}}],
+  "episodes": [{"episode_id": 16144, "show_id": 22, "guid": "http://relay.fm/designed/23", "title": "…", "state": "played", "position": 0, "position_at": 1766000000000, "played_at": 1766000000000, "queue_order": 0}],
+  "bookmarks": [{"episode_id": 16144, "position": 1420.5, "note": "the good bit", "at": 1766137200000}],
+  "listen_spans": [{"id": "6f1c…", "episode_id": 16144, "started_at": 1766737200000, "ended_at": 1766737800000, "tz_offset_min": 60, "from_s": 812.4, "to_s": 1661.0, "listened_s": 598.2, "speed": 1.4, "saved_silence_s": 21.6, "saved_skips_s": 92.0, "skipped_chapters": 1, "client": "web", "output": "headphones", "finished": false}],
+  "listen_days": [{"date": "2026-12-26", "show_id": 22, "listened_s": 598.2, "saved_speed_s": 239.3, "saved_silence_s": 15.4, "saved_skips_s": 65.7, "skipped_chapters": 1, "spans": 1}]
+}
+```
+
+`subscriptions[].settings` are the per-show settings (speed, skip rules and so on) as stored. `episodes` is every episode with state for the user (Inbox, Queue, played, positions). `listen_spans` holds the last 400 days ([Retention](#retention)); `listen_days` holds every daily summary. Lists are `[]` when empty. Not included, on purpose: passkeys, sessions, device keys, access codes, push subscriptions, AI keys, and the debug log. OPML of the subscriptions alone is still at [`GET /api/opml`](#get-apiopml).
+
+Response `200` (`application/json`).
 
 ---
 
@@ -1157,6 +1178,158 @@ The defaults show Voice, Hum and Level on. A tile writes only the fields in its 
 
 ---
 
+## Listening history and stats
+
+Phon keeps a log of what was actually heard, written by the players, and shows it back to the listener as stats on their Profile. Only the listener sees their own history; nothing here is used across users. A server that supports it lists `"listening_stats"` in [`GET /api/server`](#get-apiserver) `features`.
+
+### Listening spans
+
+A **span** is one stretch of continuous playback of one episode. A player opens a span when audio starts and closes it on any of:
+
+- pause or stop (by hand, an interruption, or the audio route going away);
+- a seek or chapter jump made by the listener (automatic jumps over cuts, by Skip silences or skipped chapters, do **not** close a span: they are counted in it);
+- a change of episode, or the episode ending (that span has `finished: true`);
+- a change of playback speed;
+- 600 s of wall time while still playing: the next span opens straight away at the same position, so a crash loses at most 10 minutes.
+
+A span under **5 seconds** of listening is dropped on the device and never sent (the server drops it too). Spans are kept in the device's outbox and sent in batches with `POST /api/listens`, on the same pass as positions; a device that was offline sends them when it is back. Each span has an id made on the device, so a batch can be sent again safely.
+
+A span, as sent:
+
+```json
+{
+  "id": "6f1c2e0a-7d43-4b8e-9a51-2f6c0d9b3e17",
+  "episode_id": 16144,
+  "started_at": 1766737200000, "ended_at": 1766737800000,
+  "tz_offset_min": 60,
+  "from_s": 812.4, "to_s": 1661.0,
+  "listened_s": 598.2,
+  "speed": 1.4,
+  "saved_silence_s": 21.6, "saved_skips_s": 92.0, "skipped_chapters": 1,
+  "client": "web", "output": "headphones",
+  "finished": false
+}
+```
+
+| Field | Type | Rules |
+|---|---|---|
+| `id` | string | Required. 1–64 characters, letters, digits, `-` and `_` (a UUID is ideal). Unique per user: a span whose `id` is already stored is counted as a duplicate and changes nothing |
+| `episode_id` | number | Required. An episode the user can see ([Episode visibility](#episode-visibility)) |
+| `started_at`, `ended_at` | number | Required. Unix ms, device clock, when playback of the span started and ended. `ended_at` ≥ `started_at`, and at most a day ahead of the server's clock |
+| `tz_offset_min` | number | The device's UTC offset in minutes when the span started (Madrid in winter: `60`; New York: `-300`). −840 to 840; default `0`. Used only to put the span on the listener's own calendar day and hour. Not a location |
+| `from_s`, `to_s` | number | Source seconds (the publisher's timeline, as for positions): the range the span covers, cuts included. ≥ 0, `to_s` ≥ `from_s` |
+| `listened_s` | number | Required. Real (wall-clock) seconds of audio played: `(to_s − from_s − saved_silence_s − saved_skips_s) / speed`, capped at the wall time between `started_at` and `ended_at`. 5 to 900, and at most `(ended_at − started_at) / 1000 + 5` |
+| `speed` | number | The playback rate during the span (a speed change closes it). 0.5–4; default `1` |
+| `saved_silence_s` | number | Source seconds (at 1×) removed by Skip silences inside `[from_s, to_s]`: the silence-map spans that fall there. Only while Skip silences is on. ≥ 0; default `0` |
+| `saved_skips_s` | number | Source seconds (at 1×) of skipped chapters (sponsors, ads, intros, the user's skip rules) inside `[from_s, to_s]`. Where a skipped chapter and a silence overlap, the time counts here, not in `saved_silence_s`. ≥ 0, at most 3600; default `0` |
+| `skipped_chapters` | number | How many chapters were skipped in the span. ≥ 0; default `0` |
+| `client` | string | `ios`, `mac`, `web`, `carplay`, `watch`. Anything else is stored as `other` |
+| `output` | string | The kind of audio output: `speaker`, `headphones`, `car`, `airplay`, `other`. Optional. Route **names** ("Isma's AirPods") stay on the device and are never sent |
+| `finished` | boolean | The episode reached the played threshold during this span (the moment the player marks it played) |
+
+Time saved is counted in wall-clock time, from the span: **by speed** `listened_s × (speed − 1)` (the same as `heard × (1 − 1/speed)`, where `heard` is the source seconds heard: what that audio would have taken at 1×, minus the time it took), **by Skip silences** `saved_silence_s / speed`, **by skipped chapters** `saved_skips_s / speed`. Speeds below 1× count as 0 saved by speed, never negative.
+
+### `POST /api/listens`
+
+Who can call it: signed-in users. Sends a batch of spans.
+
+Request body: an array of spans, 500 at most.
+
+Response `200`:
+
+```json
+{"stored": 12, "duplicate": 3, "skipped": 1, "history": true}
+```
+
+| Field | Meaning |
+|---|---|
+| `stored` | New spans saved |
+| `duplicate` | Spans whose `id` was already stored (a batch sent twice) |
+| `skipped` | Spans not saved and never will be: an episode the user cannot see, under 5 s of listening, ended more than 400 days ago, or a value outside the rules above |
+| `history` | Whether the user's Listening history is on. `false`: nothing was saved (`stored` is `0`), see below |
+
+On `200` the device removes **every** span in the batch from its outbox, whatever the counts: a skipped span would be skipped again. On `400` the batch can never be accepted either, so drop it too. On `5xx` or no answer, keep the batch and send it again later.
+
+Errors: `400 {"error":"too many spans in one request"}` (more than 500), `400` for a body that is not a JSON array.
+
+When the user has turned Listening history off (`settings.listening_history` is `false`), the server saves nothing and answers `{"stored": 0, "duplicate": 0, "skipped": <all>, "history": false}`. A device that sees `history: false` drops its queued spans and stops recording until the setting is on again.
+
+### Listening history setting
+
+`settings.listening_history` (boolean, in the user's synced [settings](#patch-apime), changed with `settings_patch`) turns the log on or off for the account, on every device. **Missing means on**: history is on by default. `null` in a patch removes the key, which means on.
+
+- **Off:** players stop recording spans and drop the ones they have queued, and the server refuses new spans. Turning it off does not delete anything by itself: the apps then ask "Also delete your listening history?" and, if the listener says yes, call [`DELETE /api/listens`](#delete-apilistens).
+- **On again:** recording starts from that moment. Nothing from the time it was off is recovered.
+
+### `DELETE /api/listens`
+
+Who can call it: signed-in users. Needs `X-Phon`; no body.
+
+Deletes the user's whole listening history: every span and every daily summary. Stats start again from nothing. It does not change the setting, positions, played states or anything else. The change bumps the user's `seq` and sends a `change` event, so other devices refresh an open Profile.
+
+Response `204` (also when there was nothing to delete).
+
+### Retention
+
+- Spans are kept **400 days** after they end (a full calendar year plus January), then deleted by the server's daily sweep.
+- Each span also adds to **daily summaries** per day and show, and to a per-episode summary (first and last heard, seconds, when first finished), at the moment it is stored. The summaries hold no times of day, devices or outputs. They are kept until the user deletes their history or their account, and stats read only them, so years of history stay fast.
+- Deleting the account ([`DELETE /api/me`](#delete-apime)) deletes spans and summaries with it.
+
+### `GET /api/stats?range=week|month|year|all&date=YYYY-MM-DD`
+
+Who can call it: signed-in users. The numbers for the Profile and Stats screens.
+
+| Parameter | Rules |
+|---|---|
+| `range` | `week` (Monday to Sunday), `month` (calendar month), `year` (calendar year), `all` (since the first day with any history). Default `year` |
+| `date` | The listener's own date today, from the device (`2026-12-26`). The range is the week, month or year containing it. Default: today in the time zone of the user's latest span, or UTC |
+
+Days are the listener's own calendar days: a span counts on the local date it started (`started_at` plus `tz_offset_min`).
+
+Response `200`:
+
+```json
+{
+  "range": "year", "from": "2026-01-01", "to": "2026-12-31", "today": "2026-12-26",
+  "history": true, "first_day": "2025-03-04",
+  "days": 360, "days_listened": 301,
+  "listened_s": 1124040, "per_day_s": 3122,
+  "previous_listened_s": 952600,
+  "saved": {"total_s": 125820, "speed_s": 67200, "silence_s": 22320, "skips_s": 36300, "skipped_chapters": 1312},
+  "average_speed": 1.4,
+  "finished": 486, "started": 593,
+  "shows": 41, "shows_new": 12,
+  "streak": {"current": 23, "current_from": "2026-12-04", "longest": 61, "longest_from": "2026-03-03"},
+  "busiest_day": {"date": "2026-07-14", "listened_s": 21720},
+  "top_shows": [{"show_id": 12, "title": "Accidental Tech Podcast", "listened_s": 208800, "finished": 52}],
+  "bars": {"unit": "month", "items": [{"key": "2026-01", "listened_s": 90120}]},
+  "calendar": {"year": 2026, "days": [{"date": "2026-01-02", "listened_s": 2400}]}
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `from`, `to` | The range, inclusive. For `all`, `from` is `first_day` (or `today` with no history) and `to` is `today` |
+| `today` | The `date` used |
+| `history` | The Listening history setting. With `false` the numbers are still those stored (until deleted) |
+| `first_day` | The first day with any history, or `""` when there is none. Use it for empty states ("Since Thursday", fewer than 7 days of data) |
+| `days` | Days in the range up to and including today (the whole range once it is over). `days_listened`: of those, days with any listening |
+| `listened_s` | Seconds listened in the range (wall clock). `per_day_s` = `listened_s / days`, rounded |
+| `previous_listened_s` | The same for the previous week, month or year, for "Up 18% on 2025". `0` for `all` |
+| `saved` | Time saved in the range, by speed, Skip silences and skipped chapters ([how it is counted](#listening-spans)), each rounded to whole seconds; `total_s` is their sum. `skipped_chapters` is a count |
+| `average_speed` | Listening-weighted average speed in the range, two decimals; `1` with no listening |
+| `finished` | Episodes first finished in the range. `started`: episodes first heard in the range. "82% of what you start" is `finished / started`, when `started` > 0 |
+| `shows` | Shows heard in the range. `shows_new`: of those, shows first heard in the range |
+| `streak` | Days in a row with listening, whatever the range. `current` counts back from today, or from yesterday when today has none yet (a streak only breaks once a day passes with nothing); `0` when neither has listening. `longest` is the longest ever. The `_from` dates are where each starts (`""` when `0`) |
+| `busiest_day` | The day with most listening in the range; `null` with none |
+| `top_shows` | Up to 10 shows by seconds listened in the range, most first, with episodes first finished in the range. Artwork: [`/api/art/show/{id}`](#artwork). A show the user no longer follows still appears |
+| `bars` | Listening per bar for the chart: `unit` `day` for `week` and `month` (one item per day of the range, keys `2026-12-21`), `month` for `year` (12 items, keys `2026-01`), `year` for `all` (one per calendar year since `first_day`, keys `2025`). Every bar is present, with `0` when empty |
+| `calendar` | The calendar year containing `today`, whatever the range: only the days with listening, in date order. Draw the empty squares from the year itself |
+
+Errors: `400` for an unknown `range` or a `date` that is not `YYYY-MM-DD`.
+
+---
+
 ## Chapters and skips
 
 Chapter times are in **source seconds**.
@@ -1440,7 +1613,7 @@ Who can call it: signed-in users. Server facts for Settings.
 
 ```json
 {"version": "v0.1.0", "commit": "43baa15", "built": "2026-12-21T12:00:00Z", "api_level": 1,
- "features": ["share_links", "edge_transcription", "clips", "bookmarks", "access_codes", "wire_names_phon"],
+ "features": ["share_links", "edge_transcription", "clips", "bookmarks", "access_codes", "wire_names_phon", "listening_stats"],
  "podping": true, "podcast_index": true, "web_push": true, "apns": false, "edge_enabled": true,
  "ai_models": {"haiku": "claude-haiku-5-5", "sonnet": "claude-sonnet-5-5", "opus": "claude-opus-5-5"},
  "feed_check": {"active_minutes": 20, "recent_minutes": 30, "quiet_minutes": 60, "dormant_hours": 4,

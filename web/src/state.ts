@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { startListens } from './listens';
+import { watchListeningHistory } from './player';
 import { createSignal, createRoot, createEffect, flush as flushSignals } from 'solid-js';
 import { loadBookmarks } from './bookmarks';
 import { get, put, post, patch, setOnSignedOut, ApiError, type Episode, type Show, type User, type EpisodeState } from './api';
@@ -161,6 +163,8 @@ function listen() {
 export async function start() {
   if (await loadCache()) { themeNow(); setReady(true); } else applyTheme('system', DEFAULT_ACCENT);
   startOutbox(refresh);
+  startListens();
+  watchListeningHistory();
   await refresh();
   if (me()) listen();
   startBackground();

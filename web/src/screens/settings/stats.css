@@ -1,0 +1,50 @@
+/* Listening stats: Profile and Stats (design: listening stats, layout A). */
+:root {
+  --st-c1: var(--accent-text); /* speed */
+  --st-c2: #B7791F;            /* Skip silences */
+  --st-c3: #0E7C86;            /* skipped chapters */
+  --st-h0: var(--track);
+  --st-h1: color-mix(in srgb, var(--accent-line) 30%, var(--card));
+  --st-h2: color-mix(in srgb, var(--accent-line) 52%, var(--card));
+  --st-h3: color-mix(in srgb, var(--accent-line) 76%, var(--card));
+  --st-h4: var(--accent-line);
+}
+:root[data-theme='night'], :root[data-theme='slate'] { --st-c2: #E2B460; --st-c3: #5DBFC8; }
+
+.settings .st-grp { display: flex; justify-content: space-between; align-items: baseline; }
+.settings .st-grp .st-total { letter-spacing: 0; text-transform: none; font-size: 14px; }
+.settings .st-grp a { font-size: 14px; letter-spacing: 0; text-transform: none; color: var(--accent-text); font-weight: 600; text-decoration: none; }
+.st-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.st-tiles.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.st-tiles .wide { grid-column: 1 / -1; }
+.st-tile { background: var(--card); border-radius: 22px; padding: 14px 16px; min-width: 0; }
+.st-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.st-lbl { font-size: 13px; color: var(--sub); line-height: 1.25; }
+.st-num { font-family: var(--serif); font-weight: 600; font-size: 30px; letter-spacing: -0.4px; line-height: 1.05; margin: 4px 0 2px; white-space: nowrap; }
+.st-num small { font-size: 0.55em; letter-spacing: 0; margin-left: 0.22em; }
+.st-acc { color: var(--accent-text); }
+.st-sbar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; gap: 2px; margin: 10px 0; }
+.st-sbar i { display: block; height: 100%; }
+.st-leg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.st-leg div { font-size: 12px; color: var(--sub); line-height: 1.3; }
+.st-leg b { display: block; color: var(--ink); font-size: 14px; font-weight: 600; }
+.st-dot { display: inline-block; width: 8px; height: 8px; border-radius: 4px; margin-right: 5px; vertical-align: 1px; flex-shrink: 0; }
+.st-chart { display: block; width: 100%; height: auto; overflow: visible; }
+.st-chart text { font-family: var(--sans, inherit); fill: var(--sub); }
+.st-pbar { height: 6px; border-radius: 3px; background: var(--track); overflow: hidden; margin-top: 5px; }
+.st-pbar i { display: block; height: 100%; background: var(--accent-line); border-radius: 3px; }
+.st-art { border-radius: 10px; object-fit: cover; flex-shrink: 0; background: var(--soft); display: block; }
+.st-initial { display: inline-flex; align-items: center; justify-content: center; font-weight: 700; color: var(--sub); }
+.st-me { display: flex; align-items: center; gap: 12px; margin: 18px 4px 0; }
+.st-av { width: 52px; height: 52px; border-radius: 26px; background: var(--tint); color: var(--accent-text); display: flex; align-items: center; justify-content: center; font-size: 24px; flex-shrink: 0; font-family: var(--serif); font-weight: 600; }
+.st-note { display: flex; gap: 12px; align-items: flex-start; margin-top: 16px; }
+.st-note .st-mark { width: 36px; height: 36px; border-radius: 18px; background: var(--tint); color: var(--accent-text); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.st-seg { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--soft2); margin-top: 16px; }
+.st-seg button { flex: 1; height: 32px; border: 0; border-radius: 9px; background: none; color: var(--sub); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.st-seg button[aria-pressed='true'] { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgba(23, 21, 26, 0.1); }
+:root[data-theme='night'] .st-seg, :root[data-theme='slate'] .st-seg { background: var(--soft); }
+:root[data-theme='night'] .st-seg button[aria-pressed='true'], :root[data-theme='slate'] .st-seg button[aria-pressed='true'] { background: var(--soft2); }
+.st-seg button:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 1px; }
+.settings .st-saved-row { flex-wrap: wrap; row-gap: 8px; min-height: 0; padding-top: 12px; padding-bottom: 12px; }
+.st-saved-row .st-track { flex-basis: 100%; height: 4px; border-radius: 2px; background: var(--track); overflow: hidden; margin-left: 17px; }
+.st-saved-row .st-track i { display: block; height: 100%; border-radius: 2px; }
