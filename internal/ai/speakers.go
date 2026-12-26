@@ -110,7 +110,9 @@ func (m *Manager) runSpeakers(ctx context.Context, payload json.RawMessage) erro
 		why(noSpeakersOffline)
 		return jobs.Later(fmt.Errorf("%w: %s is offline", errWorkersOffline, w), m.offlineWait(ctx, w))
 	}
+	done := m.workers().Sending(c.BaseURL)
 	turns, err := diarizeFile(ctx, m.HTTP, c.BaseURL, c.Key, device, asset.Path)
+	done()
 	m.Store.RecordVozCall(j.Episode, "diarize", "who", device, dwhy)
 	if errors.Is(err, errNoDiarization) {
 		why(noSpeakersNoWho)

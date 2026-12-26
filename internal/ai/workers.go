@@ -86,8 +86,11 @@ type Workers struct {
 	Back func(name string)
 
 	now   func() time.Time
-	mu    sync.Mutex // guards state and each state's last and url
+	mu    sync.Mutex // guards state, sending and each state's last and url
 	state map[string]*workerState
+	// sending counts this server's requests in flight to each worker
+	// machine (host name, no port: Voz and Parakeet may share one link).
+	sending map[string]int
 }
 
 type workerState struct {
@@ -169,6 +172,12 @@ func (w *Workers) status(ctx context.Context, name string, force bool) WorkerSta
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	next.CheckedAt = now.UnixMilli()
+	// No answer in time while our own upload to that machine is on the
+	// wire: the link is full, not the worker gone. Offline here would make
+	// every transcription wait for nothing.
+	if next.Status == WorkerOffline && next.Error == errNoAnswer && w.sending[sendKey(u)] > 0 {
+		next.Status, next.Error = WorkerBusy, "slow to answer while a request uploads"
+	}
 	w.settle(s, u, next, w.clock())
 	return s.last
 }
@@ -182,6 +191,41 @@ func (w *Workers) Last(name string) WorkerStatus {
 		return WorkerStatus{Name: name}
 	}
 	return s.last
+}
+
+// Sending records a request to the worker at baseURL in flight until the
+// returned func is called. Meanwhile a health probe of any worker on that
+// machine that gets no answer in time counts as busy, not offline.
+func (w *Workers) Sending(baseURL string) (done func()) {
+	k := sendKey(baseURL)
+	if k == "" {
+		return func() {}
+	}
+	w.mu.Lock()
+	if w.sending == nil {
+		w.sending = map[string]int{}
+	}
+	w.sending[k]++
+	w.mu.Unlock()
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			w.mu.Lock()
+			if w.sending[k]--; w.sending[k] <= 0 {
+				delete(w.sending, k)
+			}
+			w.mu.Unlock()
+		})
+	}
+}
+
+// sendKey is the machine a worker address is on.
+func sendKey(u string) string {
+	p, err := url.Parse(u)
+	if err != nil {
+		return ""
+	}
+	return p.Hostname()
 }
 
 // MarkOffline records that a request to the worker could not get through,
@@ -282,6 +326,8 @@ func urlHost(u string) string {
 	return p.Host
 }
 
+const errNoAnswer = "no answer in time"
+
 // probeErr is a short reason for the admin page.
 func probeErr(err error) string {
 	var dns *net.DNSError
@@ -295,7 +341,7 @@ func probeErr(err error) string {
 	case errors.Is(err, syscall.EHOSTUNREACH), errors.Is(err, syscall.ENETUNREACH):
 		return "no route to host"
 	case errors.Is(err, context.DeadlineExceeded), isTimeout(err):
-		return "no answer in time"
+		return errNoAnswer
 	case errors.Is(err, syscall.ECONNRESET), errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF):
 		return "connection dropped"
 	}

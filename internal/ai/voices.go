@@ -24,8 +24,8 @@ import (
 // Voice summaries (store/voices.go): once an episode's speakers are
 // labelled, Parakeet makes one voice summary per speaker from up to a minute
 // of their clearest speech, so the names a listener gives can be carried to
-// the show's other episodes by voice. Runs on the server's own CPU (a few
-// seconds an episode); the summaries never leave the server.
+// the show's other episodes by voice. Only that speech is sent, cut out
+// here (voiceclip.go); the summaries never leave the server.
 
 const JobVoices = "ai.voices"
 
@@ -91,7 +91,19 @@ func (m *Manager) runVoices(ctx context.Context, payload json.RawMessage) error 
 	if w := workerFor(store.ParakeetURL); w != "" && !m.workers().Status(ctx, w).Up() {
 		return jobs.Later(fmt.Errorf("%w: %s is offline", errWorkersOffline, w), m.offlineWait(ctx, w))
 	}
-	vs, err := voiceFile(ctx, m.HTTP, store.ParakeetURL, store.WorkerToken, asset.Path, spans)
+	// Only the speech the summaries use goes up, not the episode.
+	dir, err := os.MkdirTemp("", "phon-voices-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(dir)
+	clip, clipSpans, err := voiceClip(ctx, m.FFmpeg, asset.Path, dir, spans)
+	if err != nil {
+		return err
+	}
+	done := m.workers().Sending(store.ParakeetURL)
+	vs, err := voiceFile(ctx, m.HTTP, store.ParakeetURL, store.WorkerToken, clip, clipSpans)
+	done()
 	if errors.Is(err, errNoVoiceModel) {
 		m.Log.Info("ai: no voice summaries: Parakeet has no speaker model", "episode", j.Episode)
 		return nil
