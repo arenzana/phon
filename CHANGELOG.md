@@ -8,6 +8,11 @@ raise `api_level` in `GET /api/server`.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Voice summaries no longer upload whole episodes.** The server cuts the speech a voice summary uses (about a minute per speaker) into a small FLAC and sends only that to Parakeet, instead of the episode file. On a slow link to the worker machine, whole-episode uploads took long enough to time out, and meanwhile the workers' health checks went unanswered.
+- **Speech workers no longer flap offline during uploads.** While this server is sending a request to a worker machine, a health check of a worker there that gets no answer in time counts as busy, not offline, so transcription doesn't wait for a worker that is only behind a full link. A refused connection still counts as offline.
+
 ## [0.1.13] - 2026-12-26
 
 One migration (`0029_listens.sql`: `listen_spans`, `listen_days`, `listen_episodes`).

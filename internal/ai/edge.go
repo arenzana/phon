@@ -636,8 +636,10 @@ func (m *Manager) runEdgeCheck(ctx context.Context, payload json.RawMessage) err
 	if w := workerFor(choice.BaseURL); w != "" && !m.workers().Status(ctx, w).Up() {
 		return jobs.Later(fmt.Errorf("%w: %s is offline", errWorkersOffline, w), m.offlineWait(ctx, w))
 	}
+	done := m.workers().Sending(choice.BaseURL)
 	srvOut, err := transcribeFile(ctx, m.HTTP, m.FFmpeg, choice.BaseURL, choice.Key, choice.Model, language(t.Language), clip,
 		sttExtra{Device: device})
+	done()
 	m.Store.RecordVozCall(c.Episode, "spotcheck", choice.Model, device, why)
 	if isUnreachable(err) {
 		if w := workerFor(choice.BaseURL); w != "" {

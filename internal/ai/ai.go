@@ -337,7 +337,9 @@ func (m *Manager) transcribeWithFallback(ctx context.Context, log *slog.Logger, 
 		return jobs.Later(fmt.Errorf("%w: %v", errWorkersOffline, cause), d)
 	}
 	run := func(ch STTChoice, name string) (sttOut, error) {
+		done := w.Sending(ch.BaseURL)
 		out, err := transcribeFile(ctx, m.HTTP, m.FFmpeg, ch.BaseURL, c.Key, ch.Model, lang, path, x)
+		done()
 		if name == WorkerVoz {
 			m.Store.RecordVozCall(ep, "transcribe", ch.Model, x.Device, why)
 		}
