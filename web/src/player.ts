@@ -166,8 +166,17 @@ function spanPlaying() {
   const ep = current();
   if (ep && !audio.paused && audio.src && audio.src !== SILENCE && !blind) openSpan(ep.id, position(), rate());
 }
-// After the module graph has loaded: state.ts (me) and this module import each other.
-queueMicrotask(() => createRoot(() => createEffect(listeningHistory, (on) => { if (!on) dropListens(); })));
+/**
+ * Drops the queued spans when listening history is turned off. Called by
+ * state.ts once the app starts, not at module scope: state.ts (me) and this
+ * module import each other, so me may not exist while modules load.
+ */
+let watchingHistory = false;
+export function watchListeningHistory() {
+  if (watchingHistory) return;
+  watchingHistory = true;
+  createRoot(() => createEffect(listeningHistory, (on) => { if (!on) dropListens(); }));
+}
 
 /** Listening time left, leaving out skipped chapters and (with Skip silences on) the silences ahead, at the current speed. */
 export function remaining(): number {
