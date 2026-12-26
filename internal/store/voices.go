@@ -100,7 +100,7 @@ func VoiceSimilarity(a, b []float32) float64 {
 func (s *Store) PutEpisodeVoices(episodeID int64, labels []byte, vs []EpisodeVoice) error {
 	err := s.tx(func(tx *sql.Tx) error {
 		var cur string
-		if err := tx.QueryRow(`SELECT segments FROM transcripts WHERE episode_id = ? AND source = ?`, episodeID, TranscriptSTT).Scan(&cur); err != nil {
+		if err := tx.QueryRow(`SELECT segments FROM transcripts WHERE episode_id = ? AND source = ?`, episodeID, s.SpeakerSource(episodeID)).Scan(&cur); err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				return ErrNotFound
 			}
@@ -181,15 +181,15 @@ func (s *Store) dropEpisodeVoices(q interface {
 	q.Exec(`DELETE FROM episode_voices WHERE episode_id = ?`, episodeID)
 }
 
-// VoicelessEpisodes lists episodes whose own transcript has speaker labels
+// VoicelessEpisodes lists episodes whose labelled transcript (SpeakerSource) has speaker labels
 // but no voice summaries, and whose audio the server still has, newest
 // first (phon ai voices --missing).
 func (s *Store) VoicelessEpisodes() ([]int64, error) {
 	rows, err := s.db.Query(`SELECT t.episode_id FROM transcripts t
-		WHERE t.source = ? AND instr(t.segments, '"speaker_id":"s') > 0
+		WHERE ` + speakerSourceSQL + ` AND instr(t.segments, '"speaker_id":"s') > 0
 		AND NOT EXISTS (SELECT 1 FROM episode_voices v WHERE v.episode_id = t.episode_id)
 		AND EXISTS (SELECT 1 FROM assets a WHERE a.episode_id = t.episode_id)
-		ORDER BY t.created_at DESC`, TranscriptSTT)
+		ORDER BY t.created_at DESC`)
 	if err != nil {
 		return nil, err
 	}

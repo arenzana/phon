@@ -72,25 +72,34 @@ func (s *Store) PutTranscript(episodeID int64, source, engine, language string, 
 	if err != nil {
 		return err
 	}
-	if source == TranscriptSTT {
-		// Other segments: other speakers, so other voice summaries.
+	// The same publisher file again (a labelled one keeps the file as it came
+	// in original_segments): its speaker labels stay.
+	same := false
+	if source == TranscriptFeed {
+		s.db.QueryRow(`SELECT EXISTS (SELECT 1 FROM transcripts WHERE episode_id = ? AND source = ? AND (segments = ? OR original_segments = ?))`,
+			episodeID, TranscriptFeed, string(segmentsJSON), string(segmentsJSON)).Scan(&same)
+	}
+	if source == TranscriptSTT || (timed && !same) {
+		// Other segments: other speakers, so other voice summaries. A timed
+		// publisher transcript is the one labelled from now on (SpeakerSource).
 		s.db.Exec(`DELETE FROM episode_voices WHERE episode_id = ? AND NOT EXISTS (
-			SELECT 1 FROM transcripts WHERE episode_id = ? AND source = ? AND segments = ?)`, episodeID, episodeID, TranscriptSTT, string(segmentsJSON))
+			SELECT 1 FROM transcripts WHERE episode_id = ? AND source = ? AND segments = ?)`, episodeID, episodeID, source, string(segmentsJSON))
 	}
 	_, err = s.db.Exec(`INSERT INTO transcripts (episode_id, source, engine, language, timed, segments, created_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(episode_id, source) DO UPDATE SET engine = excluded.engine, language = excluded.language,
-			timed = excluded.timed, segments = excluded.segments, created_at = excluded.created_at,
-			fixes = '[]', original_segments = '',
-			speakers = CASE WHEN transcripts.segments = excluded.segments THEN transcripts.speakers ELSE '{}' END`,
-		episodeID, source, engine, language, b2i(timed), string(segmentsJSON), s.now())
+			timed = excluded.timed, created_at = excluded.created_at, fixes = '[]',
+			segments = CASE WHEN ? THEN transcripts.segments ELSE excluded.segments END,
+			original_segments = CASE WHEN ? THEN transcripts.original_segments ELSE '' END,
+			speakers = CASE WHEN ? OR transcripts.segments = excluded.segments THEN transcripts.speakers ELSE '{}' END`,
+		episodeID, source, engine, language, b2i(timed), string(segmentsJSON), s.now(), same, same, same)
 	if err != nil {
 		return err
 	}
 	if timed {
 		s.dropUserTranscripts(episodeID)
 	}
-	if source == TranscriptSTT {
+	if source == TranscriptSTT || (timed && !same) {
 		s.SetNoSpeakersReason(episodeID, "") // a new transcript: the speakers job runs again
 	}
 	s.RefreshProfanity(episodeID)
@@ -210,6 +219,61 @@ func (s *Store) Transcript(episodeID int64, source string) (Transcript, error) {
 		t.Segments = feed.SplitUntimed(t.Segments) // stored before plain text was split into paragraphs
 	}
 	return t, err
+}
+
+// SpeakerSource is the transcript speaker labels go on: the publisher's when
+// it is timed (diarized onto its segments, its text untouched), else our own.
+func (s *Store) SpeakerSource(episodeID int64) string {
+	var feedTimed bool
+	s.db.QueryRow(`SELECT EXISTS (SELECT 1 FROM transcripts WHERE episode_id = ? AND source = ? AND timed = 1)`, episodeID, TranscriptFeed).Scan(&feedTimed)
+	if feedTimed {
+		return TranscriptFeed
+	}
+	return TranscriptSTT
+}
+
+// speakerSourceSQL is true for the transcript row t that speaker labels go
+// on (SpeakerSource).
+const speakerSourceSQL = `t.timed = 1 AND (t.source = 'feed' OR NOT EXISTS (
+	SELECT 1 FROM transcripts f WHERE f.episode_id = t.episode_id AND f.source = 'feed' AND f.timed = 1))`
+
+// RawTranscript is Transcript from one source as stored: a publisher's
+// times are not moved onto Phon's copy (FeedShift does that).
+func (s *Store) RawTranscript(episodeID int64, source string) (Transcript, error) {
+	t := Transcript{EpisodeID: episodeID, Source: source}
+	var segs string
+	err := s.db.QueryRow(`SELECT engine, language, timed, segments, created_at FROM transcripts WHERE episode_id = ? AND source = ?`,
+		episodeID, source).Scan(&t.Engine, &t.Language, &t.Timed, &segs, &t.CreatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return t, ErrNotFound
+	}
+	t.Segments = json.RawMessage(segs)
+	return t, err
+}
+
+// FeedOriginal is the publisher's transcript file as it came in, before
+// speaker labels split its segments; nil when there is none.
+func (s *Store) FeedOriginal(episodeID int64) []byte {
+	var b string
+	if s.db.QueryRow(`SELECT CASE WHEN original_segments = '' THEN segments ELSE original_segments END FROM transcripts
+		WHERE episode_id = ? AND source = ?`, episodeID, TranscriptFeed).Scan(&b) != nil {
+		return nil
+	}
+	return []byte(b)
+}
+
+// FeedShift maps a stored publisher transcript's times onto Phon's copy
+// (publisherShift); nil when they need no shift.
+func (s *Store) FeedShift(episodeID int64, raw []byte) func(float64) float64 {
+	var segs []struct {
+		End float64 `json:"end"`
+	}
+	json.Unmarshal(raw, &segs)
+	lastEnd := 0.0
+	for _, sg := range segs {
+		lastEnd = max(lastEnd, sg.End)
+	}
+	return s.publisherShift(episodeID, lastEnd)
 }
 
 // shiftSegments moves a publisher transcript made without the inserted ads

@@ -8,6 +8,10 @@ raise `api_level` in `GET /api/server`.
 
 ## [Unreleased]
 
+### Added
+
+- **Who's talking on publisher transcripts.** Episodes with a timed transcript from the publisher (and no speaker names of its own) now get speaker labels too. Desert Ant Who diarizes the audio on the server, as for Phon's own transcripts. Each publisher segment gets the speaker it overlaps most, and a segment is split only at a clear turn change. The publisher's words are kept as they are, and times are matched to Phon's copy when inserted ads shifted them. Naming speakers, merges, voice matching and quote speakers work as on Phon's transcripts. The same file fetched again keeps its labels; a new file is labelled again. `phon ai diarize --missing` and the admin's speaker counts include these transcripts.
+
 ## [0.1.12] - 2026-12-24
 
 ### Added

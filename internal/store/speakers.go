@@ -204,13 +204,14 @@ type SpeakerName struct {
 	By   string `json:"by"` // intro (they said their name) | only (the feed's one person) | ai (named by the chapters call) | voice (sounds like a speaker the listener named; per listener, never stored here)
 }
 
-// PutSpeakers stores speaker ids on our own transcript's segments and the
-// automatic names. segmentsJSON replaces the segments.
+// PutSpeakers stores speaker ids on a transcript's segments (source: ours,
+// or a timed publisher one) and the automatic names. segmentsJSON replaces
+// the segments; a publisher's file as it came is kept in original_segments.
 // PutSpeakers is putSpeakersTx plus an episode event for open players.
 // base is the segments the labels were made from (ErrChanged if they are not
 // the stored ones any more); nil replaces whatever is stored.
-func (s *Store) PutSpeakers(episodeID int64, base, segmentsJSON []byte, names map[string]SpeakerName) error {
-	if err := s.putSpeakersTx(episodeID, base, segmentsJSON, names); err != nil {
+func (s *Store) PutSpeakers(episodeID int64, source string, base, segmentsJSON []byte, names map[string]SpeakerName) error {
+	if err := s.putSpeakersTx(episodeID, source, base, segmentsJSON, names); err != nil {
 		return err
 	}
 	s.DeleteKV(noSpeakersPrefix + strconv.FormatInt(episodeID, 10))
@@ -259,16 +260,17 @@ type Speakerless struct {
 	CreatedAt int64  `json:"created_at"`
 }
 
-// SpeakerlessTranscripts lists our own (stt) timed transcripts where no
-// segment carries a speaker id, oldest first. Speaker ids are always
-// "s<n>", so the segments are searched for `"speaker_id":"s`.
+// SpeakerlessTranscripts lists the timed transcripts speaker labels go on
+// (SpeakerSource) where no segment carries a speaker id, oldest first. A
+// publisher's own speaker names ("speaker") count as labels. Speaker ids
+// are always "s<n>", so the segments are searched for `"speaker_id":"s`.
 func (s *Store) SpeakerlessTranscripts() ([]Speakerless, error) {
 	rows, err := s.db.Query(`SELECT t.episode_id, sh.title, e.title, t.engine, length(t.segments), t.created_at,
 			EXISTS (SELECT 1 FROM assets a WHERE a.episode_id = t.episode_id), coalesce(kv.value, '')
 		FROM transcripts t JOIN episodes e ON e.id = t.episode_id JOIN shows sh ON sh.id = e.show_id
 		LEFT JOIN kv ON kv.key = ? || t.episode_id
-		WHERE t.source = ? AND t.timed = 1 AND instr(t.segments, '"speaker_id":"s') = 0
-		ORDER BY t.created_at, t.episode_id`, noSpeakersPrefix, TranscriptSTT)
+		WHERE `+speakerSourceSQL+` AND instr(t.segments, '"speaker_id":"s') = 0 AND instr(t.segments, '"speaker":"') = 0
+		ORDER BY t.created_at, t.episode_id`, noSpeakersPrefix)
 	if err != nil {
 		return nil, err
 	}
@@ -321,20 +323,26 @@ func (s *Store) SpeakersSummary() (unlabelled int, reasons []SpeakerReason, err 
 	return len(xs), reasons, nil
 }
 
-func (s *Store) putSpeakersTx(episodeID int64, base, segmentsJSON []byte, names map[string]SpeakerName) error {
+func (s *Store) putSpeakersTx(episodeID int64, source string, base, segmentsJSON []byte, names map[string]SpeakerName) error {
 	if names == nil {
 		names = map[string]SpeakerName{}
 	}
 	b, _ := json.Marshal(names)
-	// New speaker segments replace the copy kept for undoing name fixes.
-	res, err := s.db.Exec(`UPDATE transcripts SET segments = ?, speakers = ?, original_segments = '', fixes = '[]'
+	// Ours: new speaker segments replace the copy kept for undoing name
+	// fixes. The publisher's: its file as it came is kept (PutTranscript
+	// sees the same file again by it).
+	keep := `''`
+	if source == TranscriptFeed {
+		keep = `CASE WHEN original_segments = '' THEN segments ELSE original_segments END`
+	}
+	res, err := s.db.Exec(`UPDATE transcripts SET original_segments = `+keep+`, segments = ?, speakers = ?, fixes = '[]'
 		WHERE episode_id = ? AND source = ? AND (? IS NULL OR segments = ?)`,
-		string(segmentsJSON), string(b), episodeID, TranscriptSTT, nullable(base), nullable(base))
+		string(segmentsJSON), string(b), episodeID, source, nullable(base), nullable(base))
 	if err != nil {
 		return err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
-		if base != nil && s.hasTranscript(episodeID) {
+		if base != nil && s.hasTranscript(episodeID, source) {
 			return ErrChanged
 		}
 		return ErrNotFound
@@ -350,9 +358,9 @@ func nullable(b []byte) any {
 	return string(b)
 }
 
-func (s *Store) hasTranscript(episodeID int64) bool {
+func (s *Store) hasTranscript(episodeID int64, source string) bool {
 	var n int
-	s.db.QueryRow(`SELECT count(*) FROM transcripts WHERE episode_id = ? AND source = ?`, episodeID, TranscriptSTT).Scan(&n)
+	s.db.QueryRow(`SELECT count(*) FROM transcripts WHERE episode_id = ? AND source = ?`, episodeID, source).Scan(&n)
 	return n > 0
 }
 
@@ -538,7 +546,7 @@ func (s *Store) ResolveSpeakers(userID int64, t *Transcript) []TranscriptSpeaker
 	// without their name, and without one they said themselves, who
 	// sounds like one of them gets it (by voice). It beats the automatic
 	// guesses (only, ai), which give way when they used the same name.
-	if showID := s.showOf(t.EpisodeID); showID != 0 && t.Source == TranscriptSTT {
+	if showID := s.showOf(t.EpisodeID); showID != 0 {
 		var want []string
 		seen := map[string]bool{}
 		taken := map[string]bool{}
