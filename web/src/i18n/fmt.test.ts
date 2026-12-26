@@ -3,7 +3,7 @@
 // durations and sizes follow the app's language.
 // @vitest-environment happy-dom
 import { afterAll, describe, expect, it } from 'vitest';
-import { useLocale, type Locale } from './index';
+import { t, useLocale, type Locale } from './index';
 import * as f from './fmt';
 
 // ICU puts narrow and no-break spaces in some patterns; compare them as plain spaces.
@@ -99,5 +99,42 @@ describe('fmt details', () => {
     expect(f.speed(1)).toBe('1×');
     expect(f.speed(1.25)).toBe('1.25×');
     expect(n(f.bytesPerSecond(2.5e6))).toBe('2.5 MB/s');
+  });
+});
+
+// "Since …" in Profile and Stats: a weekday only where it needs no case or
+// article; Russian months after "с" in the genitive.
+describe('since', () => {
+  const D = new Date(2025, 10, 2, 12).getTime(); // Sunday 2 November 2025
+  it('weekday or date after since', async () => {
+    for (const l of ['en-US', 'en-GB', 'de', 'ja', 'zh-Hans', 'zh-Hant'] as Locale[]) {
+      await at(l);
+      expect(f.weekdayAfterSince(), l).toBe(true);
+    }
+    for (const l of ['es-ES', 'es-419', 'pt-BR', 'pt-PT', 'fr', 'ru'] as Locale[]) {
+      await at(l);
+      expect(f.weekdayAfterSince(), l).toBe(false);
+    }
+    const day = { day: 'numeric', month: 'long' } as const;
+    await at('es-ES');
+    expect(n(t('settings.stats.savedSinceDate', { date: f.date(D, day) }))).toBe('Desde el 2 de noviembre');
+    await at('fr');
+    expect(n(t('settings.stats.savedSinceDate', { date: f.date(D, day) }))).toBe('Depuis le 2 novembre');
+    await at('ru');
+    expect(n(t('settings.stats.savedSinceDate', { date: f.date(D, day) }))).toBe('С 2 ноября');
+  });
+  it('month after since', async () => {
+    await at('ru');
+    expect(n(t('settings.stats.listenedIn.all', { date: f.sinceMonth(D) }))).toBe('Прослушано с 2 ноября 2025 г.');
+    await at('de');
+    expect(n(t('settings.stats.listenedIn.all', { date: f.sinceMonth(D) }))).toBe('Seit November 2025 gehört');
+    await at('es-ES');
+    expect(n(t('settings.stats.listenedIn.all', { date: f.sinceMonth(D) }))).toBe('Escuchado desde noviembre de 2025');
+  });
+  it('last month', async () => {
+    await at('en-US');
+    expect(t('settings.stats.compare.down', { pct: '10%', prev: t('settings.stats.prev.month') })).toBe('Down 10% on last month');
+    await at('ru');
+    expect(t('settings.stats.compare.up', { pct: '10 %', prev: t('settings.stats.prev.month') })).toBe('На 10 % больше, чем в прошлом месяце');
   });
 });

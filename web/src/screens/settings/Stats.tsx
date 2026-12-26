@@ -4,7 +4,7 @@
 import { For, Show, createSignal } from 'solid-js';
 import { createRequest } from '../../request';
 import { t } from '../../i18n';
-import { date, num, pct, speed } from '../../i18n/fmt';
+import { date, num, pct, sinceMonth, speed } from '../../i18n/fmt';
 import { Group, Page, SubHeader } from './parts';
 import { Bars, Big, Heatmap } from './StatsParts';
 import { Note } from './Profile';
@@ -38,14 +38,14 @@ function heading(s: StatsData): string {
     case 'week': return t('settings.stats.listenedIn.week');
     case 'month': return t('settings.stats.listenedIn.month', { month: date(d, { month: 'long' }) });
     case 'year': return t('settings.stats.listenedIn.year', { year: String(dayDate(s.from).getFullYear()) });
-    default: return s.first_day ? t('settings.stats.listenedIn.all', { date: date(dayDate(s.first_day).getTime(), { month: 'long', year: 'numeric' }) }) : t('settings.stats.range.all');
+    default: return s.first_day ? t('settings.stats.listenedIn.all', { date: sinceMonth(dayDate(s.first_day).getTime()) }) : t('settings.stats.range.all');
   }
 }
 
 function previous(s: StatsData): string {
   const from = dayDate(s.from);
   if (s.range === 'week') return t('settings.stats.prev.week');
-  if (s.range === 'month') return date(new Date(from.getFullYear(), from.getMonth() - 1, 1, 12).getTime(), { month: 'long' });
+  if (s.range === 'month') return t('settings.stats.prev.month');
   return String(from.getFullYear() - 1);
 }
 
