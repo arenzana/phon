@@ -174,6 +174,10 @@ func (s *Server) Routes(mux *http.ServeMux) {
 	h("GET /api/me", s.me)
 	h("PATCH /api/me", s.patchMe)
 	h("DELETE /api/me", s.deleteMe)
+	h("GET /api/export", s.export)
+	h("POST /api/listens", s.addListens)
+	h("DELETE /api/listens", s.deleteListens)
+	h("GET /api/stats", s.stats)
 
 	h("GET /api/library", s.library)
 	h("POST /api/subscriptions", s.subscribe)

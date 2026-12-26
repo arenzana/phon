@@ -72,6 +72,9 @@ func (s *Store) ResetDemoUser(userID int64, showIDs []int64) (DemoReset, error) 
 			`DELETE FROM chapter_choices WHERE user_id = ?`,
 			`DELETE FROM push_subscriptions WHERE user_id = ?`,
 			`DELETE FROM debug_events WHERE user_id = ?`,
+			`DELETE FROM listen_spans WHERE user_id = ?`,
+			`DELETE FROM listen_days WHERE user_id = ?`,
+			`DELETE FROM listen_episodes WHERE user_id = ?`,
 			`DELETE FROM ai_keys WHERE owner = ?`,
 			`UPDATE users SET theme = 'system', accent = '', icon = 'dark', settings = '{}', settings_times = '{}' WHERE id = ?`,
 		} {

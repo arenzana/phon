@@ -19,6 +19,7 @@ func userRows(t *testing.T, s *Store, id int64) map[string]int {
 		"users": "id", "credentials": "user_id", "sessions": "user_id", "push_subscriptions": "user_id",
 		"subscriptions": "user_id", "user_episodes": "user_id", "skip_rules": "user_id", "chapter_choices": "user_id",
 		"debug_events": "user_id", "access_codes": "user_id", "ai_usage": "user_id",
+		"listen_spans": "user_id", "listen_days": "user_id", "listen_episodes": "user_id",
 	} {
 		var n int
 		must(t, s.db.QueryRow(`SELECT count(*) FROM `+table+` WHERE `+col+` = ?`, id).Scan(&n))
@@ -50,6 +51,9 @@ func fillUser(t *testing.T, s *Store, id, show, episode int64) {
 	must(t, err)
 	must(t, s.AddDebugEvents(id, []DebugEvent{{At: now.UnixMilli(), Kind: "audio.play"}}))
 	must(t, s.RecordAIUsage(id, "anthropic", "chapters", false, 10, 5))
+	if r, err := s.AddListens(id, []ListenSpan{{ID: "span-1", EpisodeID: episode, StartedAt: now.UnixMilli() - 60_000, EndedAt: now.UnixMilli(), ListenedS: 60, Client: "web"}}); err != nil || r.Stored != 1 {
+		t.Fatalf("listens: %+v %v", r, err)
+	}
 }
 
 func TestDeleteAccount(t *testing.T) {

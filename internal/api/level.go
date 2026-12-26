@@ -7,4 +7,4 @@ package api
 // "Versions"). Features lists optional abilities an app may check for.
 const Level = 1
 
-var Features = []string{"share_links", "edge_transcription", "clips", "bookmarks", "access_codes", "wire_names_phon"}
+var Features = []string{"share_links", "edge_transcription", "clips", "bookmarks", "access_codes", "wire_names_phon", "listening_stats"}

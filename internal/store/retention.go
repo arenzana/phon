@@ -26,6 +26,8 @@ func (s *Store) PruneGrowth() error {
 		args []any
 	}{
 		{`DELETE FROM voz_calls WHERE at < ?`, []any{cut(keepVozCalls)}},
+		// Raw listening spans; the daily summaries stay (docs/api.md, Retention).
+		{`DELETE FROM listen_spans WHERE ended_at < ?`, []any{cut(keepListenSpans)}},
 		{`DELETE FROM ai_device_results WHERE at < ?`, []any{cut(keepDeviceResults)}},
 		{`DELETE FROM client_device_days WHERE day < ?`, []any{day(keepDeviceDays)}},
 		{`DELETE FROM client_devices WHERE last_seen < ?`, []any{cut(keepIdleDevices)}},

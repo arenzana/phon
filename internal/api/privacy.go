@@ -59,7 +59,7 @@ const privacyHTML = `<!DOCTYPE html>
 <body>
 <main>
 <h1>Privacy</h1>
-<p class="sub">Phon podcast player · last updated 22 December 2026</p>
+<p class="sub">Phon podcast player · last updated 26 December 2026</p>
 
 <p>Phon is a self-hosted podcast player {{run by}} for a small group of people. This page explains what the Phon server and its apps (web, iPhone, iPad and Mac) keep about you and why. The short version: only what the player needs to work, nothing for advertising, no tracking, and nothing is sold or shared.</p>
 
@@ -68,6 +68,7 @@ const privacyHTML = `<!DOCTYPE html>
   <li><strong>Your account name</strong>, which you choose. It is shown to you and to the server's administrators.</li>
   <li><strong>Your passkeys.</strong> The server keeps each passkey's public key, its name and when it was last used. The private key never leaves your device or your password manager.</li>
   <li><strong>Your listening</strong>: the shows you follow, your Inbox and Queue, what you have played, playback positions, chapter skips and per-show settings, so they stay in step across your devices.</li>
+  <li><strong>Your listening history</strong>, for the stats on your Profile (time listened, time saved, streaks, top shows). The players record each stretch of listening: which episode, when it started and ended, your time zone offset (to put it on the right day, not a location), the part of the episode heard, the playback speed, the time removed by Skip silences and skipped chapters, the kind of app (iPhone, Mac, web, CarPlay) and the kind of audio output (speaker, headphones, car, AirPlay; never the device's name), and whether you finished the episode. Only you see it. Each stretch is kept for 400 days; daily totals per show are kept until you delete your history or your account. You can turn Listening history off in Settings: the apps then stop recording and the server refuses new entries, and you can delete everything already kept.</li>
   <li><strong>Your settings</strong>: theme, playback speed, audio processing and download preferences.</li>
   <li><strong>Sign-in sessions</strong>: a random token in a cookie on each device. The server stores only a hash of it.</li>
   <li><strong>Access codes</strong>, if an administrator made one for you: a hash of the code, when it was last used and the app that used it.</li>
@@ -92,6 +93,9 @@ const privacyHTML = `<!DOCTYPE html>
   <li>No selling, renting or sharing of your data with anyone.</li>
 </ul>
 
+<h2>A copy of your data</h2>
+<p>Settings › Account › Export your data downloads everything above that is yours, as one JSON file: your account and settings, the shows you follow, your episodes and positions, bookmarks and your listening history. Passkeys, session tokens and keys are left out.</p>
+
 <h2>Deleting your account</h2>
 <p>You can delete your account at any time in Settings › Account › Delete account. This removes your account, passkeys, sessions, devices, listening history, positions, settings and everything else listed above straight away. Downloads on your devices are removed when you delete the app or its website data.</p>
 
@@ -99,7 +103,7 @@ const privacyHTML = `<!DOCTYPE html>
 <p>Phon is not directed at children under 13.</p>
 
 <h2>Questions</h2>
-<p>Phon is {{run by}}. If you have a question about your data, or want a copy of it, {{ask}}.</p>
+<p>Phon is {{run by}}. If you have a question about your data, {{ask}}.</p>
 </main>
 </body>
 </html>

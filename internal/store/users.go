@@ -192,9 +192,10 @@ func (s *Store) updateSettingsTx(tx *sql.Tx, id int64, p UserPatch) error {
 	return err
 }
 
-// checkSoundKeys: sound_processing and skip_silences are booleans (null in
-// a patch removes the key: the server's default again).
-var soundKeys = []string{"sound_processing", "skip_silences"}
+// checkSoundKeys: sound_processing, skip_silences and listening_history are
+// booleans the server reads (null in a patch removes the key: the server's
+// default again). Only settings_patch changes them.
+var soundKeys = []string{"sound_processing", "skip_silences", "listening_history"}
 
 func checkSoundKeys(settings map[string]any) error {
 	for _, k := range soundKeys {
